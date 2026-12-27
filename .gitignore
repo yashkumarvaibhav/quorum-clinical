@@ -25,3 +25,8 @@ test-results/
 .DS_Store
 .idea/
 .vscode/
+
+# Organizer inputs and private working notes
+/problem_statement.pdf
+/dataset/
+/log.txt

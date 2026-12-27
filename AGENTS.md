@@ -2,18 +2,19 @@
 
 ## Read first
 
-1. This file. 2. `docs/SPEC.md`: what is built, with requirement IDs. 3. `docs/UX-SPEC.md` and `docs/design/`: screens, texts, states. 4. `docs/QUESTIONS.md`: open points and defaults.
-5. `docs/TRACEABILITY.md`: which requirement is built and tested where. Keep it current.
-
-If a prompt and these documents disagree, ask. Never guess on security or privacy.
+Read this file and the local problem_statement.pdf. Use docs/exploration.md for measured findings and proposals. Check docs/QUESTIONS.md for open decisions and docs/TRACEABILITY.md for implementation and test coverage. Keep the latter current as features land. Ask about conflicts. Never guess on security or privacy.
 
 ## How work is done
 
-- One task at a time, on the branch and in the files the prompt names. If something is unclear or outside the task, stop and ask.
-- Something deployable exists on `main` at all times. Work on `task/<name>`, never push to `main`, never merge or deploy.
-- Small commits with clear messages, pushed as you go. Tests come with the code.
-- Write `docs/reports/<name>.md`: a Progress section on top so another person can go on, then what changed, how to run it, what was tested with results, what is not done.
-- Keep terminal output short, write long logs to files outside the repo. Always pass a run number to `gh run watch`.
+- Work directly on main, one task at a time. Keep commits small and include tests with code. Do not deploy without explicit permission.
+- Keep problem_statement.pdf, dataset/ and log.txt local and out of Git. Never publish raw rows or patient identifiers.
+- Append exactly one entry per human turn to root log.txt, starting with the exploration request. Never rewrite prior entries. Use four fields in order
+  - **User Prompt** — the exact human message once, excluding injected instructions, environment and app metadata.
+  - **Agent Response Summary** — findings, decisions, corrections and limitations.
+  - **Actions** — work performed and checks run.
+  - **Context** — tool and exact model identifier as exposed by the runtime. State when a more precise version is unavailable. Never guess.
+- For implementation tasks, write docs/reports/<name>.md with progress first, then changes, run instructions, test results and remaining work.
+- Keep terminal output short, write long logs outside the repo and always pass a run number to gh run watch.
 
 ## Hard rules
 
