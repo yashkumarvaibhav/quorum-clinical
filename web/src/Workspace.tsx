@@ -67,7 +67,7 @@ const empty = {
 function go(to: string) {
   location.hash = to
 }
-function Ribbon() {
+export function Ribbon() {
   return (
     <svg
       className="ribbon"
@@ -119,7 +119,7 @@ function SignIn({ choose }: { choose: (role: Role) => void }) {
     </div>
   )
 }
-function Ask({
+export function Ask({
   question,
   write,
   review,

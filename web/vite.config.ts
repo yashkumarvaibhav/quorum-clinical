@@ -32,7 +32,7 @@ const count: Connect.NextHandleFunction = async (req, res) => {
   }
 }
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   define: { __PUBLISHED__: JSON.stringify(sample.published) },
   server: {
     fs: {
@@ -50,6 +50,17 @@ export default defineConfig({
   plugins: [
     react(),
     {
+      name: 'connected-entry',
+      transformIndexHtml: {
+        order: 'pre',
+        handler(html) {
+          return mode === 'connected'
+            ? html.replace('/src/main.tsx', '/src/product.tsx')
+            : html
+        },
+      },
+    },
+    {
       name: 'local-sample',
       configureServer(server) {
         server.middlewares.use('/sample/count', count)
@@ -59,4 +70,4 @@ export default defineConfig({
       },
     },
   ],
-})
+}))

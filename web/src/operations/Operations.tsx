@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import {
   Database,
   Files,
@@ -68,18 +68,33 @@ const tabs = {
   admin: ['members', 'permissions'],
 } as const
 
-export function Operations({ role, route }: { role: Staff; route: string }) {
+export function Operations({
+  role,
+  route,
+  connected,
+  children,
+}: {
+  role: Staff
+  route: string
+  connected?: boolean
+  children?: ReactNode
+}) {
   const page = tabs[role].find((key) => key === route) ?? home[role]
   const [title, , empty, hint] = pages[page]
   const [done, finish] = useState(false)
-  const simulation = new URLSearchParams(location.search).get('simulate')
+  const simulation =
+    !connected && new URLSearchParams(location.search).get('simulate')
   const phase =
     !done &&
     ['loading', 'empty', 'error'].find(
       (mode) => simulation === page + '-' + mode,
     )
   useEffect(() => {
-    document.title = title + ' · ' + roles[role][0] + ' · Quorum demo'
+    document.title =
+      title +
+      ' · ' +
+      roles[role][0] +
+      (connected ? ' · Quorum' : ' · Quorum demo')
     document
       .querySelector<HTMLElement>('.ops main')
       ?.focus({ preventScroll: true })
@@ -145,12 +160,17 @@ export function Operations({ role, route }: { role: Staff; route: string }) {
       </header>
       <main className="op-width" tabIndex={-1}>
         <div className="op-source">
-          <Database size={15} /> Sample data · Simulated session
+          <Database size={15} />{' '}
+          {connected
+            ? role === 'officer'
+              ? 'Synthetic data · Hospital decisions'
+              : 'Sample data · Changes are simulated'
+            : 'Sample data · Simulated session'}
         </div>
         {notice}
         {role === 'manager' && <Manager page={page} paused={!!phase} />}
         {role === 'admin' && <Admin page={page} paused={!!phase} />}
-        {role === 'officer' && !phase && <Officer />}
+        {role === 'officer' && !phase && (children ?? <Officer />)}
       </main>
     </div>
   )

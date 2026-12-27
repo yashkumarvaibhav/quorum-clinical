@@ -8,7 +8,8 @@
     "preview": "vite preview",
     "test:browser": "node tests/browser.mjs && node tests/motion.mjs && node tests/operations.mjs",
     "capture": "node tests/browser.mjs --capture",
-    "audit:workspace": "node tests/accessibility.mjs"
+    "audit:workspace": "node tests/accessibility.mjs",
+    "product": "tsc --noEmit && vite build --mode connected --outDir ../quorum/static --emptyOutDir"
   },
   "type": "module",
   "private": true,

@@ -19,6 +19,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.routing import APIRoute
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict
 
 from .access import ask, provision, reader, reader_url
@@ -255,6 +256,26 @@ def application(site, url, port, demo=False):
             return JSONResponse(UNAVAILABLE, 503)
         finally:
             slots.release()
+
+    static = files("quorum") / "static"
+    app.mount("/assets", StaticFiles(directory=static / "assets"), name="assets")
+
+    @app.get("/", include_in_schema=False)
+    def product():
+        return FileResponse(
+            static / "index.html",
+            headers={
+                "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'"
+            },
+        )
+
+    @app.get("/quorum.svg", include_in_schema=False)
+    def logo():
+        return FileResponse(static / "quorum.svg")
+
+    @app.get("/third-party-notices.txt", include_in_schema=False)
+    def credits():
+        return FileResponse(static / "third-party-notices.txt")
 
     return app
 

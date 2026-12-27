@@ -1,0 +1,134 @@
+.startup {
+  margin: 20vh auto;
+  width: min(90%, 600px);
+  text-align: center;
+}
+.login,
+.login label,
+.builder fieldset {
+  display: grid;
+  gap: 14px;
+}
+.login input,
+.builder input:not([type='checkbox']),
+.builder select {
+  border: 1px solid #b8c9e9;
+  background: white;
+  border-radius: 12px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 10px 12px;
+}
+.login label {
+  gap: 6px;
+  font-size: 16px;
+}
+.login button.button {
+  justify-content: center;
+  padding: 14px;
+  color: white;
+}
+.login button.text {
+  justify-content: center;
+  border: 0;
+  font-size: 16px;
+}
+.builder fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.builder h2 {
+  font-size: 19px;
+  margin: 16px 0 0;
+  letter-spacing: -0.03em;
+}
+.builder .filter {
+  padding: 15px 0;
+  border-bottom: 1px solid var(--line);
+}
+.builder .filter .end {
+  margin: 0 0 10px;
+  padding: 0;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.builder .filter strong {
+  font-weight: 600;
+}
+.controls,
+.log-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 16px;
+}
+.log-actions {
+  margin-top: 20px;
+  justify-content: space-between;
+}
+.controls input[type='search'] {
+  flex: 1 1 260px;
+}
+.controls input[type='number'] {
+  width: 90px;
+}
+.controls input[type='checkbox'] {
+  accent-color: var(--blue);
+}
+.builder .matches {
+  max-height: 285px;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  margin-top: 12px;
+  font-size: 16px;
+}
+.matches button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  padding: 10px;
+  gap: 10px;
+  width: 100%;
+}
+.matches button:hover {
+  background: #f1f6ff;
+}
+.matches small,
+.entries time {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+}
+.criteria {
+  margin: 22px 0;
+  overflow-wrap: anywhere;
+}
+.op-byline,
+.op-request,
+.entries {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .builder.panel {
+    padding: 18px;
+  }
+  .controls {
+    gap: 8px;
+  }
+  .builder .controls input,
+  .builder .controls select {
+    padding: 8px;
+  }
+  .builder .end {
+    flex-wrap: wrap;
+  }
+  .roles .login {
+    min-width: 0;
+  }
+}
