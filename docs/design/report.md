@@ -1,5 +1,7 @@
 # Quorum web demo
 
+See the [role workspaces report](workspaces.md) for the subsequent manager, officer and admin workflows, updated gallery and test coverage. The results below describe the earlier build.
+
 ## Progress
 
 Read the brief, exploration notes, open questions and coverage map. Ran the original interface and reproduced a disclosure with two arrow presses. The slider calculated each result while moving. Both answers cleared the minimum, but subtraction exposed a very small group. The new demo makes the decision before an answer leaves the local server.
@@ -72,7 +74,7 @@ To rehearse failures, start at `/?simulate=result-error#signin` and repeat the f
 
 - Type checking and the production build passed. Eight Node tests covered the brief, comparator and time semantics, input rejection, distinct membership, opposite query orders, the ten-person boundary and disagreement.
 - Playwright exercised 390, 1280 and 1920 px with reduced motion. Checks covered a drag without intermediate requests, keyboard release, the refusal payload and DOM, identical lock geometry for different refusals, edited and typed questions, history, sign-out, retries and role previews. A separate motion test checked gathering, dispersal and rotation. A touch tap at 390 px also produced the refusal.
-- The [gallery](index.html) keeps seven JPEG sections. Each caption gives the viewport width. Capture uses reduced motion and replaces those seven files.
+- The original [gallery](index.html) had seven JPEG sections. Each caption gives the viewport width. Capture uses reduced motion.
 - [Lighthouse 13.9.1 results](lighthouse.json) came from mobile simulation in headless Chrome on the local production build. The first landing and sign-in runs during parallel browser testing scored 88 and 86 for performance. After splitting the initial drawing work and running audits independently, the landing page scored 93 and then 99. Performance depends on host load. No physical phone was tested.
 
 | Screen | Final performance | Accessibility |
@@ -84,5 +86,5 @@ To rehearse failures, start at `/?simulate=result-error#signin` and repeat the f
 ## Remaining work
 
 - This local sample checks pairs. Several releases together, overlapping datasets or information inferred from a refusal can still reveal sensitive facts. The list resets when the server restarts. A real service needs durable coordinated decisions across users, processes and snapshots, with review of combinations before any release.
-- Researchers use the local sample endpoint. Other roles illustrate their respective screens. Authentication, database permissions and hospital isolation are outside this web demo. Never connect the sample server to patient data.
+- Researchers use the local sample endpoint. Other roles use separate [interactive samples](workspaces.md). Authentication, database permissions and hospital isolation are outside this web demo. Never connect the sample server to patient data.
 - The offline language interpreter handles a limited vocabulary. The high HbA1c choices are illustrative limits. Review the plan and its timing before counting.
