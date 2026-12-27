@@ -12,6 +12,12 @@ CREATE TABLE IF NOT EXISTS quorum_private.releases (
     members uuid[] NOT NULL CHECK(cardinality(members)>=10),
     released_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
+-- Public background totals are constraints, never answers. They can be close
+-- to one another and even to an answer previously released on another load.
+CREATE TABLE IF NOT EXISTS quorum_private.background (
+    hospital uuid NOT NULL REFERENCES quorum_private.sites,
+    members uuid[] NOT NULL
+);
 CREATE TABLE IF NOT EXISTS quorum_private.decisions (
     hospital uuid NOT NULL REFERENCES quorum_private.sites,
     decided_at timestamptz NOT NULL DEFAULT clock_timestamp(),
@@ -81,12 +87,16 @@ BEGIN
     ELSIF n<10 THEN
         outcome := 'below_minimum';
     ELSE
-        FOR previous IN SELECT id,members FROM quorum_private.releases
-                         WHERE hospital=site AND abs(cardinality(members)-n)<10 ORDER BY id
+        FOR previous IN
+            SELECT id,members FROM (
+                SELECT id,members FROM quorum_private.releases WHERE hospital=site
+                UNION ALL
+                SELECT NULL,members FROM quorum_private.background WHERE hospital=site
+            ) candidates WHERE abs(cardinality(members)-n)<10 ORDER BY id
         LOOP
             IF previous.members=ids THEN
-                reference_id := previous.id;
-                EXIT;
+                reference_id := coalesce(previous.id,reference_id);
+                CONTINUE;
             END IF;
             SELECT count(*) INTO changed FROM (
               (SELECT unnest(ids) EXCEPT SELECT unnest(previous.members))
@@ -100,7 +110,7 @@ BEGIN
             END IF;
             changed := NULL;
         END LOOP;
-        IF reference_id IS NULL THEN
+        IF outcome='released' AND reference_id IS NULL THEN
             INSERT INTO quorum_private.releases(hospital,members) VALUES(site,ids) RETURNING id INTO reference_id;
         END IF;
     END IF;

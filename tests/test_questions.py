@@ -20,7 +20,7 @@ from quorum.api import Server
 from quorum.clean import HEADERS
 from quorum.plan import BRIEF
 from quorum.store import connect
-from tests.generate import generate
+from tests.generate import generate as base_records
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -40,16 +40,36 @@ def save(folder, data):
             writer.writerows(rows)
 
 
+def generate(folder, adults):
+    # Keep every published denominator at least ten away from the brief.
+    data = base_records(folder, adults)
+    for i in range(10):
+        key = f"Extra-{i}"
+        data["patients"].append(dict(data["patients"][0], Id=key))
+        for source in ("conditions", "medications", "observations"):
+            row = dict(data[source][0], PATIENT=key)
+            if source == "observations":
+                row["VALUE"] = "4"
+            data[source].append(row)
+    save(folder, data)
+    return data
+
+
 def condition(code):
     return {"all": [{"diagnosis": code}]}
 
 
 @pytest.fixture
 def site(tmp_path):
+    return create_site(tmp_path)
+
+
+def create_site(tmp_path, with_sex=False):
     hospital = uuid4()
     data = generate(tmp_path, 40)
     for i in range(40):
-        data["patients"][i]["GENDER"] = "F" if i < 10 else "M"
+        if with_sex:
+            data["patients"][i]["GENDER"] = "F" if i < 10 else "M"
         for code, subset in [
             ("100", range(10)),
             ("101", range(11)),
@@ -188,7 +208,8 @@ def test_simultaneous_and_restart(site):
         ).fetchone() == (2,)
 
 
-def test_coverage_and_novel_plan(site):
+def test_coverage_and_novel_plan(tmp_path):
+    site = create_site(tmp_path, with_sex=True)
     with serving(site) as port:
         for event, notice in [
             ({"product": "999888"}, "ingredient"),
@@ -386,3 +407,31 @@ def test_snapshot_and_release_rollback(tmp_path, monkeypatch):
         assert db.execute(
             "select count(*) from quorum_private.releases where hospital=%s", (site,)
         ).fetchone() == (1,)
+
+
+def test_first_exclusion_and_known_groups(tmp_path):
+    hospital = uuid4()
+    data = generate(tmp_path, 40)
+    for row in data["patients"][:20]:
+        row["GENDER"] = "F"
+    data["conditions"].append(dict(data["conditions"][0], CODE="999"))
+    save(tmp_path, data)
+    never = {"all": [{"diagnosis": "999", "exclude": True}]}
+    for _ in range(2):
+        load.load(tmp_path, hospital)
+        with serving(hospital) as port:
+            assert post(port, never)["status"] == "refused"
+            assert post(port, dict(never, sex="F"))["status"] == "refused"
+            assert post(port, {"sex": "F"})["count"] == 20
+    with connect() as db:
+        assert db.execute(
+            "SELECT count(*)=count(DISTINCT members) FROM quorum_private.background WHERE hospital=%s",
+            (hospital,),
+        ).fetchone()[0]
+
+
+def test_brief_too_close_to_population(tmp_path):
+    hospital = uuid4()
+    base_records(tmp_path, 40)
+    report, count = load.load(tmp_path, hospital)
+    assert count == 40 and not report.released

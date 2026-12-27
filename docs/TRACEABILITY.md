@@ -26,3 +26,4 @@
 | Indexed projection and independent source-row recount before the decision lock | indexes.sql, count.sql, questions.sql | test_simultaneous_and_restart, test_verifier_disagrees_same_size, test_snapshot_and_release_rollback | Built |
 | FastAPI, exact JSON, offline docs, local provisioning, safe search | api.py, access.py, load.py | test_docs_search_and_guardrails, test_isolation | Built |
 | End-to-end timing under concurrency | scripts/benchmark.py | docs/reports/engine.md | Local operator measurement |
+| Known denominators before first decision and on replay | load.py, questions.sql | test_first_exclusion_and_known_groups, test_brief_too_close_to_population | Built |

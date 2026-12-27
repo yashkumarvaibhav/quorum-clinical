@@ -26,6 +26,30 @@ def seed(db, site, expected):
         SELECT DISTINCT hospital,source,NULL,'sex' FROM pg_temp.stage
         WHERE source='patients' AND patient IS NOT NULL AND sex IS NULL
     """)
+    # Record known denominators before even the operator's brief is evaluated.
+    # Keep historical memberships across replacements, deduplicate on replay.
+    db.execute(
+        """
+        WITH groups AS (
+            SELECT array_agg(patient ORDER BY patient) members FROM (
+                SELECT DISTINCT source,patient FROM pg_temp.stage WHERE patient IS NOT NULL
+            ) linked GROUP BY source
+            UNION
+            SELECT array_agg(patient ORDER BY patient) FROM pg_temp.stage
+              WHERE source='patients' AND patient IS NOT NULL GROUP BY sex
+            UNION
+            SELECT array_agg(DISTINCT patient ORDER BY patient) FROM quorum_private.events
+              WHERE hospital=%s AND (kind,term) IN
+                (('diagnosis','44054006'),('drug','metformin'),('lab','4548-4'))
+              GROUP BY kind,term
+        )
+        INSERT INTO quorum_private.background
+        SELECT %s,g.members FROM groups g WHERE NOT EXISTS (
+            SELECT FROM quorum_private.background b WHERE b.hospital=%s AND b.members=g.members
+        )
+    """,
+        (site, site, site),
+    )
     result = db.execute(
         "SELECT quorum_private.decide(%s,%s,'load',%s::uuid[])",
         (site, Jsonb(Plan.parse(BRIEF).payload()), sorted(expected)),
