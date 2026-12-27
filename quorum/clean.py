@@ -208,7 +208,7 @@ def parents(folder, db, site, key, shift):
     return output, {raw: (str(ids[raw]), *data) for raw, data in metadata.items()}
 
 
-LAB_CODE = re.compile(r"[0-9]{1,8}-[0-9]")
+LAB_CODE = re.compile(r"[0-9]{1,8}-[0-9]|29303009|417181009")
 
 
 def lab(row, site, key):
@@ -291,6 +291,17 @@ PARTNERS = {
     "ertugliflozin",
 }
 CODE = re.compile(r"[0-9]{1,18}")
+INSULINS = {
+    "insulin",
+    "insulin glargine",
+    "insulin lispro",
+    "insulin aspart",
+    "insulin detemir",
+    "insulin glulisine",
+    "insulin degludec",
+    "regular human insulin",
+    "isophane human insulin",
+}
 
 
 @lru_cache(maxsize=2048)
@@ -307,6 +318,21 @@ def product(code, label):
         return ("kept", "generic", "metformin ingredient evidence", code, ingredients)
     if known:
         return ("kept", "generic", "mapped product to ingredients", code, known)
+    if re.search(r"\binsulin\b", label) and not re.search(
+        r"\b(?:syringe|needle|pump|strip|antibody|device)s?\b", label
+    ):
+        forms = [
+            term
+            for term in sorted(INSULINS - {"insulin"})
+            if re.search(r"\b" + term + r"\b", label)
+        ]
+        return (
+            "kept",
+            "generic",
+            "insulin ingredient evidence",
+            code,
+            "+".join(forms) or "insulin",
+        )
     return ("aside", "drug", "ingredient unresolved, review product", code)
 
 

@@ -1,0 +1,104 @@
+"""Reviewed public vocabulary only. No live labels, frequencies or patient data."""
+
+import re
+
+from .clean import DRUGS, INSULINS, PARTNERS, UNITS, vocabulary
+
+DIAGNOSES = vocabulary("conditions")
+LABS = vocabulary("observations")
+DIAGNOSES["44054006"] = "Diabetes (type 2 diabetes)"
+LABS["4548-4"] = "HbA1c (Hemoglobin A1c)"
+INGREDIENTS = (
+    PARTNERS
+    | INSULINS
+    | {token for value in DRUGS.values() for token in value.split("+")}
+)
+
+# Expand only explicitly reviewed names. Preserve narrower formulations.
+GROUPS = {
+    "insulin": sorted(INSULINS | {s for s in INGREDIENTS if "insulin" in s.split()}),
+    "human insulin": ["regular human insulin", "isophane human insulin"],
+    "penicillin": ["penicillin g", "penicillin v"],
+    "norethindrone": ["norethindrone", "norethindrone acetate"],
+    "fluticasone": ["fluticasone propionate"],
+    "medroxyprogesterone": ["medroxyprogesterone acetate"],
+    "glibenclamide": ["glyburide", "glibenclamide"],
+    "glyburide": ["glyburide", "glibenclamide"],
+    "glucophage": ["metformin"],
+    "paracetamol": ["acetaminophen"],
+}
+DRUG_NAMES = INGREDIENTS | GROUPS.keys()
+
+
+# Product aliases were reviewed alongside the supplied ingredient dictionary.
+# Searching a brand offers a product selector, preserving formulation scope.
+BRANDS = {
+    "106892": "Humulin",
+    "865098": "Humalog",
+    "308971": "Tegretol",
+    "235389": "Enovid",
+    "205923": "Epogen",
+    "978950": "Natazia",
+    "1359133": "Estrostep Fe",
+    "749785": "Ortho Tri-Cyclen",
+    "807283": "Mirena",
+    "1605257": "Liletta",
+    "749762": "Seasonique",
+    "748962": "Camila",
+    "749882": "Norinyl 1+50",
+    "1946840": "Verzenio",
+    "748879": "Levora",
+    "831533": "Errin",
+    "1856546": "Kyleena",
+    "1367439": "NuvaRing",
+    "751905": "TriNessa",
+    "757594": "Jolivette",
+    "748856": "Yaz",
+}
+
+
+def entries():
+    for code, name in DIAGNOSES.items():
+        yield {"kind": "diagnosis", "term": code, "name": name}
+    for code, name in LABS.items():
+        yield {"kind": "lab", "term": code, "name": name, "unit": UNITS.get(code)}
+    for term in sorted(DRUG_NAMES):
+        yield {
+            "kind": "drug",
+            "term": term,
+            "name": term,
+            "ingredients": GROUPS.get(term, [term]),
+        }
+    for code, ingredients in DRUGS.items():
+        name = ingredients.replace("+", " + ")
+        if code in BRANDS:
+            name = f"{BRANDS[code]} ({name})"
+        yield {"kind": "product", "term": code, "name": name}
+
+
+def key(text):
+    return re.sub("[^a-z0-9]", "", text.casefold())
+
+
+def search(q, kind=None):
+    needle = key(q)
+    if not needle:
+        return []
+    ranked = []
+    for item in entries():
+        if kind and item["kind"] != kind:
+            continue
+        fields = (key(item["name"]), key(item["term"]))
+        if any(needle in field for field in fields):
+            ranked.append(
+                (
+                    0
+                    if needle in fields
+                    else 1
+                    if any(field.startswith(needle) for field in fields)
+                    else 2,
+                    item,
+                )
+            )
+    ranked.sort(key=lambda pair: (pair[0], pair[1]["name"], pair[1]["term"]))
+    return [item for _, item in ranked[:30]]

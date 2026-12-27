@@ -21,3 +21,4 @@
 | Independent membership and relative days | questions.sql, load.py | test_verifier_disagrees_same_size, test_relative_days_and_boundaries | Built |
 | Minimum, symmetric difference, audit and persistence | questions.sql | test_seed_and_refusals, test_simultaneous_and_restart | Built |
 | Atomic brief decision, replay and operator output | load.py, cli.py, questions.sql | test_reload_and_cli, test_snapshot_and_release_rollback | Built |
+| Reviewed names, product aliases and insulin families | catalog.py, clean.py, conditions.json, observations.json | test_catalog, test_closed_labels | Built |
