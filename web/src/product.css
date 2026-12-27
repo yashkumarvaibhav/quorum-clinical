@@ -461,3 +461,37 @@ section[tabindex='-1']:focus {
   font-size: 16px;
   text-decoration: none;
 }
+
+.workspace .plan .draft-question,
+.workspace .plan > [role='status'] {
+  margin: 0 0 24px;
+}
+.workspace .plan .missing-filters {
+  margin-top: 20px;
+  padding: 16px 20px;
+  border-left: 4px solid #ad6408;
+  border-radius: 8px;
+  background: #fff5e5;
+  color: #633607;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.missing-filters ul {
+  padding-left: 20px;
+  margin: 8px 0;
+}
+.missing-filters a {
+  font-weight: 600;
+  text-decoration: underline;
+}
+.builder .end .button {
+  height: auto;
+  white-space: normal;
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  .workspace main.ask .ribbon {
+    display: none;
+  }
+}

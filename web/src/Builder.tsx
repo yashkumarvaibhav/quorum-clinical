@@ -456,6 +456,7 @@ function Question({
 
 export function Builder({
   plan: p,
+  manual,
   review,
   steps,
   change,
@@ -464,6 +465,7 @@ export function Builder({
   error,
 }: {
   plan: Query
+  manual: () => void
   review?: Review
   steps?: React.ReactNode
   change: (p: Query) => void
@@ -552,14 +554,29 @@ export function Builder({
       </>
     )
   }
+  const edited = review && p !== review.original
+  const blocked = review?.partial || edited
   const invalid =
     p.min_age != null && p.max_age != null && p.min_age > p.max_age
   return (
     <>
       {review && <Question review={review} selected={selected} />}
       <h1>
-        {p.anchor || p.sex || total ? 'Review your plan' : 'Build a plan'}
+        {review?.partial ? 'Incomplete plan' : edited ? 'Edited plan' :
+          p.anchor || p.sex || total ? 'Review your plan' : 'Build a plan'}
       </h1>
+      {review?.partial && (
+        <aside className="missing-filters" role="alert">
+          <strong>This draft can’t run.</strong>
+          {review.missing.length > 0 ?
+            <ul>{review.missing.map(item => <li key={item}>{item}</li>)}</ul>
+            : <p>Planning stopped before every filter could be verified.</p>}
+          <a href="#ask">Revise the question</a>
+        </aside>
+      )}
+      {edited && !review?.partial && (
+        <p role="status">These changes are separate from the original interpretation. Review them as a manual plan to continue.</p>
+      )}
       <p>
         Each patient counts once.{' '}
         {p.anchor
@@ -568,12 +585,12 @@ export function Builder({
             ' for ' +
             label(p.anchor) +
             '.'
-          : 'Choose a medicine to set age and timing at first use.'}
+          : review ? '' : 'Choose a medicine to set age and timing at first use.'}
       </p>
-      {steps}
-      {!!review?.hints.length && (
+      {!review?.partial && !edited && steps}
+      {!blocked && !!review?.hints.length && (
         <aside aria-label="Review hints">
-          <strong>Check the draft before running</strong>
+          <strong>How your question was interpreted</strong>
           <ul>
             {review.hints.map((hint) => <li key={hint}>{hint}</li>)}
           </ul>
@@ -610,7 +627,7 @@ export function Builder({
         }}
         onSubmit={(e) => {
           e.preventDefault()
-          if (!busy && !invalid) run()
+          if (!busy && !invalid && !blocked) run()
         }}
       >
         <fieldset disabled={busy}>
@@ -738,14 +755,18 @@ export function Builder({
             <a href="#ask" className="text">
               New question
             </a>
-            <button
+            {blocked ? (
+              <button type="button" className="button" onClick={manual}>
+                {review?.partial ? 'Use filters in a new manual plan' : 'Review as manual plan'}
+              </button>
+            ) : <button
               className="button"
               aria-keyshortcuts={steps ? undefined : 'Control+Enter Meta+Enter'}
               title={steps ? undefined : 'Run count (Ctrl + Enter)'}
               disabled={invalid || (!p.anchor && !p.sex && !total)}
             >
               {busy ? 'Counting…' : 'Run count'} <ArrowRight />
-            </button>
+            </button>}
           </div>
         </fieldset>
       </form>

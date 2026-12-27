@@ -55,6 +55,24 @@ try {
       (await invited.request.get(normal + 'decisions')).status(),
       403,
     )
+    async function inspectReview(name) {
+      for (const width of [360, 1440]) {
+        await invited.setViewportSize({width, height:width === 360 ? 800 : 960})
+        await invited.evaluate(() => document.fonts.ready)
+        assert.equal(await invited.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true)
+        const heading = await invited.locator('main h1').boundingBox()
+        const question = invited.locator('#source-question')
+        if (await question.count()) {
+          const box = await question.boundingBox()
+          assert.ok(heading.y - box.y - box.height >= 16)
+        }
+        assert.equal(await invited.locator('main.plan .ribbon, main.draft .ribbon').count(),0)
+        if (process.env.REVIEW_SHOTS) {
+          await invited.screenshot({path:process.env.REVIEW_SHOTS + '/' + name + '-' + width + '.png', fullPage:true, animations:'disabled'})
+        }
+      }
+      await invited.setViewportSize({width:360,height:800})
+    }
     const ask = invited.getByLabel('Research question')
     const reviewPlan = invited.getByRole('button', { name: 'Review plan' })
     const runCount = invited.getByRole('button', { name: 'Run count' })
@@ -121,7 +139,7 @@ try {
     await reviewPlan.click()
     await invited.getByRole('complementary', {name: 'Review hints'}).waitFor()
     await invited.reload()
-    await invited.getByText(/clinical term you meant/).waitFor()
+    await invited.getByText(/recorded body weight/).waitFor()
     await wording('Body Weight').tap()
     assert.deepEqual(await marks.allTextContents(), ['weighed over 80 kg'])
     assert.equal(counts.length, 1)
@@ -129,11 +147,43 @@ try {
     await ask.fill('How many have asthma and other conditions?')
     await reviewPlan.click()
     await invited.getByText(/Incomplete plan/).waitFor()
+    await invited.getByText(/Specify which diagnosis/).waitFor()
+    assert.equal(await runCount.count(),0)
+    await inspectReview('incomplete')
     await invited.reload()
     await wording('Asthma').press('Enter')
     assert.deepEqual(await marks.allTextContents(), ['asthma'])
     assert.equal(counts.length, 1)
     assert.equal(await invited.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+    await invited.getByRole('link',{name:'New question'}).click()
+    await ask.fill('How many diabetics have a high HbA1c?')
+    await reviewPlan.tap()
+    await invited.getByRole('button',{name:'Any recorded result'}).waitFor()
+    await inspectReview('clarify')
+    await invited.getByRole('button',{name:'Any recorded result'}).tap()
+    await runCount.waitFor()
+    assert.equal(await invited.getByLabel('Comparison').inputValue(),'')
+    await invited.getByRole('link',{name:'New question'}).click()
+    await ask.fill('How many patients were taller than 6 feet?')
+    await reviewPlan.click()
+    await runCount.waitFor()
+    assert.equal(await invited.getByLabel('Body Height threshold').inputValue(),'182.88')
+    await inspectReview('converted')
+    await invited.getByLabel('Body Height threshold').fill('190')
+    assert.equal(await runCount.count(),0)
+    await invited.getByText('Review as manual plan').click()
+    await runCount.waitFor()
+    await invited.getByRole('link',{name:'New question'}).click()
+    await ask.fill('How many people are taking metformin?')
+    await reviewPlan.click()
+    await invited.getByText(/Any recorded prescription counts/).waitFor()
+    await inspectReview('prescription')
+    await invited.getByRole('link',{name:'New question'}).click()
+    await ask.fill('Count patients with BMI between 20 and 25')
+    await reviewPlan.click()
+    await invited.getByText(/Not supported yet/).waitFor()
+    await inspectReview('unsupported')
+    assert.equal(counts.length,1)
     console.log(
       'Clarification, reload, review, explicit Run and offline fallback passed',
     )

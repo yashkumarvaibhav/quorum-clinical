@@ -8,6 +8,7 @@ export type Review = {
   original: Query
   steps: string[]
   sources: Record<string, [number, number][]>
+  missing: string[]
   partial: boolean
   hints: string[]
 }
@@ -24,11 +25,13 @@ type Draft = {
   plan?: Query
   choices?: string[]
   sources?: Review['sources']
+  missing?: string[]
   partial?: Query
   hints?: string[]
   reason?: 'screen' | 'offline' | 'name' | 'unsupported'
 }
 
+export const unsupported = 'Not supported yet. I can count a test above or below one cutoff, but cannot select a range or the first result after another event.'
 export const fallback =
   'I couldn’t prepare a plan. Choose your filters below. Review them before running.'
 
@@ -89,6 +92,7 @@ export function Planning({
             steps: current.steps,
             sources: current.sources || {},
             hints: current.hints || [],
+            missing: current.missing || [],
             partial: current.state === 'gave_up',
           })
           return
@@ -96,7 +100,9 @@ export function Planning({
         if (current.state === 'gave_up')
           return manual(
             current.reason === 'unsupported'
-              ? 'Only patient counts using the available filters are supported. Try a different question.'
+              ? 'Not supported yet. Try a patient count using the available filters.'
+              : current.missing?.length
+                ? 'Incomplete plan. ' + current.missing.join(' ')
               : current.id
                 ? fallback
                 : 'This draft is no longer available. Check Earlier questions before running again.',

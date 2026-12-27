@@ -25,7 +25,7 @@ import {
   type Query,
   type Answer,
 } from './client'
-import { Planning, begin, Steps, fallback, type Review } from './Planning'
+import { Planning, begin, Steps, fallback, unsupported, type Review } from './Planning'
 import { interpret } from './demo'
 import { Builder } from './Builder'
 import { Logbook } from './Logbook'
@@ -192,6 +192,10 @@ function Research({ route }: { route: string }) {
     try {
       const draft = await begin(text)
       if (location.hash !== origin) return
+      if (draft.reason === 'unsupported') {
+        warn(unsupported)
+        return
+      }
       if (draft.reason === 'name' && draft.prompt) {
         warn(draft.prompt)
         return
@@ -236,6 +240,7 @@ function Research({ route }: { route: string }) {
     go('plan')
   }
   async function run() {
+    if (id && (!review || review.partial || plan !== review.original)) return
     const submitted = revision.current
     wait(true)
     fail('')
@@ -302,7 +307,7 @@ function Research({ route }: { route: string }) {
         </div>
       </header>
       <main className={page}>
-        <Ribbon />
+        {page !== 'plan' && page !== 'draft' && <Ribbon />}
         {page === 'ask' && starting && <h1 role="status">Thinking…</h1>}
         {page === 'ask' && !starting && (
           <Ask
@@ -326,9 +331,7 @@ function Research({ route }: { route: string }) {
             manual={(reason) => edit({}, reason || fallback)}
             finish={(draft) => {
               revise(draft.original)
-              explain(draft.partial
-                ? 'Incomplete plan. I kept the filters I could check. Compare them with your question and correct anything missing before running.'
-                : '')
+              explain('')
               ready(draft)
             }}
           />
@@ -342,6 +345,7 @@ function Research({ route }: { route: string }) {
               steps={id && review ? <Steps steps={review.steps} /> : undefined}
               plan={plan}
               change={revise}
+              manual={() => edit(plan, 'Manual plan. Review your own definition before running.')}
               busy={busy}
               error={error}
               run={run}

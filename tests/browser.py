@@ -21,13 +21,42 @@ async def fake_service(service, body):
 
     question = json.loads(body["messages"][1]["content"])
     q = question["question"]
+    if "Any recorded result" in q:
+        return response(
+            "plan",
+            plan={
+                "all": [
+                    {"diagnosis": "diabetes", "words": "diabetics"},
+                    {"lab": "HbA1c", "words": "HbA1c"},
+                ]
+            },
+        )
+    if "feet" in q:
+        return response(
+            "plan",
+            plan={
+                "all": [
+                    {
+                        "lab": "height",
+                        "words": "taller than 6 feet",
+                        "op": ">",
+                        "value": 6,
+                        "source_unit": "feet",
+                    }
+                ]
+            },
+        )
+    if "taking metformin" in q:
+        return response(
+            "plan", plan={"all": [{"drug": "metformin", "words": "taking metformin"}]}
+        )
     if "asthma" in q:
         return response(
             "plan",
             plan={
                 "all": [
                     {"diagnosis": "asthma", "words": "asthma"},
-                    {"drug": "absent", "words": "other"},
+                    {"diagnosis": "unknown condition", "words": "other conditions"},
                 ]
             },
         )
