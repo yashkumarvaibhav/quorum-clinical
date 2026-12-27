@@ -134,7 +134,7 @@ def test_brief_still_parses():
         "How many patients with asthma used a rescue inhaler?",
     ],
 )
-def test_ordinary_words_need_no_dictionary(question):
+def test_ordinary_words_in_local_vocabulary(question):
     assert planner.screen(question)
 
 
@@ -151,11 +151,10 @@ def test_unit_mismatch_requires_clarification():
         "steps": [],
         "matches": planner.REVIEWED,
     }
-    assert (
-        planner.check(data, plain(CASES[8].expected, ["hemoglobin below 11 mg/dL"]))
-        == "thinking"
-    )
-    assert "unit" in data["feedback"]["errors"][0]
+    assert planner.check(
+        data, plain(CASES[8].expected, ["hemoglobin below 11 mg/dL"])
+    ) in ("needs_answer", "gave_up")
+    assert "unit" in data["issues"][0]
 
 
 @pytest.mark.parametrize(
@@ -168,17 +167,14 @@ def test_exact_event_words_required(words):
     assert result.errors and not result.plan and not result.sources
 
 
-def test_repair_points_to_similar_reviewed_names():
+def test_local_check_points_to_similar_reviewed_names():
     data = {"question": "How many people have hypertension?", "steps": []}
-    assert (
-        planner.check(
-            data, {"all": [{"diagnosis": "hypertensoin", "words": "hypertension"}]}
-        )
-        == "thinking"
-    )
-    feedback = data["feedback"]
-    assert "all[0]: unknown diagnosis" in feedback["errors"][0]
-    assert "hypertension" in feedback["errors"][0].lower()
+    assert planner.check(
+        data, {"all": [{"diagnosis": "hypertensoin", "words": "hypertension"}]}
+    ) in ("needs_answer", "gave_up")
+    feedback = data["issues"]
+    assert "all[0]: unknown diagnosis" in feedback[0]
+    assert "hypertension" in feedback[0].lower()
     assert "hypertensoin" not in str(feedback)
 
 
@@ -285,8 +281,8 @@ def test_clipping_cannot_hide_units(unit):
 def test_changed_or_invented_limit_needs_repair(question, words, value):
     data = {"question": question, "steps": []}
     event = {"lab": "HbA1c", "op": ">", "words": words, "value": value}
-    assert planner.check(data, {"all": [event]}) == "thinking"
-    assert data["feedback"]["errors"] and "partial" not in data
+    assert planner.check(data, {"all": [event]}) in ("needs_answer", "gave_up")
+    assert data["issues"] and "partial" not in data
 
 
 def test_single_age_cannot_also_supply_a_lab_threshold():
@@ -314,9 +310,9 @@ def test_clipped_age_and_changed_sex_are_errors_even_with_other_hints():
         ],
     }
     data = {"question": question, "steps": []}
-    assert planner.check(data, raw) == "thinking"
-    assert "max_age" in str(data["feedback"]["errors"])
-    assert "sex" in str(data["feedback"]["errors"])
+    assert planner.check(data, raw) in ("needs_answer", "gave_up")
+    assert "max_age" in str(data["issues"])
+    assert "sex" in str(data["issues"])
     assert not {"max_age", "sex"} & data["partial"].keys()
     assert "plan" not in data
     raw.update(max_age=39, sex="F")

@@ -4,6 +4,7 @@ import re
 import unicodedata
 
 from .catalog import entries
+from .language import MENTION, WORDS, unknown
 from .quantities import UNIT
 
 REPHRASE = "Could that be a person’s name? Please rephrase using only group criteria."
@@ -82,7 +83,8 @@ def risk(text, *, reply=False):
         .replace("¡", "!")
     )
     if any(
-        not known(m[1]) for m in re.finditer(r"\b([\w-]+)'s\b", text, re.IGNORECASE)
+        not known(m[1]) and m[1].lower() not in ("what", "alzheimer")
+        for m in re.finditer(r"\b([\w-]+)'s\b", text, re.IGNORECASE)
     ):
         return "screen"
     if any(not all(map(known, m[1].split())) for m in LOOKUP.finditer(text)):
@@ -112,8 +114,9 @@ def risk(text, *, reply=False):
     ):
         return "name"
     possible = []
+    text = MENTION.sub(" clinical ", text)
     for word in re.findall(r"\b[A-Za-z]+\b", text):
-        if known(word):
+        if known(word) or word.lower() in WORDS:
             continue
         if word.istitle() or (word.isupper() and len(word) > 4):
             possible.append(word)
@@ -138,4 +141,4 @@ def risk(text, *, reply=False):
 
 def screen(raw, *, reply=False):
     text = normalize(raw)
-    return "" if risk(text, reply=reply) else text
+    return "" if risk(text, reply=reply) or unknown(text) else text

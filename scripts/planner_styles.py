@@ -1,7 +1,7 @@
 """Synthetic questions for conversational style, ambiguity boundaries and language coverage."""
 
-from scripts.planner_eval import Case, lab, required, ASTHMA, ANEMIA, BP, MET, INS, A1C
-from scripts.planner_forty import DIABETES, GOUT, STROKE, ASP, LDL, BMI
+from scripts.planner_eval import A1C, ANEMIA, ASTHMA, BP, INS, MET, Case, lab, required
+from scripts.planner_forty import ASP, BMI, DIABETES, GOUT, LDL, STROKE
 
 CASES = [
     Case(
@@ -10,11 +10,11 @@ CASES = [
     ),
     Case(
         "How many people got their first hypertension diagnosis before they turned 45?",
-        dict(anchor=BP, max_age=44),
+        {"anchor": BP, "max_age": 44},
     ),
     Case(
         "How many patients were 80+ at their first Alzheimer's diagnosis?",
-        dict(anchor={"diagnosis": "26929004"}, min_age=80),
+        {"anchor": {"diagnosis": "26929004"}, "min_age": 80},
     ),
     Case(
         "Count the men with a neoplasm of the prostate whose PSA was above 4 at any time.",
@@ -44,7 +44,7 @@ CASES = [
         "Tally people who had a stroke following their first aspirin prescription.",
         required(dict(STROKE, when="after"), anchor=ASP),
     ),
-    Case("At first stroke, how many were 65+?", dict(anchor=STROKE, min_age=65)),
+    Case("At first stroke, how many were 65+?", {"anchor": STROKE, "min_age": 65}),
     Case("T2DM and metformin. Patient count please.", required(DIABETES, MET)),
     Case("How many were treated with insulin?", required(INS)),
     Case(
@@ -79,11 +79,11 @@ CASES = [
     ),
     Case(
         "First insulin use before turning 21 — how many people?",
-        dict(anchor=INS, max_age=20),
+        {"anchor": INS, "max_age": 20},
     ),
     Case(
         "Among the women, who had either asthma or gout? Count only.",
-        dict(any=[ASTHMA, GOUT], sex="F"),
+        {"any": [ASTHMA, GOUT], "sex": "F"},
     ),
     Case(
         "Count those weighing less than 90 kilograms.",

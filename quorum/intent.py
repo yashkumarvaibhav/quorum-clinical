@@ -74,6 +74,11 @@ class Interpretation(Closed):
     action: Literal["plan", "ask", "decline"]
     topic: (
         Literal[
+            "active",
+            "minimum_delay",
+            "overlap",
+            "frequency",
+            "unsupported",
             "threshold",
             "age",
             "timing",

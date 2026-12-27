@@ -123,7 +123,7 @@ DECLARE a quorum_private.accounts := quorum_private.authorize(token,'researcher'
 BEGIN
     UPDATE quorum_private.drafts SET used=true,data='{}'::jsonb
         WHERE id=which AND hospital=a.hospital AND owner=a.id AND (NOT a.demo OR demo_session=token) AND state='ready'
-          AND data->>'compiled'='1' AND data->'plan'=submitted AND NOT pending
+          AND data->>'compiled'='2' AND data->'plan'=submitted AND NOT pending
           AND NOT used AND NOT evaluation;
     RETURN FOUND;
 END $$;

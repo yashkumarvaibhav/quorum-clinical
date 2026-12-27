@@ -27,7 +27,9 @@ def test_two_disjoint_sets_all_supported():
         assert canonical(case.expected)
         assert screen(case.question)
         assert not planner.unsupported(case.question)
-    assert all(r["name"] in planner.RULES for r in planner.REVIEWED)
+    assert "Hypertension" in planner.shortlist(
+        "hypertension"
+    ) and "Asthma" not in planner.shortlist("hypertension")
 
 
 @pytest.mark.parametrize(
@@ -129,7 +131,7 @@ def test_any_result_prevents_repeating_threshold():
     ask = '{"action":"ask","topic":"threshold","intent":null}'
     assert planner.interpret(d, ask) == "needs_answer"
     d["question"] += "\nAny recorded result"
-    assert planner.interpret(d, ask) == "thinking"
+    assert planner.interpret(d, ask) == "gave_up"
     assert (
         planner.interpret(d, response({"lab": "glucose", "words": "glucose"}))
         == "ready"
@@ -154,7 +156,7 @@ def test_reject_legacy_or_untrusted_shape():
         '{"action":"plan","plan":{}}',
         '{"action":"plan","intent":{"filters":"untrusted"},"topic":null}',
     ):
-        assert planner.interpret(d, raw) == "thinking"
+        assert planner.interpret(d, raw) == "gave_up"
         assert "untrusted" not in str(d)
 
 

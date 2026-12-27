@@ -11,6 +11,7 @@ from pydantic import Field
 from . import planner
 from .access import reader
 from .accounts import Body, authenticated, session
+from .language import suggestion, unknown
 from .screening import REPHRASE, normalize, risk
 
 
@@ -35,14 +36,19 @@ def view(which, row):
     if not row:
         return FALLBACK
     data = row["data"]
-    if row["state"] == "ready" and data.get("compiled") != 1:
+    if row["state"] == "ready" and data.get("compiled") != 2:
         return {**FALLBACK, "reason": "expired"}
     result = {k: row[k] for k in ("revision", "state", "pending")}
     result.update(id=which, steps=data["steps"])
     if data.get("question"):
         result.update(question=data["question"])
     if row["state"] == "needs_answer":
-        result.update(prompt=data["prompt"], choices=data.get("choices", []))
+        result.update(
+            prompt=data["prompt"],
+            choices=data.get("choices", []),
+            revise=data.get("revise", False),
+            conflicts=data.get("conflicts", []),
+        )
     if row["state"] == "gave_up" and data.get("missing"):
         result["missing"] = data["missing"]
     if row["state"] == "gave_up" and "reason" in data:
@@ -64,6 +70,25 @@ def install_drafts(app):
         authenticated(request, "researcher")
         question = normalize(body.question)
         problem = risk(question)
+        if not problem and planner.COMPLEX.search(question):
+            return {**FALLBACK, "reason": "unsupported"}
+        if not problem and unknown(question):
+            proposed = suggestion(question)
+            if proposed:
+                name, corrected = proposed
+                return {
+                    "state": "needs_answer",
+                    "reason": "word",
+                    "prompt": f"Did you mean {name}?",
+                    "correction": corrected,
+                    "steps": [],
+                }
+            return {
+                "state": "needs_answer",
+                "reason": "word",
+                "prompt": "Please rephrase the unfamiliar words using group criteria. Nothing was sent.",
+                "steps": [],
+            }
         if problem == "name":
             return {
                 "state": "needs_answer",
@@ -73,8 +98,6 @@ def install_drafts(app):
             }
         if problem:
             return {**FALLBACK, "reason": "screen"}
-        if planner.COMPLEX.search(question):
-            return {**FALLBACK, "reason": "unsupported"}
         if planner.configured() is None:
             return {**FALLBACK, "reason": "offline"}
         which = query(request, "SELECT quorum_api.new_draft(%s,%s)", question)
@@ -92,6 +115,17 @@ def install_drafts(app):
         if body.reply is not None:
             reply = normalize(body.reply)
             problem = risk(reply, reply=True)
+            if not problem and unknown(reply):
+                current = read(which, request)
+                if current["state"] == "needs_answer":
+                    proposed = suggestion(reply)
+                    current.update(
+                        prompt=f"Did you mean {proposed[0]}?"
+                        if proposed
+                        else "Please rephrase your reply using group criteria. Nothing was sent.",
+                        choices=[proposed[1]] if proposed else [],
+                    )
+                return current
             if problem == "name":
                 current = read(which, request)
                 if current["state"] == "needs_answer":
