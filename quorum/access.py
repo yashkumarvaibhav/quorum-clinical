@@ -13,6 +13,9 @@ COMMON = (
     "identity(bytea,text)",
     "logout(bytea)",
     "members(bytea)",
+    "loads(bytea)",
+    "report(bytea,bigint)",
+    "positions(bytea,bigint,bigint,integer)",
     "ask(bytea,jsonb)",
     "logbook(bytea,boolean,bigint)",
 )
@@ -22,6 +25,7 @@ GRANTS = {
         "invite(bytea,text,text,bytea)",
         "block(bytea,text,boolean)",
         "change_role(bytea,text,text)",
+        "review(bytea,bigint,integer,boolean)",
     ),
     "auth": ("attempt(text)", "complete(text,bytea,bytea)", "accept(bytea,bytea)"),
     "demo": COMMON + ("demo(text,bytea)",),

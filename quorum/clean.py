@@ -214,20 +214,33 @@ LAB_CODE = re.compile(r"[0-9]{1,8}-[0-9]|29303009|417181009")
 def lab(row, site, key):
     stamp, raw, encounter, code, _, value, unit, kind = row
     unit = unit.strip()
+    panel = None
+    if code in PANELS and encounter.strip():
+        token = json.dumps([raw, encounter, stamp])
+        panel = UUID(bytes=fingerprint(key, site, b"panel", token)[:16])
     if code not in UNITS or kind.strip().lower() not in {"numeric", ""}:
         return (
             "aside",
             "vocabulary",
             "text or unsupported observation",
             code if code in UNITS or LAB_CODE.fullmatch(code) else None,
+            None,
+            None,
+            None,
+            panel,
         )
     n = numeric(value)
     if n is None:
-        return ("aside", "number", "missing or invalid measurement", code)
-    panel = None
-    if code in PANELS:
-        token = json.dumps([raw, encounter, stamp])
-        panel = UUID(bytes=fingerprint(key, site, b"panel", token)[:16])
+        return (
+            "aside",
+            "number",
+            "missing or invalid measurement",
+            code,
+            None,
+            None,
+            None,
+            panel,
+        )
     if (code == "10834-0" and unit == "g/L" and n < 10) or (
         code == "2885-2" and unit == "g/dL" and n >= 60
     ):
@@ -255,7 +268,16 @@ def lab(row, site, key):
     target = UNITS[code]
     number = n if unit == target else convert(code, n, unit, target)
     if number is None:
-        return ("aside", "unit", "missing or incompatible unit", code)
+        return (
+            "aside",
+            "unit",
+            "missing or incompatible unit",
+            code,
+            None,
+            None,
+            None,
+            panel,
+        )
     details = (code, None, number, target, panel)
     low, high = BOUNDS[code]
     if not low <= number <= high:

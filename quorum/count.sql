@@ -85,6 +85,19 @@ BEGIN
                    WHEN k='lab' THEN disposition='kept' AND unit=e->>'unit' AND measurement IS NOT NULL
                    WHEN k='product' THEN disposition='kept' OR rule='drug'
                    ELSE disposition='kept' END;
+        -- Independently read the original restricted rows. A review grants
+        -- eligibility by position only, never by a magnitude-wide rewrite.
+        IF k='lab' AND e->>'op' IS NOT NULL AND e->>'unit'='g/dL'
+          AND e->>'term' IN ('2885-2','10834-0') THEN
+            RETURN QUERY SELECT r.patient,r.day,r.age,r.position,
+                CASE WHEN r.code='2885-2' THEN r.measurement*0.1 ELSE r.measurement END
+            FROM quorum_private.records r
+            JOIN quorum_private.current_review c USING(hospital)
+            JOIN quorum_private.panel_originals o USING(hospital,report)
+            WHERE r.hospital=site AND c.approved AND r.source='observations'
+              AND r.rule='protein' AND r.code=e->>'term'
+              AND r.position=CASE WHEN e->>'term'='2885-2' THEN o.protein_row ELSE o.globulin_row END;
+        END IF;
     END IF;
 END $$;
 

@@ -126,8 +126,9 @@ BEGIN
             INSERT INTO quorum_private.releases(hospital,members) VALUES(site,ids) RETURNING id INTO reference_id;
         END IF;
     END IF;
-    INSERT INTO quorum_private.decisions(hospital,snapshot,source,plan,reason,release_id,difference,actor,known_group)
-      SELECT site,snapshot_digest,origin,p,outcome,reference_id,changed,requester,known FROM quorum_private.sites WHERE hospital=site;
+    INSERT INTO quorum_private.decisions(hospital,snapshot,source,plan,reason,release_id,difference,actor,known_group,report,revision)
+      SELECT site,snapshot_digest,origin,p,outcome,reference_id,changed,requester,known,c.report,c.revision
+      FROM quorum_private.sites LEFT JOIN quorum_private.current_review c USING(hospital) WHERE hospital=site;
     IF outcome='membership_mismatch' THEN RETURN '{"status":"unavailable"}'; END IF;
     IF outcome<>'released' THEN RETURN '{"status":"refused","reason":"Privacy rules prevent release."}'; END IF;
     RETURN jsonb_build_object('status','released','count',n,'recount',cardinality(verified),'verified',true,

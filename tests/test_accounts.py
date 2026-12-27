@@ -294,12 +294,12 @@ def test_directory_and_competing_admins(hospitals, tmp_path):
     bootstrap(site, first, password)
     with run(site) as port, run(site, True) as demo:
         owner = Client(port)
-        owner.call("/login", dict(email=first, password=password))
-        owner.call("/admin/role", dict(email=first, role="manager"), 409)
+        owner.call("/login", {"email": first, "password": password})
+        owner.call("/admin/role", {"email": first, "role": "manager"}, 409)
         another = join(owner, second, "admin")
         person = join(owner, "member@example.test", "researcher")
         person.call("/admin/members", status=403)
-        person.call("/admin/role", dict(email=first, role="manager"), 403)
+        person.call("/admin/role", {"email": first, "role": "manager"}, 403)
         with (
             reader(reader_url(), site) as db,
             pytest.raises(psycopg.errors.InsufficientPrivilege),
@@ -308,13 +308,13 @@ def test_directory_and_competing_admins(hospitals, tmp_path):
                 "SELECT quorum_api.change_role(%s,%s,'manager')",
                 (person.token(), first),
             )
-        owner.call("/admin/role", dict(email="member@example.test", role="manager"))
+        owner.call("/admin/role", {"email": "member@example.test", "role": "manager"})
         person.call("/session", status=401)
         members = owner.call("/admin/members")
         assert all(set(item) == {"email", "role", "status", "self"} for item in members)
         assert members[1]["role"] == "manager"
         visitor = Client(demo)
-        visitor.call("/demo", dict(role="admin"))
+        visitor.call("/demo", {"role": "admin"})
         assert all(
             item["email"].startswith("Demo ") for item in visitor.call("/admin/members")
         )

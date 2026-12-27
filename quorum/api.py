@@ -25,6 +25,7 @@ from pydantic import BaseModel, ConfigDict
 from .access import ask, provision, reader, reader_url
 from .accounts import Role, authenticated, first_admin, install, session
 from .catalog import entries, search
+from .operations import install_manager
 from .plan import Plan, parse_json
 
 UNAVAILABLE = {
@@ -133,6 +134,7 @@ def application(site, url, port, demo=False):
     app.router.route_class = ExactRoute
     slots = BoundedSemaphore(8)
     install(app, url, site, demo)
+    install_manager(app, demo)
 
     @app.exception_handler(psycopg.errors.InsufficientPrivilege)
     async def denied(request, exc):

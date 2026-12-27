@@ -13,6 +13,7 @@ from .check import check_source, reference
 from .clean import SOURCES, events, parents
 from .diagnostic import Reporter, progress, reporter
 from .plan import BRIEF, Plan
+from .probes import checks
 from .store import connect, initialize, secret
 
 
@@ -26,6 +27,10 @@ def seed(db, site, expected):
         SELECT DISTINCT hospital,source,NULL,'sex' FROM pg_temp.stage
         WHERE source='patients' AND patient IS NOT NULL AND sex IS NULL
     """)
+    db.execute(
+        "SELECT quorum_private.apply_review(hospital) FROM quorum_private.current_review WHERE hospital=%s AND approved",
+        (site,),
+    )
     # Record known denominators before even the operator's brief is evaluated.
     # Keep historical memberships across replacements, deduplicate on replay.
     db.execute(
@@ -199,6 +204,11 @@ def run(folder, site, shift):
         expected_members = {people[raw][0] for raw in audit.matches}
         if independent != len(expected_members):
             raise ValueError("cohort disagreement")
+        progress("Saving the verified file report and running isolated input checks")
+        db.execute(
+            "SELECT quorum_private.receipt(%s,%s,%s)",
+            (site, saved == digest, Jsonb(checks(db, key))),
+        )
         progress("Indexing verified events and checking both count paths")
         db.execute("SELECT quorum_private.project(%s)", (site,))
         report.released = seed(db, site, expected_members)
