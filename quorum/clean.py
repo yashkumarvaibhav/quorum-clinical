@@ -208,6 +208,9 @@ def parents(folder, db, site, key, shift):
     return output, {raw: (str(ids[raw]), *data) for raw, data in metadata.items()}
 
 
+LAB_CODE = re.compile(r"[0-9]{1,8}-[0-9]")
+
+
 def lab(row, site, key):
     stamp, raw, encounter, code, _, value, unit, kind = row
     unit = unit.strip()
@@ -216,7 +219,7 @@ def lab(row, site, key):
             "aside",
             "vocabulary",
             "text or unsupported observation",
-            code if code in UNITS else None,
+            code if code in UNITS or LAB_CODE.fullmatch(code) else None,
         )
     n = numeric(value)
     if n is None:
@@ -255,7 +258,7 @@ def lab(row, site, key):
         return ("aside", "unit", "missing or incompatible unit", code)
     details = (code, None, number, target, panel)
     low, high = BOUNDS[code]
-    if not low <= number <= high or (code == "38483-4" and number >= 10):
+    if not low <= number <= high:
         return ("aside", "range", "measurement scale and unit", *details)
     if code in {"46240-8", "85343-2", "85344-0", "85352-3"} and number != int(number):
         return ("aside", "count", "fractional discrete count", *details)
@@ -327,7 +330,11 @@ def events(folder, source, people, site, key):
             yield i, ("removed", "duplicate", "exact repeated row")
             continue
         seen.add(digest)
-        code = row[3 if observation else 4 if condition else 5]
+        index = 3 if observation else 4 if condition else 5
+        code = row[index].strip()
+        if code != row[index]:
+            report.warn(source, line, "CODE", "trimmed surrounding whitespace")
+            row = (*row[:index], code, *row[index + 1 :])
         person = people.get(row[1 if observation else 2])
         if not person:
             report.warn(source, line, "PATIENT", "supply a matching parent")
@@ -341,7 +348,9 @@ def events(folder, source, people, site, key):
                     None,
                     None,
                     None,
-                    code if observation and code in UNITS else None,
+                    code
+                    if observation and (code in UNITS or LAB_CODE.fullmatch(code))
+                    else None,
                 ),
             )
             continue
@@ -396,6 +405,13 @@ def events(folder, source, people, site, key):
                 else ("aside", "code", "invalid diagnosis code")
             )
         else:
+            if not CODE.fullmatch(code):
+                report.warn(
+                    source,
+                    line,
+                    "CODE",
+                    "missing or invalid product code, checking ingredient evidence",
+                )
             result = product(code if CODE.fullmatch(code) else None, row[6])
         if not observation and result[0] == "kept":
             if not day:

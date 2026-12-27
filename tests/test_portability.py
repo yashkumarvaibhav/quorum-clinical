@@ -277,3 +277,60 @@ def test_invalid_csv_location(example, capsys):
     err = capsys.readouterr().err
     assert "medications.csv, line 20, column record" in err
     assert "SecretMarker" not in err
+
+
+@pytest.mark.parametrize(
+    ("value", "want"),
+    [
+        ("5.700000000000000000000000000000000000000001", 12),
+        ("5.699999999999999999999999999999999999999999", 11),
+        ("6_0e-1", 11),
+        ("6" + "0" * 180 + "e-180", 11),
+        ("1e9999999", 11),
+        ("-0.0000000000000000", 11),
+        ("19.8", 12),
+        ("25", 12),
+        ("48", 11),
+    ],
+)
+def test_precision(example, value, want):
+    folder, site, data = example
+    data["observations"][1]["VALUE"] = value
+    save(example)
+    assert load.load(folder, site)[1] == want
+
+
+def test_trim_codes(example, capsys):
+    folder, site, data = example
+    for source in ("conditions", "observations", "medications"):
+        row = data[source][1]
+        row["CODE"] = "  " + row["CODE"] + "\t"
+        row["DESCRIPTION"] = ""
+    save(example)
+    assert load.load(folder, site)[1] == 12
+    assert capsys.readouterr().err.count("trimmed") == 3
+
+
+def test_unfamiliar_lab_and_extremes(example):
+    folder, site, data = example
+    for code, val, unit in [
+        ("998877-1", "3", "UnknownMarker"),
+        ("Marker", "4", "%"),
+        ("2160-0", "17", "mg/dL"),
+        ("38483-4", "12", "mg/dL"),
+        ("2339-0", "2400", "mg/dL"),
+        ("4548-4", "180", "mmol/mol"),
+    ]:
+        data["observations"].append(
+            dict(data["observations"][1], CODE=code, VALUE=val, UNITS=unit)
+        )
+    save(example)
+    assert load.load(folder, site)[1] == 12
+    with connect() as db:
+        rows = db.execute(
+            "select code, disposition, measurement, unit from quorum_private.records where hospital=%s and source='observations' order by position desc limit 6",
+            (site,),
+        ).fetchall()
+    assert [r[1] for r in rows[:4]] == ["kept"] * 4
+    assert rows[-1] == ("998877-1", "aside", None, None)
+    assert "Marker" not in str(rows)

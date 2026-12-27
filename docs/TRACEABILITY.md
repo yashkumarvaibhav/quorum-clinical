@@ -15,3 +15,4 @@
 | Measurement limits, conversions and coverage | measure.py, cli.py | test_ifcc_boundary, test_bounds_for_every_test, test_range_and_conversion, test_held | Built |
 | Independent membership and replay integrity | check.py, load.py | test_same_count_wrong_members, test_unchanged_replay_still_verifies | Built |
 | Safe diagnostics and progress | diagnostic.py, cli.py | test_missing_header, test_invalid_csv_location, test_progress | Built |
+| Long decimals, trimmed codes, high values and unfamiliar tests | measure.py, check.py, clean.py | test_precision, test_trim_codes, test_unfamiliar_lab_and_extremes | Built |

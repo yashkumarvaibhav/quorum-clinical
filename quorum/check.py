@@ -3,9 +3,10 @@
 import csv
 import re
 from datetime import date
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, localcontext
 
 from .diagnostic import InputIssue, location
+from .measure import numeric
 
 
 def rows(folder, name):
@@ -28,14 +29,14 @@ def written(value):
 
 def file_cohorts(folder):
     # No catalog membership, disposition, stop-date validation or joins to SQL.
-    diagnosed = {r[2] for r in rows(folder, "conditions") if r[4] == "44054006"}
+    diagnosed = {r[2] for r in rows(folder, "conditions") if r[4].strip() == "44054006"}
     first = {}
     for r in rows(folder, "medications"):
         key = r[2]
         if key not in diagnosed:
             continue
         names = set(re.findall(r"\w+", r[6].casefold()))
-        if r[5] not in {
+        if r[5].strip() not in {
             "860975",
             "861004",
             "861007",
@@ -71,17 +72,14 @@ def file_cohorts(folder):
     literal = set()
     matches = set()
     for r in rows(folder, "observations"):
-        if r[3] != "4548-4" or r[1] not in eligible:
+        if r[3].strip() != "4548-4" or r[1] not in eligible:
             continue
         day = written(r[0])
         key = r[1]
         if not day or day <= eligible[key]:
             continue
-        try:
-            n = Decimal(r[5].strip())
-            if not n.is_finite():
-                continue
-        except InvalidOperation:
+        n = numeric(r[5])
+        if n is None:
             continue
         unit = r[6].strip()
         # Literal research predicate. No STOP, TYPE, death, range or catalog filter.
@@ -89,9 +87,11 @@ def file_cohorts(folder):
             literal.add(key)
         if unit == "mmol/mol":
             # Compare IFCC directly with the inverse NGSP limits.
-            high = Decimal("3.548") < n * Decimal("0.09148") <= Decimal("12.848")
+            with localcontext() as ctx:
+                ctx.prec = 256
+                high = Decimal("3.548") < n * Decimal("0.09148") <= Decimal("22.848")
         else:
-            high = unit == "%" and Decimal("5.7") < n <= 15
+            high = unit == "%" and Decimal("5.7") < n <= 25
         death = next(iter(deaths[key])) if len(deaths[key]) == 1 else None
         if (
             high
@@ -151,8 +151,8 @@ def check_source(folder, source, expected, people):
                 source_unit = row[6].strip()
                 value = Decimal(row[5])
                 if target != source_unit:
-                    value = convert(row[3], value, source_unit, target)
-                if row[3] != fields[10].decode() or value != Decimal(
+                    value = convert(row[3].strip(), value, source_unit, target)
+                if row[3].strip() != fields[10].decode() or value != Decimal(
                     fields[12].decode()
                 ):
                     raise InputIssue(
