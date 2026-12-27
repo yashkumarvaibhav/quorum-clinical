@@ -80,6 +80,19 @@ def key(text):
     return re.sub("[^a-z0-9]", "", text.casefold())
 
 
+# Search suggestions only. A person still chooses a single reviewed concept.
+ALIASES = {
+    "diabetes": ("44054006",),
+    "typeiidiabetes": ("44054006",),
+    "highbloodpressure": ("59621000", "8480-6", "8462-4"),
+    "heartattack": ("22298006", "399211009"),
+    "sugar": ("2339-0", "2345-7", "44054006", "4548-4"),
+    "bloodsugar": ("2339-0", "2345-7", "4548-4"),
+    "bmi": ("39156-5",),
+    "totalprotein": ("2885-2",),
+}
+
+
 def search(q, kind=None):
     needle = key(q)
     if not needle:
@@ -89,16 +102,14 @@ def search(q, kind=None):
         if kind and item["kind"] != kind:
             continue
         name, term = key(item["name"]), key(item["term"])
-        alias = (
-            item["kind"] == "diagnosis"
-            and item["term"] == "44054006"
-            and needle in {"diabetes", "typeiidiabetes"}
-        )
+        suggestions = ALIASES.get(needle, ())
+        alias = item["term"] in suggestions
         if not alias and needle not in name and needle not in term:
             continue
         # Exact codes still lead directly to a particular formulation.
         rank = (
             needle != term,
+            suggestions.index(item["term"]) if alias else len(suggestions),
             item["kind"] == "product",
             not alias and needle != name,
             not name.startswith(needle),
