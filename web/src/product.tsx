@@ -25,7 +25,7 @@ import {
   type Query,
   type Answer,
 } from './client'
-import { Planning, begin, Steps, fallback, unsupported, type Review } from './Planning'
+import { Planning, begin, unfamiliar, Steps, fallback, unsupported, type Review } from './Planning'
 import { interpret } from './demo'
 import { Builder } from './Builder'
 import { Logbook } from './Logbook'
@@ -185,21 +185,22 @@ function Research({ route }: { route: string }) {
   const [notice, explain] = useState('')
   const [review, ready] = useState<Review>()
   const id = /^draft\/([a-f0-9-]{36})$/.exec(route)?.[1]
-  async function prepare() {
+  async function prepare(value = text) {
     if (starting) return
     const origin = location.hash
     warn('')
     suggest('')
     start(true)
     try {
-      const draft = await begin(text)
+      const draft = await begin(value)
       if (location.hash !== origin) return
       if (draft.reason === 'unsupported') {
         warn(unsupported)
         return
       }
       if (draft.reason === 'word') {
-        warn('Please confirm. ' + draft.prompt)
+        const missing=unfamiliar(value,draft.unrecognized)
+        warn((missing ? 'Unrecognized wording · '+missing+'. ' : '')+draft.prompt)
         suggest(draft.correction || '')
         return
       }
@@ -322,6 +323,7 @@ function Research({ route }: { route: string }) {
             prepare={prepare}
             privacy={privacy}
             correction={correction}
+            correct={() => {write(correction); void prepare(correction)}}
             write={(value) => {
               suggest('')
               warn('')

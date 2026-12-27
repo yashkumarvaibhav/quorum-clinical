@@ -50,6 +50,17 @@ async def fake_service(service, body):
         return response(
             "plan", plan={"all": [{"drug": "metformin", "words": "taking metformin"}]}
         )
+    if q == "Count women with asthma":
+        return response(
+            "plan",
+            plan={
+                "sex": "M",
+                "sex_words": "women",
+                "all": [{"diagnosis": "asthma", "words": "asthma"}],
+            },
+        )
+    if q == "Count people with gout":
+        return response("plan", plan={"all": [{"diagnosis": "gout", "words": "gout"}]})
     if "asthma" in q:
         return response(
             "plan",

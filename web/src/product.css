@@ -495,3 +495,65 @@ section[tabindex='-1']:focus {
     display: none;
   }
 }
+
+.workspace .review-choice {
+  display: grid;
+  gap: 16px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.workspace .review-choice :is(h2, p, ul) {
+  margin: 0;
+}
+.workspace .review-choice h2 {
+  font-size: 1.25rem;
+}
+.workspace .review-choice ul {
+  padding: 12px 18px 12px 36px;
+  background: #eef4ff;
+  border-radius: 12px;
+}
+.workspace .review-choice .button {
+  justify-self: start;
+}
+.clarification mark {
+  background: #ffe394;
+  color: #182440;
+  border-radius: 3px;
+}
+.workspace .review-choice a {
+  text-decoration: underline;
+  color: var(--blue);
+}
+.composer .word-choice, .clarification [role='alert'] {
+  padding: 14px 16px;
+  border-radius: 12px;
+  font-size: 16px;
+  line-height: 1.5;
+  background: #fff5e5;
+  color: #633607;
+  overflow-wrap: anywhere;
+}
+.composer .word-choice button {
+  display: block;
+  color: var(--blue);
+  background: white;
+  border: 1px solid #c9d8f7;
+  border-radius: 10px;
+  margin-top: 10px;
+  padding: 10px 14px;
+  font-weight: 600;
+  min-height: 44px;
+}
+.review-choice mark {
+  display: inline-block;
+  padding: 0 5px;
+  margin-right: 5px;
+}
+.workspace .clarification textarea {
+  min-height: 72px;
+  height: 82px;
+}
+.workspace .composer .issue, .workspace .draft > p {
+  overflow-wrap: anywhere;
+}

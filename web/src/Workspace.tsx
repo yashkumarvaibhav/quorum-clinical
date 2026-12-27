@@ -127,6 +127,7 @@ export function Ask({
   prepare,
   privacy,
   correction,
+  correct,
 }: {
   question: string
   write: (s: string) => void
@@ -135,6 +136,7 @@ export function Ask({
   prepare?: () => void
   privacy?: string
   correction?: string
+  correct?: () => void
 }) {
   const [clarify, setClarify] = useState(false)
   const [issue, setIssue] = useState('')
@@ -212,9 +214,9 @@ export function Ask({
           </fieldset>
         )}
         {(privacy || issue) && (
-          <p className="issue" role="alert">
+          <p className={correction ? 'word-choice' : 'issue'} role="alert">
             {privacy || issue}
-            {correction && <button type="button" className="text" onClick={() => update(correction)}>Use corrected wording</button>}
+            {correction && <button type="button" className="text" onClick={correct}>Use corrected wording</button>}
           </p>
         )}
         <div className="end">
