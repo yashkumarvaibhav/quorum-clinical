@@ -38,13 +38,15 @@ The generator writes four CSVs into the requested fixture directory. Use an empt
 
 ## Local count API
 
-Load first. Then run these commands as the operator for the local synthetic demo. Supply the same `--hospital UUID` on all three commands if using a named hospital. Provisioning requires permission to create a restricted PostgreSQL login. The server binds only to loopback. There is no sign-in or web integration yet.
+After a local load, one command starts PostgreSQL, the restricted FastAPI service, search and interactive API documentation.
 
 ```sh
-uv run quorum --data /path/to/folder
-uv run quorum-api --provision
-uv run quorum-api --port 8080
+uv run quorum-api
 ```
+
+Open [the local docs](http://127.0.0.1:8080/docs) and expand **POST /questions**. Select **Try it out** and **Execute** to run the brief. [Find insulin](http://127.0.0.1:8080/search?q=insulin) or [find HbA1c](http://127.0.0.1:8080/search?q=HbA1c) by name. Search returns reviewed selectors and units without counts. Use a result's `kind` as the key and `term` as its value, such as `{"drug":"insulin"}`.
+
+On upgrade reload the original folder once with `uv run quorum --data /path/to/folder`. The local loader provisions the reader in the publication transaction. For a named hospital supply the same `--hospital UUID` to the loader and API. The API accepts `--port` and binds only to loopback. Sign-in and integration with the separate sample page are future work. External operators still provision a separate database login with `uv run quorum-api --provision` as described in [database setup](docs/reports/questions.md).
 
 From another terminal, submit the brief as an ordinary plan.
 
@@ -59,6 +61,6 @@ curl -sS http://127.0.0.1:8080/questions -H 'Content-Type: application/json' -d 
 }'
 ```
 
-A second question can instead use `{"anchor":{"diagnosis":"44054006"},"sex":"F","all":[{"drug":"metformin","when":"before"}]}`. The server accepts a typed plan only. See the [question guide](docs/reports/questions.md) for supported filters, units, limitations and external database setup.
+A second question can instead use `{"anchor":{"diagnosis":"44054006"},"sex":"F","all":[{"drug":"metformin","when":"before"}]}`. The server accepts a typed plan only. See [the extended question guide](docs/reports/engine.md) for examples of exclusion, alternatives, date windows, repeated events and latest labs. The [original guide](docs/reports/questions.md) covers the base filters and external setup.
 
 Each accepted load checks the brief against the hospital's earlier releases. Operators see a close result marked as unreleased. The API withholds it. Both hide results below ten. Keep the private database and key together across reloads. See [release decisions and limits](docs/decisions.md#research-releases-across-loads) and the [updated measurement rules](docs/reports/loading-review.md).

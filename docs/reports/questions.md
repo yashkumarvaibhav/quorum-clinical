@@ -2,6 +2,8 @@
 
 ## Progress
 
+The [engine update](engine.md) supersedes the original counting algorithms, lock timing, loopback HTTP implementation and local provisioning instructions below. The initial plan examples and external reader setup remain applicable.
+
 Implementing the shared plan, independent membership check and durable hospital release decisions. The web sample remains separate.
 
 ## Changes

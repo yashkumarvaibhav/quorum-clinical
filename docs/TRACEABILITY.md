@@ -24,3 +24,5 @@
 | Reviewed names, product aliases and insulin families | catalog.py, clean.py, conditions.json, observations.json | test_catalog, test_closed_labels | Built |
 | OR, exclusions, repeated events, bounded days, latest lab | plan.py, count.sql | test_family_and_exclusion, test_day_count_and_latest, test_invalid_extensions | Built |
 | Indexed projection and independent source-row recount before the decision lock | indexes.sql, count.sql, questions.sql | test_simultaneous_and_restart, test_verifier_disagrees_same_size, test_snapshot_and_release_rollback | Built |
+| FastAPI, exact JSON, offline docs, local provisioning, safe search | api.py, access.py, load.py | test_docs_search_and_guardrails, test_isolation | Built |
+| End-to-end timing under concurrency | scripts/benchmark.py | docs/reports/engine.md | Local operator measurement |
