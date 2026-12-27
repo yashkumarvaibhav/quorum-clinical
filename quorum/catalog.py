@@ -82,6 +82,16 @@ def key(text):
 
 # Search suggestions only. A person still chooses a single reviewed concept.
 ALIASES = {
+    "hemoglobin": ("718-7",),
+    "haemoglobin": ("718-7",),
+    "hgb": ("718-7",),
+    "a1c": ("4548-4",),
+    "smoker": ("449868002",),
+    "smokers": ("449868002",),
+    "smoking": ("449868002", "72166-2"),
+    "ldl": ("18262-6",),
+    "hdl": ("2085-9",),
+    "weight": ("29463-7",),
     "diabetes": ("44054006",),
     "typeiidiabetes": ("44054006",),
     "highbloodpressure": ("59621000", "8480-6", "8462-4"),
@@ -102,6 +112,9 @@ def search(q, kind=None):
         if kind and item["kind"] != kind:
             continue
         name, term = key(item["name"]), key(item["term"])
+        # Plain hemoglobin and glycated hemoglobin are different measurements.
+        if needle in ("hemoglobin", "haemoglobin", "hgb") and item["term"] == "4548-4":
+            continue
         suggestions = ALIASES.get(needle, ())
         alias = item["term"] in suggestions
         if not alias and needle not in name and needle not in term:

@@ -3,6 +3,7 @@
 import json
 import secrets
 from contextlib import closing, contextmanager
+from datetime import datetime
 from http.client import HTTPConnection
 from threading import Thread
 from uuid import uuid4
@@ -271,7 +272,9 @@ def test_officer_comparison_is_earlier_visible_and_redacted(tmp_path, monkeypatc
         visitor.call("/questions", earlier)
         entries = officer.call("/decisions")["items"]
         comparison = entries[1]["previous"]
-        assert comparison["time"] == entries[2]["time"]
+        assert datetime.fromisoformat(comparison["time"]) == datetime.fromisoformat(
+            entries[2]["time"]
+        )
         assert comparison["plan"] == {"all": [{"diagnosis": "unlisted"}]}
         assert set(comparison) == {"plan", "time"}
         assert set(entries[1]) == {"plan", "time", "status", "who", "previous"}

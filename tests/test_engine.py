@@ -216,3 +216,15 @@ def test_compression_only_for_public_files(group):
             encoding, body = get("/assets/" + path)
             assert encoding == "gzip" and gzip.decompress(body)
         assert get("/session")[0] is None
+
+
+def test_hemoglobin_is_not_glycated_hemoglobin():
+    from quorum.catalog import search
+
+    for name in ("hemoglobin", "haemoglobin", "hgb"):
+        matches = search(name)
+        assert matches[0]["term"] == "718-7" and matches[0]["unit"] == "g/dL"
+        assert all(row["term"] != "4548-4" for row in matches)
+    for name in ("a1c", "HbA1c", "hemoglobin A1c"):
+        assert search(name)[0]["term"] == "4548-4"
+    assert search("smokers")[0]["term"] == "449868002"
