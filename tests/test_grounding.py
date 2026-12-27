@@ -239,7 +239,9 @@ def test_no_suggested_limits_or_unscreened_choices():
             == "needs_answer"
         )
         assert data["prompt"] == prompt and data["choices"] == choices
-        assert choices and all(planner.screen(c, reply=True) == c for c in choices)
+        assert (choices or topic == "unit") and all(
+            planner.screen(c, reply=True) == c for c in choices
+        )
         assert not any(ch.isdigit() for ch in prompt + " ".join(choices))
 
 

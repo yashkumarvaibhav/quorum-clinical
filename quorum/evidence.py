@@ -1,7 +1,7 @@
 """Check quoted evidence against the screened text. Only resolved filters reach Plan."""
 
+import itertools
 import re
-from collections import Counter
 from dataclasses import dataclass, field
 from decimal import Decimal
 from difflib import get_close_matches
@@ -10,6 +10,7 @@ from pydantic import ValidationError
 
 from .catalog import BRANDS, entries, key, search
 from .plan import Event, Plan
+from .quantities import canonical, read_unit
 
 KINDS = {"diagnosis", "drug", "product", "lab"}
 REVIEWED = [
@@ -51,8 +52,17 @@ ALIASES = {
     "bmi": "39156-5",
     "ldl": "18262-6",
     "hdl": "2085-9",
+    "taller": "8302-2",
+    "shorter": "8302-2",
+    "platelet mean volume": "32623-1",
+    "asma": "195967001",
+    "metformine": "metformin",
+    "weighed": "29463-7",
+    "temperature": "8310-5",
     "weight": "29463-7",
     "height": "8302-2",
+    "systolic blood pressure": "8480-6",
+    "diastolic blood pressure": "8462-4",
     "systolic": "8480-6",
     "diastolic": "8462-4",
     "blood glucose": "2339-0",
@@ -73,6 +83,8 @@ def resolve(kind, name):
     if not isinstance(name, str) or not 1 <= len(name.strip()) <= 180:
         raise ValueError(f"provide a plain {kind} name")
     needle = key(name)
+    if not needle:
+        raise ValueError("empty clinical term")
     rows = search(name, kind)
     if (kind, SHORT.get(needle)) in BY_ID:
         return BY_ID[kind, SHORT[needle]]
@@ -104,9 +116,14 @@ def quotes(question, words):
         raise ValueError("copy the exact words for this filter")
     spans = []
     for piece in parts:
-        if not isinstance(piece, str) or not piece.strip() or piece not in question:
+        if not isinstance(piece, str) or not piece.strip():
             raise ValueError("copy exact words from the question or reply")
         match = re.search(r"(?<!\w)" + re.escape(piece) + r"(?!\w)", question)
+        if not match:
+            # Resolve a capitalization difference back to the actual source.
+            match = re.search(
+                r"(?<!\w)" + re.escape(piece) + r"(?!\w)", question, re.IGNORECASE
+            )
         if not match:
             raise ValueError("copy complete words from the question")
         start = match.start()
@@ -127,8 +144,11 @@ DAYS = {"day": 1, "week": 7, "month": 30, "year": 365}
 def quantities(text, spans=None):
     # Mask embedded digits without changing source coordinates. A quotation
     # cannot turn the 6 in 6.5 into a cutoff or hide a neighboring unit.
+    masked = MENTION.sub(
+        lambda m: " " * len(m[0]) if any(c.isdigit() for c in m[0]) else m[0], text
+    )
     masked = re.sub(
-        r"\b(?:typ[e]?[ -]?2|kg/m2|mm\[hg\])\b", lambda m: " " * len(m[0]), text
+        r"\b(?:typ[e]?[ -]?2|kg/m2|mm\[hg\])\b", lambda m: " " * len(m[0]), masked
     )
     for m in NUMBER.finditer(masked):
         if spans is None or any(a <= m.start() and m.end() <= b for a, b in spans):
@@ -159,6 +179,16 @@ def age_number(field, age, words, source, spans):
         elif re.search(r"(?:over|older than|more than|above|>)\s*$", prefix):
             if field == "min_age" and age == n + 1:
                 return n
+        elif re.search(r"(?:at least|>=)\s*$", prefix) or re.match(
+            r"\s+or (?:older|over|more)\b", source[match.end() :]
+        ):
+            if field == "min_age" and age == n:
+                return n
+        elif re.search(r"(?:at most|<=)\s*$", prefix) or re.match(
+            r"\s+or (?:younger|under|less)\b", source[match.end() :]
+        ):
+            if field == "max_age" and age == n:
+                return n
         elif age == n:
             return n
     raise ValueError("use inclusive completed years supported by age_words")
@@ -178,8 +208,8 @@ LATEST = re.compile(r"\b(latest|last|most recent|newest|final)\b")
 COMPARISONS = {
     ">=": r">=|at least|no less than|greater than or equal to",
     "<=": r"<=|at most|no more than|less than or equal to",
-    ">": r">|above|over|greater than|more than|exceeded|higher than",
-    "<": r"<|below|under|less than|lower than",
+    ">": r">|above|over|greater than|more than|exceeded|higher than|taller than",
+    "<": r"<|below|under|less than|lower than|shorter than",
     "=": r"=|exactly|equal to",
 }
 
@@ -195,13 +225,8 @@ def window(text):
             yield count * DAYS[m[2]]
 
 
-UNIT = re.compile(
-    r"\s*(%|percent\b|[a-zµμ]+(?:\[[a-z]+\])?\s*/\s*[a-zµμ]+\d*|"
-    r"mm\[?hg\]?|(?:kgs?|lbs?|pounds?|cm|mm|mg|g|ml|dl|pg|fl|ng|mcg|ug|mmol|mol)\b)"
-)
-
-
-def check_limit(event, text, source, spans, hints):
+def check_limit(event, text, question, spans, claimed_unit, used, hints, unit_reply):
+    source = question.lower()
     value = Decimal(event.value)
     occurrences = [
         m
@@ -212,36 +237,67 @@ def check_limit(event, text, source, spans, hints):
     ]
     if not occurrences or value not in numbers(text):
         raise ValueError("lab limit is missing from its words")
-    expected = event.unit.lower().replace("[", "").replace("]", "")
+    candidates = []
     for match in occurrences:
-        suffix = source[match.end() :]
-        unit = UNIT.match(suffix)
-        if unit:
-            stated = (
-                unit[1]
-                .replace("percent", "%")
-                .replace("[", "")
-                .replace("]", "")
-                .replace(" ", "")
-            )
-            if stated != expected:
-                raise ValueError("incompatible unit. Ask for a value in " + event.unit)
-        for op, pattern in COMPARISONS.items():
-            if re.search(r"(?:" + pattern + r")\s*$", source[: match.start()]):
-                if event.op != op:
-                    raise ValueError(f"comparison should be {op}")
-                break
-        else:
-            hints.append("Check the comparison for this result against your wording.")
+        suffix = question[match.end() :].split("\n", 1)[0]
+        unit = read_unit(suffix) or unit_reply
+        if claimed_unit is not None and (
+            not isinstance(claimed_unit, str)
+            or re.sub(r"\s+", "", claimed_unit) != unit
+        ):
+            raise ValueError("copy the exact original unit beside the value")
+        op = next(
+            (
+                o
+                for o, pattern in COMPARISONS.items()
+                if re.search(r"(?:" + pattern + r")\s*$", source[: match.start()])
+            ),
+            None,
+        )
+        tail = re.search(
+            r"\bor (more|higher|above|less|lower|below)\b", suffix[:24], re.IGNORECASE
+        )
+        if not op and tail:
+            op = ">=" if tail[1].lower() in ("more", "higher", "above") else "<="
+        if op and event.op != op:
+            raise ValueError(f"comparison should be {op}")
+        if not op:
+            raise ValueError("confirm the measurement comparison")
+        candidates.append((match, unit))
+    if len(candidates) != 1:
+        raise ValueError("identify the specific measurement and its cutoff")
+    match, unit = candidates[0]
+    used.append(match.start())
+    if not unit:
+        if event.term in ("8302-2", "29463-7", "8310-5"):
+            raise ValueError("missing measurement unit for " + event.term)
+        return
+    converted = canonical(event.term, value, unit)
+    if unit != event.unit:
+        hints.append(
+            f"{match[0]} {unit} converts to {format(converted, 'f')} {event.unit}."
+        )
+    event.value = str(converted)
 
 
-def check_event(event, text, row, source, spans, hints):
+def logic(text):
+    """Protect clinical names like migraine without aura from logical operators."""
+    return MENTION.sub(lambda m: " " * len(m[0]), text)
+
+
+def check_event(
+    event, text, row, question, spans, hints, claimed_unit, used, unit_reply
+):
     """Look for direct contradictions in this filter's own excerpts."""
+    source = question.lower()
     mentioned = {NAMES[m[0].lower()] for m in MENTION.finditer(text)}
     if row["term"] not in mentioned:
         if mentioned:
             raise ValueError("quote the words identifying " + row["name"])
-        hints.append("Check that this is the clinical term you meant.")
+        if len(key(row["name"])) < 3 or key(row["name"]) not in key(text):
+            raise ValueError("confirm the clinical term for " + row["name"])
+    if "weighed" in text and row["term"] == "29463-7":
+        hints.append("‘Weighed’ means a recorded body weight.")
     if len(mentioned) > 1:
         # A broad quote must not borrow a number from another named clause.
         relevant = []
@@ -252,8 +308,9 @@ def check_event(event, text, row, source, spans, hints):
         text = " ".join(relevant)
     nums = list(numbers(text))
     if event.op:
-        check_limit(event, text, source, spans, hints)
-        nums.remove(Decimal(event.value))
+        original = Decimal(event.value)
+        check_limit(event, text, question, spans, claimed_unit, used, hints, unit_reply)
+        nums.remove(original)
     if (
         event.min_count > 1
         and event.min_count not in nums
@@ -262,19 +319,42 @@ def check_event(event, text, row, source, spans, hints):
         raise ValueError("min_count is missing from its words")
     if event.within_days and event.within_days not in window(text):
         raise ValueError("within_days must match the quoted interval")
+    if event.min_count > 1:
+        bind(
+            source,
+            spans,
+            event.min_count if event.min_count in nums else event.min_count - 1,
+            used,
+        )
+    if event.within_days:
+        for m in INTERVAL.finditer(source):
+            if any(
+                a <= m.start() and m.end() <= b for a, b in spans
+            ) and event.within_days in window(m[0]):
+                used.append(m.start())
+                break
     for enabled, cue, name in (
         (event.exclude, NEGATIVE, "exclusion"),
         (event.latest, LATEST, "latest result"),
     ):
-        if enabled and not cue.search(text):
-            if not cue.search(source):
+        if enabled and not cue.search(logic(text)):
+            if not cue.search(logic(source)):
                 raise ValueError(f"quote the {name} or remove it")
             hints.append(f"Confirm the {name} applies to this filter.")
     if event.when != "any":
+        if (re.search(r"\bprior to\b", text) and event.when != "before") or (
+            re.search(r"\bfollowing\b", text) and event.when != "after"
+        ):
+            raise ValueError("check timing direction")
         if not re.search(
             r"\b(?:after|before|prior|since|following|followed|same|on|subsequent|later|earlier|post|pre|then|preceded|from|within|during)\b",
             text,
         ):
+            if not re.search(
+                r"\b(?:after|before|same|later|earlier|following|prior|within|since|then)\b",
+                source,
+            ):
+                raise ValueError("missing relative timing")
             hints.append("Check when this happens relative to the starting event.")
         if re.search(r"\bon or (after|before)\b", text) and not event.when.startswith(
             "on_or_"
@@ -286,8 +366,18 @@ def check_event(event, text, row, source, spans, hints):
             raise ValueError("check timing direction and inclusivity")
 
 
+def bind(source, spans, value, used):
+    for n, m in quantities(source, spans):
+        if n == value and m.start() not in used:
+            used.append(m.start())
+            return
+    used.append(-1)
+
+
 @dataclass
 class Checked:
+    unit_reply: str | None = None
+    used: list[int] = field(default_factory=list)
     plan: dict = field(default_factory=dict)
     sources: dict = field(default_factory=dict)
     labels: list = field(default_factory=list)
@@ -302,6 +392,17 @@ class Checked:
         row = resolve(kind, e[kind])
         text, spans = quotes(question, e.pop("words", None))
         e[kind] = row["term"]
+        claimed_unit = e.pop("source_unit", None)
+        if "interval" in e:
+            interval = e.pop("interval")
+            if (
+                not isinstance(interval, dict)
+                or not isinstance(interval.get("scale"), str)
+                or interval["scale"] not in DAYS
+                or type(interval.get("amount")) is not int
+            ):
+                raise ValueError("invalid interval")
+            e["within_days"] = interval["amount"] * DAYS[interval["scale"]]
         if path == "anchor" and e.keys() & {
             "when",
             "min_count",
@@ -340,15 +441,39 @@ class Checked:
         if path == "anchor" and event.latest and event.op:
             raise ValueError("a latest anchor cannot filter by value")
         hints = []
-        check_event(event, text, row, question.lower(), spans, hints)
+        used = []
+        check_event(
+            event,
+            text,
+            row,
+            question,
+            spans,
+            hints,
+            claimed_unit,
+            used,
+            self.unit_reply,
+        )
+        self.used.extend(used)
+        if (
+            kind in ("drug", "product")
+            and path != "anchor"
+            and event.when == "any"
+            and not event.exclude
+            and event.min_count == 1
+        ):
+            hints.append(
+                "Any recorded prescription counts, regardless of date or current use."
+            )
         self.hints.extend(f"{row['name']} — {hint}" for hint in hints)
+        if self.unit_reply and event.op:
+            spans.append([len(question) - len(self.unit_reply), len(question)])
         self.sources[path] = spans
         self.labels.append(row)
         return event.model_dump(mode="json", exclude_unset=True)
 
 
-def check_draft(question, raw):
-    result = Checked()
+def check_draft(question, raw, unit_reply=None):
+    result = Checked(unit_reply=unit_reply)
     p, errors = result.plan, result.errors
     if not isinstance(raw, dict):
         errors.append("plan must be an object")
@@ -385,7 +510,6 @@ def check_draft(question, raw):
         if accepted:
             p[group] = accepted
     text = question.lower()
-    ages = []
     for k in ("sex", "min_age", "max_age"):
         if k not in raw:
             continue
@@ -407,7 +531,7 @@ def check_draft(question, raw):
                 if k == "max_age" and raw[k] < p.get("min_age", 0):
                     raise ValueError("maximum age below minimum")
                 if number is not None:
-                    ages.append(number)
+                    bind(text, spans, number, result.used)
             p[k] = raw[k]
             result.sources[k] = spans
         except ValueError as exc:
@@ -425,44 +549,31 @@ def check_draft(question, raw):
         ([p["anchor"]] if "anchor" in p else []) + p.get("all", []) + p.get("any", [])
     )
     errors.extend(omissions(text, p, events, result.labels, result.hints))
-    check_numbers(text, p, events, ages, result)
+    check_numbers(text, p, result)
     result.hints = list(dict.fromkeys(result.hints))
     return result
 
 
-def check_numbers(text, p, events, ages, result):
-    said = Counter(numbers(text))
-    used = Counter(ages)
+def check_numbers(text, p, result):
+    # Each independent claim spends one occurrence, never a matching number
+    # from a different clause. Only the original values are checked here.
     if re.search(r"\badults?\b", text) and "min_age" not in p:
         result.errors.append("missing adult age bound")
-    for e in events:
-        if "value" in e:
-            used[Decimal(e["value"])] += 1
-        if e.get("min_count", 1) > 1:
-            count = e["min_count"]
-            used[count - 1 if count not in said and "more than" in text else count] += 1
-        if "within_days" in e:
-            for unit, scale in DAYS.items():
-                amount = Decimal(e["within_days"]) / scale
-                if unit in text and amount in said:
-                    used[amount] += 1
-                    break
-    # A single number cannot justify two independent cutoffs, even if
-    # both filters cite the entire question.
-    if used - said:
-        # The source cannot disambiguate the competing claims. None of
-        # this attempt is safe to offer as a prefilled fallback.
+    used = set(result.used)
+    if -1 in used or len(used) != len(result.used):
         result.errors.append("use a separate quoted number for each limit")
         result.plan = {}
         result.labels = []
         result.sources = {}
         result.hints = []
         return
-    for n in said - used:
-        # One event is the default. A lab value of one still needs a comparison.
-        if n != 1 or re.search(
-            r"(?:[<>]=?|above|below|over|under|exactly|equal to)\s*(?:1|one)\b", text
-        ):
+    for n, m in quantities(text):
+        if m.start() not in used:
+            if n == 1 and re.match(
+                r"\s+(?:of|or|time|record|test|result|reading|prescription|measurement|dose|[a-z0-9]+\s+(?:test|above|below))\b",
+                text[m.end() :],
+            ):
+                continue
             result.errors.append(f"missing number {n}")
 
 
@@ -497,11 +608,44 @@ def omissions(text, p, events, labels, hints):
         r"\b(?:or|either|any|one of|alternativ\w*)\b|/", text
     ):
         yield "alternatives need support in the question"
-    if NEGATIVE.search(text) and not any(e.get("exclude") for e in events):
-        yield "missing exclusion"
-    if LATEST.search(text) and not any(e.get("latest") for e in events):
-        yield "missing latest lab"
-    if re.search(r"\b(?:before|after|same day)\b", text) and not any(
+    # Resolve a local cue to a particular source concept. A negation on
+    # another filter is not evidence for this concept.
+    for cue, flag in ((NEGATIVE, "exclude"), (LATEST, "latest")):
+        masked = logic(text)
+        for signal in cue.finditer(masked):
+            following = next((m for m in matches if m.start() >= signal.end()), None)
+            if (
+                following is not None
+                and "\n" not in text[signal.end() : following.start()]
+            ):
+                term = NAMES[following[0]]
+                if not any(
+                    e.get(flag) and row["term"] == term
+                    for e, row in zip(events, labels)
+                ):
+                    yield (
+                        "missing exclusion for "
+                        if flag == "exclude"
+                        else "missing latest result for "
+                    ) + following[0]
+            elif not any(e.get(flag) for e in events):
+                yield "missing " + flag
+    for left, right in itertools.pairwise(matches):
+        connector = text[left.end() : right.start()].strip()
+        if connector == "or":
+            alternatives = {
+                next(e[k] for k in KINDS if k in e) for e in p.get("any", [])
+            }
+            if not {NAMES[left[0]], NAMES[right[0]]} <= alternatives:
+                yield "check which filters are alternatives"
+        if connector in ("following", "prior to", "after", "before"):
+            direction = "after" if connector in ("following", "after") else "before"
+            if not any(
+                e.get("when") == direction and row["term"] == NAMES[left[0]]
+                for e, row in zip(events, labels)
+            ):
+                yield "check timing direction for " + left[0]
+    if re.search(r"\b(?:before|after|same day|prior to|following)\b", text) and not any(
         e.get("when", "any") != "any" for e in events
     ):
         if "anchor" in p and p.keys() & {"min_age", "max_age"}:

@@ -241,7 +241,15 @@ def main():
     parser.add_argument("--live", action="store_true", required=True)
     parser.add_argument("--hospital", type=UUID, default=UUID(int=0))
     parser.add_argument("--provider", choices=["openai", "muse", "groq"])
+    size = parser.add_mutually_exclusive_group()
+    size.add_argument("--eighty", action="store_true", help="Both fixed sets of 40")
     parser.add_argument(
+        "--effort",
+        choices=["low", "medium"],
+        default="low",
+        help="OpenAI reasoning setting for evaluation only",
+    )
+    size.add_argument(
         "--forty", action="store_true", help="Independent 40-question comparison"
     )
     parser.add_argument(
@@ -251,6 +259,12 @@ def main():
     )
     args = parser.parse_args()
     cases = CASES
+    planner.EFFORT = args.effort
+    if args.eighty:
+        from scripts.planner_forty import CASES as original
+        from scripts.planner_new import CASES as additional
+
+        cases = original + additional
     if args.forty:
         from scripts.planner_forty import CASES as cases
     if os.getenv("DATABASE_URL") or os.getenv("QUORUM_API_DATABASE_URL"):

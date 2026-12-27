@@ -114,12 +114,16 @@ BEGIN
     RETURN quorum_api.draft(token,which);
 END $$;
 
-CREATE OR REPLACE FUNCTION quorum_api.consume_draft(token bytea,which uuid) RETURNS boolean
+-- A failed or pre-compiler draft cannot authorize a release. Edits are
+-- independent manual questions after the user leaves draft review.
+DROP FUNCTION IF EXISTS quorum_api.consume_draft(bytea,uuid);
+CREATE OR REPLACE FUNCTION quorum_api.consume_draft(token bytea,which uuid,submitted jsonb) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 DECLARE a quorum_private.accounts := quorum_private.authorize(token,'researcher');
 BEGIN
     UPDATE quorum_private.drafts SET used=true,data='{}'::jsonb
-        WHERE id=which AND hospital=a.hospital AND owner=a.id AND (NOT a.demo OR demo_session=token) AND (state='ready' OR (state='gave_up' AND data ? 'partial'))
+        WHERE id=which AND hospital=a.hospital AND owner=a.id AND (NOT a.demo OR demo_session=token) AND state='ready'
+          AND data->>'compiled'='1' AND data->'plan'=submitted AND NOT pending
           AND NOT used AND NOT evaluation;
     RETURN FOUND;
 END $$;

@@ -4,6 +4,7 @@ import re
 import unicodedata
 
 from .catalog import entries
+from .quantities import UNIT
 
 REPHRASE = "Could that be a person’s name? Please rephrase using only group criteria."
 MONTH = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*"
@@ -42,7 +43,7 @@ HEADINGS = re.compile(
     r"many|with|without|and|or|who|have|had|do|we|are|there|please|can|in|on|for|is|i|all|from|more|less|"
     r"take|taking|took|started|test|tests|twice|higher|lower|older|younger|greater|than|least|days|years|"
     r"diagnosed|during|since|either|both|has|did|to|by|could|would|were|was|prescribed|received|given|"
-    r"idea|just|got|ever|sample|group|cohort|cuantos|cuantas|combien",
+    r"idea|just|got|ever|sample|group|cohort|counting|body|whose|taller|weighed|recorded|prior|measurements?|prescriptions?|cuantos|cuantas|combien",
     re.IGNORECASE,
 )
 NAME = re.compile(
@@ -66,6 +67,11 @@ def risk(text, *, reply=False):
     # Match personal details on a folded copy only. Keep accented excerpts intact.
     if not text or len(text) > 500:
         return "screen"
+    if reply and UNIT.fullmatch(text):
+        return None
+    # Match complete, approved units only, after a number. Do this before
+    # accent folding so that °F and µmol/L retain their spelling for review.
+    text = re.sub(r"(?<=\d)\s*(?:" + UNIT.pattern + r")", " ", text)
     text = (
         "".join(
             ch
@@ -81,12 +87,22 @@ def risk(text, *, reply=False):
         return "screen"
     if any(not all(map(known, m[1].split())) for m in LOOKUP.finditer(text)):
         return "screen"
+    text = re.sub(r"\bamerican house dust mite\b", "mite", text, flags=re.IGNORECASE)
     if not text.isascii() or not text.isprintable() or PERSONAL.search(text):
         return "screen"
     if re.search(
         r"^(?:does|did|is|has|was|who is|tell me about)\b(?! (?:we|there|any|anyone|the group|the number)\b)",
         text,
         re.IGNORECASE,
+    ):
+        return "screen"
+    if any(
+        not known(m[1]) and not known(m[2])
+        for m in re.finditer(
+            r"\b(?:including|except for|contact)\s+([a-z]+)\s+([a-z]+)\b",
+            text,
+            re.IGNORECASE,
+        )
     ):
         return "screen"
     if len(NAME.findall(text)) > 1:

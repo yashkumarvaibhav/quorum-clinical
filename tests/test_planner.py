@@ -14,7 +14,7 @@ from quorum import load, planner
 from quorum.access import provision, reader, reader_url
 from quorum.accounts import bootstrap
 from quorum.store import connect
-from tests.draft_examples import example, plain
+from tests.draft_examples import example, intent, plain
 from tests.test_accounts import Client, join, run
 from tests.test_questions import generate
 
@@ -28,6 +28,8 @@ PLAN = {
 
 
 def response(action, **args):
+    if action == "plan":
+        args = {"intent": intent(args["plan"]), "topic": None}
     return {
         "usage": {"prompt_tokens": 900, "completion_tokens": 100},
         "choices": [{"message": {"content": json.dumps(dict(action=action, **args))}}],
@@ -163,7 +165,7 @@ def test_review_restart_and_run_once(site, user, fake):
     for _, body in sent:
         context = json.loads(body["messages"][1]["content"])
         assert set(context) <= {"question", "clarifications"}
-        assert body["response_format"] == {"type": "json_object"}
+        assert body["response_format"]["json_schema"]["strict"] is True
         assert "tools" not in body and "untrusted text" not in str(body)
     assert context["clarifications"] == [waiting["prompt"]]
     assert [ready["question"][a:b] for a, b in ready["sources"]["all.1"]] == [
@@ -172,6 +174,8 @@ def test_review_restart_and_run_once(site, user, fake):
     ]
     endpoint = "/questions?draft=" + d["id"]
     other.call(endpoint, PLAN, 409)
+    user.call(endpoint, {"all": [PLAN["all"][0]]}, 409)
+    assert not user.call("/history")["items"]
     user.call(endpoint, PLAN)
     user.call(endpoint, PLAN, 409)
     assert len(user.call("/history")["items"]) == 1
@@ -356,7 +360,9 @@ def test_repair_context_is_per_question(user, fake):
     assert step(user, d)["state"] == "ready"
     messages = sent[1][1]["messages"]
     check = json.loads(messages[1]["content"])["check"]
-    assert check["attempt"] == {k: v for k, v in bad.items() if k != "other"}
+    assert check["attempt"]["anchor"] == {"drug": "insulin", "words": ["insulin"]}
+    assert check["attempt"]["min_age"] == 18
+    assert "other" not in check["attempt"]
     for key in ("sex", "min_age", "max_age", "anchor"):
         assert key in str(check["errors"])
     assert "untrusted text" not in str(messages)
@@ -476,7 +482,7 @@ def test_unsupported_question_declined(user, fake, question):
     assert "partial" not in draft and not fake[1]
 
 
-def test_partial_after_repairs_is_editable_and_single_use(user, fake):
+def test_partial_after_repairs_requires_separate_manual_plan(user, fake):
     queue, sent = fake
     queue.extend(
         [response("plan", plan={"all": [{"diagnosis": "asthma", "words": "asthma"}]})]
@@ -492,8 +498,11 @@ def test_partial_after_repairs_is_editable_and_single_use(user, fake):
     assert not user.call("/history")["items"]
     endpoint = "/questions?draft=" + draft["id"]
     corrected = {"all": [*draft["partial"]["all"], {"diagnosis": "59621000"}]}
-    user.call(endpoint, corrected)
+    assert "hypertension" in " ".join(draft["missing"])
+    user.call(endpoint, draft["partial"], 409)
     user.call(endpoint, corrected, 409)
+    assert not user.call("/history")["items"]
+    user.call("/questions", corrected)
     assert len(user.call("/history")["items"]) == 1
 
 

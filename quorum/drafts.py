@@ -35,12 +35,16 @@ def view(which, row):
     if not row:
         return FALLBACK
     data = row["data"]
+    if row["state"] == "ready" and data.get("compiled") != 1:
+        return {**FALLBACK, "reason": "expired"}
     result = {k: row[k] for k in ("revision", "state", "pending")}
     result.update(id=which, steps=data["steps"])
     if data.get("question"):
         result.update(question=data["question"])
     if row["state"] == "needs_answer":
         result.update(prompt=data["prompt"], choices=data.get("choices", []))
+    if row["state"] == "gave_up" and data.get("missing"):
+        result["missing"] = data["missing"]
     if row["state"] == "gave_up" and "reason" in data:
         result["reason"] = data["reason"]
     if row["state"] == "ready" or (row["state"] == "gave_up" and "partial" in data):
@@ -69,6 +73,8 @@ def install_drafts(app):
             }
         if problem:
             return {**FALLBACK, "reason": "screen"}
+        if planner.COMPLEX.search(question):
+            return {**FALLBACK, "reason": "unsupported"}
         if planner.configured() is None:
             return {**FALLBACK, "reason": "offline"}
         which = query(request, "SELECT quorum_api.new_draft(%s,%s)", question)

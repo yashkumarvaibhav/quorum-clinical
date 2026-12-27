@@ -76,3 +76,46 @@ def example(case):
         age,
         "women" if case.expected.get("sex") == "F" else "men",
     )
+
+
+def intent(plan):
+    """Express a compact fixture in the provider's source-intent schema."""
+
+    def words(value):
+        return [value] if isinstance(value, str) else value or []
+
+    events = []
+    for group in ("anchor", "all", "any"):
+        clauses = plan.get(group, [])
+        for e in [clauses] if isinstance(clauses, dict) else clauses:
+            kind = next(iter(KINDS & e.keys()))
+            events.append(
+                {
+                    "group": group,
+                    "kind": kind,
+                    "name": e[kind],
+                    "words": words(e.get("words")),
+                    "comparison": {
+                        "op": e["op"],
+                        "number": str(e["value"]),
+                        "unit": e.get("source_unit"),
+                    }
+                    if e.get("op")
+                    else None,
+                    "minimum_records": e.get("min_count"),
+                    "latest": e.get("latest", False),
+                    "exclude": e.get("exclude", False),
+                    "when": e.get("when"),
+                    "window": {"amount": e["within_days"], "scale": "day"}
+                    if "within_days" in e
+                    else None,
+                }
+            )
+    return {
+        "events": events,
+        "sex": plan.get("sex"),
+        "sex_words": words(plan.get("sex_words")),
+        "min_age": plan.get("min_age"),
+        "max_age": plan.get("max_age"),
+        "age_words": words(plan.get("age_words")),
+    }

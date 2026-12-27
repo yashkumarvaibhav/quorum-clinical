@@ -23,7 +23,7 @@ COMMON = (
     "draft(bytea,uuid)",
     "claim_draft(bytea,uuid,integer,text)",
     "finish_draft(bytea,uuid,integer,text,jsonb,integer)",
-    "consume_draft(bytea,uuid)",
+    "consume_draft(bytea,uuid,jsonb)",
 )
 GRANTS = {
     "reader": COMMON
@@ -133,7 +133,8 @@ def ask(url, site, plan, token, mode, draft=None):
     with reader(url, site, mode) as db:
         if draft is not None and (
             not db.execute(
-                "SELECT quorum_api.consume_draft(%s,%s)", (token, draft)
+                "SELECT quorum_api.consume_draft(%s,%s,%s)",
+                (token, draft, Jsonb(plan.model_dump(mode="json", exclude_unset=True))),
             ).fetchone()[0]
         ):
             return None

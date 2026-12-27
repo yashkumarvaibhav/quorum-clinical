@@ -1,0 +1,221 @@
+"""Independent mutations and boundaries beyond the 80 positive questions."""
+
+import asyncio
+import json
+
+import pytest
+
+from quorum import planner
+from quorum.evidence import check_draft
+from quorum.screening import screen
+from scripts.planner_eval import canonical
+from scripts.planner_forty import CASES as FIRST
+from scripts.planner_new import CASES as SECOND
+from tests.draft_examples import intent
+
+
+def response(*events):
+    return json.dumps(
+        {"action": "plan", "topic": None, "intent": intent({"all": list(events)})}
+    )
+
+
+def test_two_disjoint_sets_all_supported():
+    assert len(SECOND) == 40
+    assert len({c.question for c in FIRST + SECOND}) == 80
+    for case in FIRST + SECOND:
+        assert canonical(case.expected)
+        assert screen(case.question)
+        assert not planner.unsupported(case.question)
+    assert all(r["name"] in planner.RULES for r in planner.REVIEWED)
+
+
+@pytest.mark.parametrize(
+    "lab,n,unit,want,canonical_unit",
+    [
+        ("height", "6", "feet", "182.88", "cm"),
+        ("height", "72", "inches", "182.88", "cm"),
+        ("height", "1.8", "m", "180", "cm"),
+        ("weight", "160", "pounds", "72.5747792", "kg"),
+        ("weight", "80", "kg", "80", "kg"),
+        ("hemoglobin", "120", "g/L", "12", "g/dL"),
+        ("glucose", "1100", "mg/L", "110", "mg/dL"),
+        ("temperature", "104", "°F", "40", "Cel"),
+        ("HbA1c", "48", "mmol/mol", "6.54304", "%"),
+    ],
+)
+def test_original_measurement_survives_compilation(lab, n, unit, want, canonical_unit):
+    q = f"Count patients with {lab} above {n} {unit}"
+    assert screen(q)
+    data = {"question": q, "steps": []}
+    item = {"lab": lab, "op": ">", "value": n, "source_unit": unit, "words": q}
+    assert planner.interpret(data, response(item)) == "ready"
+    e = data["plan"]["all"][0]
+    assert e["op"] == ">" and e["unit"] == canonical_unit
+    assert (
+        canonical(data["plan"])["all"][0]["value"]
+        == canonical({"all": [{**e, "value": want}]})["all"][0]["value"]
+    )
+    if unit != canonical_unit:
+        assert any(unit in line and canonical_unit in line for line in data["hints"])
+
+
+@pytest.mark.parametrize(
+    "lab,value,unit,claim",
+    [
+        ("height", "6", "feet", "cm"),
+        ("height", "6", "cubits", None),
+        ("height", "6", "kg", "kg"),
+        ("height", "6", "feet and 2 inches", "feet"),
+        ("glucose", "7", "mmol/L", "mmol/L"),
+        ("HbA1c", "7", "mg/dL", None),
+        ("hemoglobin", "110", "g/L", "g/dL"),
+        ("temperature", "102", "°F", "°F"),
+        ("weight", "70", "stones", None),
+        ("height", "6", "ft/in", None),
+    ],
+)
+def test_unknown_conflicting_clipped_or_nonrepresentable(lab, value, unit, claim):
+    words = f"{lab} above {value}"
+    d = {"question": words + " " + unit, "steps": []}
+    e = {"lab": lab, "words": words, "op": ">", "value": value, "source_unit": claim}
+    assert planner.interpret(d, response(e)) != "ready"
+    assert "plan" not in d
+
+
+def test_unit_followup_is_bound_locally(monkeypatch):
+    monkeypatch.setattr(planner, "configured", lambda *_: 0)
+    d = {"question": "Count patients with height above 6", "steps": []}
+    e = {"lab": "height", "op": ">", "value": 6, "words": "height above 6"}
+    assert planner.interpret(d, response(e)) == "needs_answer"
+    assert d["topics"] == ["unit"]
+    d["question"] += "\nfeet"
+    assert asyncio.run(planner.advance(d, 10)) == ("ready", 0)
+    assert d["plan"]["all"][0]["value"] == "182.88"
+    assert len(d["sources"]["all.0"]) == 2
+
+
+@pytest.mark.parametrize(
+    "q",
+    [
+        "Count patients with BMI between 25 and 30",
+        "Count patients whose first HbA1c result after metformin exceeded 7%",
+        "Count people whose first result after starting insulin was high",
+        "Count patients with exactly two insulin prescriptions",
+        "Count patients with insulin on two distinct days",
+    ],
+)
+def test_never_weaken(q):
+    d = {"question": q, "steps": []}
+    assert (
+        planner.interpret(d, response({"drug": "insulin", "words": "insulin"}))
+        == "gave_up"
+    )
+    assert d["reason"] == "unsupported" and "partial" not in d
+
+
+def test_same_reading_is_not_two_occurrences():
+    d = {"question": "Count people with BMI above 25 and BMI below 30", "steps": []}
+    parts = [
+        {"lab": "BMI", "words": "BMI above 25", "op": ">", "value": 25},
+        {"lab": "BMI", "words": "BMI below 30", "op": "<", "value": 30},
+    ]
+    assert planner.interpret(d, response(*parts)) == "gave_up"
+    assert d["reason"] == "unsupported"
+
+
+def test_any_result_prevents_repeating_threshold():
+    d = {"question": "Count patients with high glucose", "steps": []}
+    ask = '{"action":"ask","topic":"threshold","intent":null}'
+    assert planner.interpret(d, ask) == "needs_answer"
+    d["question"] += "\nAny recorded result"
+    assert planner.interpret(d, ask) == "thinking"
+    assert (
+        planner.interpret(d, response({"lab": "glucose", "words": "glucose"}))
+        == "ready"
+    )
+    assert d["plan"] == {"all": [{"lab": "2339-0"}]}
+
+
+def test_unrelated_age_cannot_define_high():
+    d = {
+        "question": "Count patients aged 50 or older at first metformin use with high glucose",
+        "steps": [],
+    }
+    assert (
+        planner.interpret(d, response({"lab": "glucose", "words": "glucose"}))
+        == "needs_answer"
+    )
+
+
+def test_reject_legacy_or_untrusted_shape():
+    d = {"question": "Count people with asthma", "steps": []}
+    for raw in (
+        '{"action":"plan","plan":{}}',
+        '{"action":"plan","intent":{"filters":"untrusted"},"topic":null}',
+    ):
+        assert planner.interpret(d, raw) == "thinking"
+        assert "untrusted" not in str(d)
+
+
+@pytest.mark.parametrize(
+    "q,raw",
+    [
+        (
+            "Count patients without asthma who have anemia",
+            {
+                "all": [
+                    {"diagnosis": "asthma", "words": "asthma"},
+                    {
+                        "diagnosis": "anemia",
+                        "exclude": True,
+                        "words": ["without", "anemia"],
+                    },
+                ]
+            },
+        ),
+        (
+            "Count patients with asthma following insulin",
+            {
+                "anchor": {"drug": "insulin", "words": "insulin"},
+                "all": [
+                    {
+                        "diagnosis": "asthma",
+                        "words": "asthma following",
+                        "when": "before",
+                    }
+                ],
+            },
+        ),
+        (
+            "Count patients at least 50 at first metformin use",
+            {
+                "anchor": {"drug": "metformin", "words": "metformin"},
+                "max_age": 50,
+                "age_words": "at least 50",
+            },
+        ),
+        (
+            "Count patients with glucose at least 1 mg/dL",
+            {"all": [{"lab": "glucose", "words": "glucose"}]},
+        ),
+        (
+            "Count patients with asthma or anemia who took metformin",
+            {
+                "all": [{"diagnosis": "anemia", "words": "anemia"}],
+                "any": [
+                    {"diagnosis": "asthma", "words": "asthma"},
+                    {"drug": "metformin", "words": "metformin"},
+                ],
+            },
+        ),
+    ],
+)
+def test_misassigned_scope(q, raw):
+    assert check_draft(q, raw).errors
+
+
+def test_units_do_not_hide_private_markers():
+    assert screen("Count people with glucose above 7 mmol/L")
+    assert not screen("Count people with glucose above 7 mmol/L named Example")
+    assert not screen("Count people with asthma including zorven quillby")
