@@ -495,3 +495,21 @@ def test_partial_after_repairs_is_editable_and_single_use(user, fake):
     user.call(endpoint, corrected)
     user.call(endpoint, corrected, 409)
     assert len(user.call("/history")["items"]) == 1
+
+
+def test_measurement_cases_and_reservation(site, fake):
+    from scripts.planner_eval import CASES, canonical, spent
+    from scripts.planner_eval import run as measure
+    from scripts.planner_forty import CASES as forty
+
+    assert len(forty) == len({case.question for case in forty}) == 40
+    assert not {case.question for case in forty} & {case.question for case in CASES}
+    assert all(canonical(case.expected) for case in forty)
+    before = spent()
+    with pytest.raises(RuntimeError, match="spending limit"):
+        asyncio.run(measure(site[0], CASES[:1], before + planner.RESERVE - 1))
+    assert spent() == before and not fake[1]
+    queue, sent = fake
+    queue.extend([response("plan", plan=example(CASES[0]))] * 31)
+    assert asyncio.run(measure(site[0], CASES[:1] * 31))
+    assert len(sent) == 31 and spent() > before

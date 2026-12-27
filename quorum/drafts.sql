@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS quorum_private.drafts (
 -- Demo identities are shared, so scope each draft to one signed-in session.
 ALTER TABLE quorum_private.drafts ADD COLUMN IF NOT EXISTS demo_session bytea;
 -- Only the local operator can register the in-process evaluation session.
--- Its 30 starts are separate from reviewers. All attempts use ai_spend.
+-- Allow repeated measurements separately from reviewers. All attempts use ai_spend.
 CREATE TABLE IF NOT EXISTS quorum_private.evaluations (
     token_digest bytea PRIMARY KEY REFERENCES quorum_private.sessions(digest) ON DELETE CASCADE
 );
@@ -41,7 +41,7 @@ DECLARE a quorum_private.accounts := quorum_private.authorize(token,'researcher'
 BEGIN
     PERFORM pg_advisory_xact_lock(hashtext(a.id::text));
     IF (SELECT count(*) FROM quorum_private.drafts WHERE owner=a.id AND evaluation=trial
-        AND started=(clock_timestamp() AT TIME ZONE 'UTC')::date) >= 30 THEN RETURN NULL; END IF;
+        AND started=(clock_timestamp() AT TIME ZONE 'UTC')::date) >= (CASE WHEN trial THEN 160 ELSE 30 END) THEN RETURN NULL; END IF;
     INSERT INTO quorum_private.drafts(hospital,owner,state,data,deadline,demo_session,evaluation)
     VALUES(a.hospital,a.id,'thinking',jsonb_build_object('question',question,'steps','[]'::jsonb),
            clock_timestamp()+interval '20 seconds',CASE WHEN a.demo THEN token END,trial) RETURNING id INTO result;

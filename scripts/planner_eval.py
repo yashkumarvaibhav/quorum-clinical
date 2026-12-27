@@ -156,7 +156,14 @@ def canonical(plan):
     return result
 
 
-async def evaluate(client, case):
+def spent():
+    with connect() as db:
+        return db.execute(
+            "SELECT coalesce(sum(micros),0) FROM quorum_private.ai_spend"
+        ).fetchone()[0]
+
+
+async def evaluate(client, case, ceiling=None):
     draft = (
         (await client.post("/drafts", json={"question": case.question}))
         .raise_for_status()
@@ -170,6 +177,8 @@ async def evaluate(client, case):
     for _ in range(6):
         if draft["state"] not in ("thinking", "needs_answer") or not draft.get("id"):
             break
+        if ceiling is not None and spent() + planner.RESERVE > ceiling:
+            raise RuntimeError("measurement spending limit")
         body = {"revision": draft["revision"]}
         if draft["state"] == "needs_answer":
             if asked or not case.reply:
@@ -191,10 +200,12 @@ async def evaluate(client, case):
             if correct
             else "check filters or clarification: " + json.dumps(draft["plan"]),
         )
+    if "Planning service unavailable" in draft.get("steps", []):
+        return False, "service unavailable"
     return False, draft.get("reason", draft["state"])
 
 
-async def run(site):
+async def run(site, cases=CASES, ceiling=None):
     app = application(site, reader_url(), 8080, demo=True)
     passed = 0
     async with httpx.AsyncClient(
@@ -207,18 +218,22 @@ async def run(site):
                     "INSERT INTO quorum_private.evaluations VALUES (%s)",
                     (digest(client.cookies[COOKIE]),),
                 )
-            for i, case in enumerate(CASES, 1):
+            failures = 0
+            for i, case in enumerate(cases, 1):
                 start = time.monotonic()
-                ok, detail = await evaluate(client, case)
+                ok, detail = await evaluate(client, case, ceiling)
                 passed += int(ok)
                 print(
                     f"{i:02} {'PASS' if ok else 'FAIL'} {time.monotonic() - start:.2f}s {case.question} — {detail}",
                     flush=True,
                 )
+                failures = failures + 1 if detail == "service unavailable" else 0
+                if failures >= 2:
+                    raise RuntimeError("consecutive service failures")
         finally:
             await client.post("/logout", json={})
-    print(f"{passed}/{len(CASES)} including local privacy checks")
-    return passed == len(CASES)
+    print(f"{passed}/{len(cases)} including local privacy checks")
+    return passed == len(cases)
 
 
 def main():
@@ -226,7 +241,18 @@ def main():
     parser.add_argument("--live", action="store_true", required=True)
     parser.add_argument("--hospital", type=UUID, default=UUID(int=0))
     parser.add_argument("--provider", choices=["openai", "muse", "groq"])
+    parser.add_argument(
+        "--forty", action="store_true", help="Independent 40-question comparison"
+    )
+    parser.add_argument(
+        "--ceiling-micros",
+        type=int,
+        help="Stop before a step would exceed this cumulative local ledger total",
+    )
     args = parser.parse_args()
+    cases = CASES
+    if args.forty:
+        from scripts.planner_forty import CASES as cases
     if os.getenv("DATABASE_URL") or os.getenv("QUORUM_API_DATABASE_URL"):
         parser.error("Use a loaded local synthetic installation.")
     for name, service in zip(("openai", "muse", "groq"), planner.SERVICES, strict=True):
@@ -237,7 +263,7 @@ def main():
     print("Live calls use the evaluation quota and shared spending limits.")
     try:
         provision(args.hospital)
-        return 0 if asyncio.run(run(args.hospital)) else 1
+        return 0 if asyncio.run(run(args.hospital, cases, args.ceiling_micros)) else 1
     except (httpx.HTTPError, psycopg.Error, ValueError, OSError, RuntimeError):
         parser.exit(
             2,

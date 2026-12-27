@@ -100,7 +100,7 @@ After a local synthetic load, set your provider keys in the environment and run 
 uv run --locked python -m scripts.planner_eval --live
 ```
 
-This **can spend money**. It provisions the existing local installation, runs 30 invented cases, and prints per-case timing and pass or failure. The default follows the application’s provider order. To isolate one provider, append `--provider openai`, `--provider muse` or `--provider groq`. For a named hospital append `--hospital UUID`. Evaluation has its own 30 starts per UTC day and shares the ordinary $1 daily and $5 total budget. Allow one full run a day. No question is run against the records. See [cases and scoring](scripts/planner_eval.py).
+This **can spend money**. It provisions the existing local installation, runs 30 invented cases, and prints per-case timing and pass or failure. The default follows the application’s provider order. To isolate one provider, append `--provider openai`, `--provider muse` or `--provider groq`. For a named hospital append `--hospital UUID`. Use `--forty` for the independent 40 questions. Evaluation alone allows 160 starts per UTC day. Researcher starts remain at 30. Both share the ordinary $1 daily and $5 total budget. Use `--ceiling-micros` for an additional cumulative ledger ceiling in millionths of a dollar. No question is run against the records. See [cases and scoring](scripts/planner_eval.py).
 
 ### External PostgreSQL
 
