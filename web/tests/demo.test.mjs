@@ -8,7 +8,12 @@ import {
   definition,
 } from '../src/demo.ts'
 
-import { createSample, tooClose, validPlan } from '../server/sample.ts'
+import {
+  createSample,
+  tooClose,
+  validPlan,
+  landingAnswers,
+} from '../server/sample.ts'
 const { ask: simulate, close } = createSample()
 test.after(close)
 
@@ -117,4 +122,19 @@ test('a lab comparison cannot create an age filter or invert the time anchor', (
     interpret('How many started metformin after HbA1c above 7%?'),
     null,
   )
+})
+
+test('packaged slider uses one checked sample and hides every withheld count', () => {
+  const { slider, changed } = landingAnswers()
+  assert.equal(Object.keys(slider).length, 41)
+  assert.deepEqual(changed, { kind: 'mismatch' })
+  assert.deepEqual(slider[58], { kind: 'withheld' })
+  assert.equal(slider[57].kind, 'released')
+  assert.equal(slider[65].kind, 'released')
+  for (const result of Object.values(slider)) {
+    if (result.kind === 'released') {
+      assert.equal(result.count, result.recount)
+      assert.ok(result.count >= 10)
+    } else assert.deepEqual(result, { kind: 'withheld' })
+  }
 })

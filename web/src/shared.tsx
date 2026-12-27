@@ -9,10 +9,10 @@ export function Brand() {
     </a>
   )
 }
-export function DemoLink() {
+export function DemoLink({ label = 'Try the demo' }: { label?: string }) {
   return (
     <a className="button" href="#signin">
-      Try the demo <ArrowUpRight size={19} />
+      {label} <ArrowUpRight size={19} />
     </a>
   )
 }

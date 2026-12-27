@@ -1,16 +1,23 @@
 import { useEffect, useState } from 'react'
 import { ShieldCheck } from 'lucide-react'
-import { api, summary, type Decision, type Query } from './client'
+import {
+  api,
+  summary,
+  remember,
+  type Concept,
+  type Decision,
+  type Query,
+} from './client'
 import { Badge, SearchBox } from './operations/common'
 
 const reasons: Record<string, string> = {
   released: 'Both counts agree. The group passed the privacy checks.',
   below_minimum: 'The group falls below the minimum of ten.',
   small_difference:
-    'Too close to a known group or an earlier release. Subtraction could reveal a small group.',
-  membership_mismatch: 'The independent membership checks disagreed.',
+    'Too close to a known group. Comparing the two could reveal information about a few patients.',
+  membership_mismatch: 'The two checks found different patients.',
 }
-type Page = { items: Decision[]; next: number | null }
+type Page = { labels?: Concept[]; items: Decision[]; next: number | null }
 
 export function Logbook({ open }: { open?: (plan: Query) => void }) {
   const [page, set] = useState<Page>({ items: [], next: null })
@@ -25,6 +32,7 @@ export function Logbook({ open }: { open?: (plan: Query) => void }) {
     fail(false)
     try {
       const data = await api<Page>(path + (before ? '?before=' + before : ''))
+      data.labels?.forEach(remember)
       set((prev) => ({
         items: before ? [...prev.items, ...data.items] : data.items,
         next: data.next,
@@ -43,7 +51,13 @@ export function Logbook({ open }: { open?: (plan: Query) => void }) {
       (!who || who === d.who) &&
       (filter === 'All' ||
         (filter === 'Answered') === (d.status === 'released')) &&
-      [summary(d.plan), d.who, reasons[d.status]]
+      [
+        summary(d.plan),
+        d.who,
+        reasons[d.status],
+        d.previous && summary(d.previous.plan),
+        d.group,
+      ]
         .join(' ')
         .toLowerCase()
         .includes(term.toLowerCase().trim()),
@@ -53,7 +67,7 @@ export function Logbook({ open }: { open?: (plan: Query) => void }) {
       {open ? (
         <>
           <h1>Earlier questions</h1>
-          <p>Your saved decisions. Choose a plan to review or run it again.</p>
+          <p>Choose a question to review or run it again.</p>
         </>
       ) : (
         <>
@@ -126,6 +140,24 @@ export function Logbook({ open }: { open?: (plan: Query) => void }) {
               <div className="op-request">
                 <h2>{text}</h2>
                 <p>{reasons[d.status]}</p>
+                {d.previous && (
+                  <div className="comparison">
+                    <strong>Earlier question</strong>
+                    <time dateTime={d.previous.time}>
+                      {new Date(d.previous.time).toLocaleString('en-GB', {
+                        timeZone: 'UTC',
+                      })}{' '}
+                      UTC
+                    </time>
+                    <p>{summary(d.previous.plan)}</p>
+                  </div>
+                )}
+                {d.group && (
+                  <div className="comparison">
+                    <strong>Known group</strong>
+                    <p>{d.group}</p>
+                  </div>
+                )}
               </div>
               <Badge>{d.status === 'released' ? 'Answered' : 'Refused'}</Badge>
             </article>

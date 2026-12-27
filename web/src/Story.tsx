@@ -57,7 +57,7 @@ function DoubleCheck() {
               </>
             ) : state === 'stopped' ? (
               <>
-                <LockKeyhole /> Counts disagree. Release stopped.
+                <LockKeyhole /> Counts disagree. Answer withheld.
               </>
             ) : state === 'checking' ? (
               'Checking…'
@@ -184,9 +184,8 @@ function Finding() {
           </h2>
           <p>
             Total protein should roughly equal albumin plus globulin. In{' '}
-            {protein.panels.toLocaleString('en-US')}{' '}
-            panels the numbers were far apart. The units on two tests looked
-            swapped.
+            {protein.panels.toLocaleString('en-US')} panels the numbers were far
+            apart. The units on two tests looked swapped.
           </p>
         </div>
         <figure>
@@ -200,8 +199,7 @@ function Finding() {
           </div>
           <i />
           <p>
-            The smaller gap supports a swap. A data manager can review the
-            evidence and approve the correction.
+            The smaller gap supports a swap. The correction still needs review.
           </p>
         </figure>
       </div>
@@ -238,7 +236,7 @@ function Run() {
         </div>
         <small role="status">
           {status ||
-            'Runs the data pipeline. The web demo uses a separate sample.'}
+            'Runs the data pipeline. This page uses a separate sample.'}
         </small>
       </div>
     </section>
@@ -256,7 +254,7 @@ export function Story() {
   )
 }
 
-export function Finale() {
+export function Finale({ label }: { label?: string }) {
   return (
     <section className="finale">
       <svg
@@ -281,7 +279,7 @@ export function Finale() {
         What would you
         <br /> like to <span>know?</span>
       </h2>
-      <DemoLink />
+      <DemoLink label={label} />
     </section>
   )
 }

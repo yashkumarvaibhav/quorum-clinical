@@ -1,21 +1,30 @@
 import './style.css'
 import './workspace.css'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   ArrowUpRight,
+  Check,
   Database,
   History,
   LogOut,
   Plus,
   LockKeyhole,
 } from 'lucide-react'
+import Landing from './Landing'
 import { Cloud } from './Cloud'
 import { Brand } from './shared'
 import { Ask, Ribbon } from './Workspace'
 import { Operations, home } from './operations/Operations'
 import { roles, roleKeys, type Role } from './operations/sample'
-import { api, fromExample, summary, type Query, type Answer } from './client'
+import {
+  api,
+  fromExample,
+  criteria,
+  label,
+  type Query,
+  type Answer,
+} from './client'
 import { Builder } from './Builder'
 import { Logbook } from './Logbook'
 import './product.css'
@@ -167,18 +176,32 @@ function Research({ route }: { route: string }) {
   const [answer, show] = useState<Answer>()
   const [busy, wait] = useState(false)
   const [error, fail] = useState('')
-  function edit(query: Query) {
+  const revision = useRef(0)
+  function revise(query: Query) {
+    revision.current++
     set(query)
     show(undefined)
     fail('')
+  }
+  function edit(query: Query) {
+    revise(query)
     go('plan')
   }
   async function run() {
+    const submitted = revision.current
     wait(true)
     fail('')
     try {
       const result = await api<Answer>('/questions', plan)
-      if (location.hash === '#plan') {
+      if (
+        result.status === 'released' &&
+        (!result.verified ||
+          result.count !== result.recount ||
+          !Number.isSafeInteger(result.count) ||
+          result.count < 10)
+      )
+        throw new Error('We could not verify this count. Please try again.')
+      if (location.hash === '#plan' && submitted === revision.current) {
         show(result)
         go('result')
       }
@@ -218,7 +241,7 @@ function Research({ route }: { route: string }) {
           </nav>
           <div className="identity">
             <span>Researcher</span>
-            <a href="#signin" aria-label="Sign out">
+            <a href="#signout" aria-label="Sign out">
               <LogOut size={19} />
             </a>
           </div>
@@ -238,7 +261,7 @@ function Research({ route }: { route: string }) {
         {page === 'plan' && (
           <Builder
             plan={plan}
-            change={set}
+            change={revise}
             busy={busy}
             error={error}
             run={run}
@@ -257,27 +280,67 @@ function Research({ route }: { route: string }) {
                     patients
                   </div>
                   <div className="proof">
-                    <h2>Checked twice</h2>
+                    <h2>
+                      <Check size={20} /> Both counts found the same patients
+                    </h2>
+                    <div className="checks">
+                      <div>
+                        First count{' '}
+                        <strong>{answer.count.toLocaleString('en-US')}</strong>
+                      </div>
+                      <div>
+                        Independent recount{' '}
+                        <strong>
+                          {answer.recount.toLocaleString('en-US')}
+                        </strong>
+                      </div>
+                    </div>
                     <p>
-                      Two independent calculations matched the same patients in
-                      the loaded synthetic records.
+                      The first count used the searchable data. The second
+                      started again from the stored records.
                     </p>
-                    {answer.limitations?.map((s) => (
+                  </div>
+                  <section className="limits">
+                    <h2>What we left out</h2>
+                    {Array.from(
+                      new Set(
+                        [
+                          plan.anchor,
+                          ...(plan.all || []),
+                          ...(plan.any || []),
+                        ].flatMap((r) => (r?.lab ? [r.lab] : [])),
+                      ),
+                    ).map((lab) => (
+                      <p key={lab}>
+                        {label({ lab })} ·{' '}
+                        {answer.held_tests.includes(lab)
+                          ? 'Some results across the loaded files were held back from value comparisons.'
+                          : 'No results were held back for this test across the loaded files.'}
+                      </p>
+                    ))}
+                    {answer.limitations.map((s) => (
                       <p key={s}>{s}</p>
                     ))}
-                  </div>
+                    <p>
+                      Repeat matches count once. Individual records and small
+                      groups stay private.
+                    </p>
+                  </section>
                 </>
               ) : (
                 <div className="refusal">
-                  <LockKeyhole /> Privacy rules prevent release. Small groups
-                  and comparisons that could reveal them are protected.
+                  <LockKeyhole /> This answer could reveal a small group, alone
+                  or alongside another count. Try a broader question.
                 </div>
               )}
-              <p className="criteria">{summary(plan)}</p>
-              <details>
-                <summary>View the plan</summary>
-                <pre>{JSON.stringify(plan, null, 2)}</pre>
-              </details>
+              <ul className="definition">
+                {criteria(plan).map((line, i) => (
+                  <li key={i}>
+                    <Check size={18} />
+                    {line}
+                  </li>
+                ))}
+              </ul>
               <div className="end">
                 <a className="text" href="#ask" onClick={() => write('')}>
                   New question
@@ -290,7 +353,7 @@ function Research({ route }: { route: string }) {
           </>
         )}
         <div className="source">
-          <Database size={15} /> Sample data · Loaded synthetic records
+          <Database size={15} /> Loaded synthetic records
         </div>
       </main>
     </div>
@@ -306,7 +369,7 @@ function Product() {
     const current = await api<User>('/session')
     await api('/workspace/' + current.role)
     set(current)
-    if (!location.hash || location.hash === '#signin')
+    if (location.hash === '#signin' || location.hash === '#signout')
       go(current.role === 'researcher' ? 'ask' : home[current.role])
   }
   useEffect(() => {
@@ -340,7 +403,6 @@ function Product() {
     }
   }, [])
   useEffect(() => {
-    document.title = (user ? roles[user.role][0] : 'Sign in') + ' · Quorum'
     if (!user) return
     function check() {
       api<User>('/workspace/' + user!.role)
@@ -360,12 +422,37 @@ function Product() {
     }
   }, [user])
   useEffect(() => {
-    if (user && route === 'signin' && location.hash === '#signin') {
+    if (user && route === 'signin') {
+      go(user.role === 'researcher' ? 'ask' : home[user.role])
+    }
+    if (user && route === 'signout' && location.hash === '#signout') {
       api('/logout', {})
-        .then(() => set(undefined))
+        .then(() => {
+          set(undefined)
+          go('signin')
+        })
         .catch((e) => fail(message(e)))
     }
   }, [route, user])
+  const landing = ['', 'how', 'privacy', 'faq'].includes(route)
+  useEffect(() => {
+    if (demo === undefined) return
+    document.title =
+      (landing
+        ? 'Private patient counts'
+        : user
+          ? roles[user.role][0]
+          : 'Sign in') + ' · Quorum'
+    if (landing && !route) return
+    const target =
+      document.getElementById(route) ||
+      document.querySelector<HTMLElement>('main')
+    if (target) {
+      target.tabIndex = -1
+      target.focus({ preventScroll: true })
+      if (landing && route) target.scrollIntoView()
+    }
+  }, [demo, route, user, landing])
   if (error)
     return (
       <main className="startup" role="alert">
@@ -375,12 +462,13 @@ function Product() {
         </button>
       </main>
     )
-  if (demo === undefined || (user && route === 'signin'))
+  if (demo === undefined || (user && ['signin', 'signout'].includes(route)))
     return (
       <main className="startup" role="status">
         Opening Quorum…
       </main>
     )
+  if (landing) return <Landing demo={demo} signedIn={!!user} />
   if (!user) return <SignIn demo={demo} done={refresh} />
   if (user.role === 'researcher') return <Research route={route} />
   return (

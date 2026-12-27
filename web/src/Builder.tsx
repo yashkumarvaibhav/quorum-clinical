@@ -1,24 +1,40 @@
-import { useState, useEffect } from 'react'
-import { Plus, ArrowRight, X } from 'lucide-react'
+import { useRef, useState, useEffect } from 'react'
+import { Plus, ArrowRight, X, Search as Magnifier } from 'lucide-react'
 import {
   api,
   label,
-  names,
+  displayUnit,
+  title,
+  ageTitle,
+  remember,
   units,
+  comparisons,
+  timing,
+  sexes,
   type Query,
   type Concept,
   type Rule,
 } from './client'
 
+function options(values: Record<string, string>) {
+  return Object.entries(values).map(([key, name]) => (
+    <option key={key} value={key}>
+      {name}
+    </option>
+  ))
+}
+
 function Search({
   add,
+  dated,
   full,
 }: {
-  add: (c: Concept, group: string) => void
+  add: (c: Concept, first: boolean) => void
+  dated: boolean
   full: boolean
 }) {
+  const input = useRef<HTMLInputElement>(null)
   const [term, search] = useState('')
-  const [group, choose] = useState('all')
   const [items, set] = useState<Concept[]>([])
   const [busy, wait] = useState(false)
   const [error, fail] = useState(false)
@@ -36,71 +52,125 @@ function Search({
         .finally(() => {
           if (!ignore) wait(false)
         })
-    }, 220)
+    }, 150)
     return () => {
       ignore = true
       clearTimeout(timer)
     }
   }, [term])
+  const first = (c: Concept) =>
+    !dated && (c.kind === 'drug' || c.kind === 'product')
+  function pick(c: Concept) {
+    if (full && !first(c)) return
+    add(c, first(c))
+    search('')
+    input.current?.focus()
+  }
   return (
     <div className="finder">
-      <div className="controls">
+      <label htmlFor="find">Add a diagnosis, medicine or test</label>
+      <div className="search-line">
+        <Magnifier size={19} />
         <input
+          id="find"
+          ref={input}
           type="search"
           aria-label="Find by name or code"
-          placeholder="Find a diagnosis, medicine or lab"
+          placeholder="Find by name or code"
           maxLength={80}
           value={term}
           onChange={(e) => {
             search(e.target.value)
             wait(true)
             fail(false)
+            set([])
           }}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') e.preventDefault()
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              if (
+                !e.nativeEvent.isComposing &&
+                items.length &&
+                term.trim() &&
+                !busy
+              )
+                pick(items[0])
+            }
+            if (e.key === 'Escape') search('')
+            if (e.key === 'ArrowDown' && items.length) {
+              e.preventDefault()
+              document
+                .querySelector<HTMLButtonElement>('.matches button:enabled')
+                ?.focus()
+            }
           }}
         />
-        <select
-          aria-label="Add as"
-          value={group}
-          onChange={(e) => choose(e.target.value)}
-        >
-          <option value="all">Require all</option>
-          <option value="any">Match any</option>
-          <option value="anchor">Set anchor</option>
-        </select>
       </div>
       {term.trim() && (
-        <div className="matches" aria-live="polite">
-          {busy
-            ? 'Searching…'
-            : error
-              ? 'Search unavailable. Edit the term to retry.'
-              : !items.length
-                ? 'No reviewed names found. Try a different name or code.'
-                : full && group !== 'anchor'
-                  ? 'Eight filters selected. Remove one to add another.'
-                  : items.map((c) => (
-                      <button
-                        type="button"
-                        key={c.kind + c.term}
-                        onClick={() => {
-                          add(c, group)
-                          search('')
-                        }}
-                      >
-                        <span>
-                          {c.name}
-                          <small>
-                            {c.kind} · {c.term} {c.unit}{' '}
-                            {c.ingredients &&
-                              c.ingredients.length > 1 &&
-                              '· ' + c.ingredients.join(', ')}
-                          </small>
-                        </span>
-                        <Plus size={18} />
-                      </button>
-                    ))}
+        <div
+          className="matches"
+          aria-live="polite"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              search('')
+              input.current?.focus()
+            }
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+              e.preventDefault()
+              const buttons = Array.from(
+                e.currentTarget.querySelectorAll<HTMLButtonElement>(
+                  'button:enabled',
+                ),
+              )
+              const next =
+                buttons.indexOf(e.target as HTMLButtonElement) +
+                (e.key === 'ArrowDown' ? 1 : -1)
+              if (next < 0) input.current?.focus()
+              else buttons[next]?.focus()
+            }
+          }}
+        >
+          {busy ? (
+            'Searching…'
+          ) : error ? (
+            'Search unavailable. Edit the name to try again.'
+          ) : !items.length ? (
+            'No match. Try another name or code.'
+          ) : (
+            <>
+              {full && (
+                <p>Eight conditions selected. Remove one to add another.</p>
+              )}
+              {items.map((c) => (
+                <button
+                  type="button"
+                  key={c.kind + c.term}
+                  disabled={full && !first(c)}
+                  onClick={() => pick(c)}
+                >
+                  <span>
+                    {c.name}
+                    <small>
+                      {c.kind === 'drug'
+                        ? 'Medicine · All matching products'
+                        : c.kind === 'product'
+                          ? 'Single product · ' + c.term
+                          : c.kind === 'lab'
+                            ? 'Lab test · ' +
+                              c.term +
+                              (c.unit ? ' · ' + displayUnit(c.unit) : '')
+                            : 'Diagnosis · ' + c.term}
+                      {first(c) && ' · First prescription'}
+                      {c.ingredients &&
+                        c.ingredients.length > 1 &&
+                        ' · ' + c.ingredients.join(', ')}
+                    </small>
+                  </span>
+                  <Plus size={18} />
+                </button>
+              ))}
+            </>
+          )}
         </div>
       )}
     </div>
@@ -111,47 +181,63 @@ function Filter({
   rule: r,
   update,
   remove,
-  anchor,
-  relative,
+  first = false,
+  relative = false,
+  alternative = false,
+  toggleGroup,
+  makeFirst,
+  undate,
+  children,
 }: {
   rule: Rule
   update: (r: Rule) => void
   remove: () => void
-  anchor?: boolean
+  first?: boolean
   relative?: boolean
+  alternative?: boolean
+  toggleGroup?: () => void
+  makeFirst?: () => void
+  undate?: (action: string) => void
+  children?: React.ReactNode
 }) {
   const unit = r.unit || units.get(r.lab || '')
+  const timed = r.when && r.when !== 'any'
+  const advanced =
+    r.exclude || r.latest || r.min_count || r.within_days || (!r.lab && timed)
+  const dateChoice = relative && (
+    <select
+      aria-label={label(r) + ' timing'}
+      value={r.when || 'any'}
+      onChange={(e) =>
+        update({ ...r, when: e.target.value, within_days: undefined })
+      }
+    >
+      {options(timing)}
+    </select>
+  )
   return (
-    <section className="filter">
-      <div className="end">
-        <strong>{label(r)}</strong>
+    <section className="filter" aria-label={title(r, first) + ' ' + label(r)}>
+      <div className="rule-row">
+        <span>{title(r, first)}</span>
+        <strong>
+          {label(r)}
+          {!first && !r.lab && !timed && !r.exclude && (
+            <span className="any-time"> · Any time</span>
+          )}
+        </strong>
         <button
           type="button"
+          className="remove"
           aria-label={'Remove ' + label(r)}
           onClick={remove}
         >
           <X size={18} />
         </button>
       </div>
-      <div className="controls">
-        {!anchor && (
-          <select
-            aria-label="Include or exclude"
-            value={r.exclude ? 'never' : 'has'}
-            onChange={(e) =>
-              update({
-                ...r,
-                exclude: e.target.value === 'never',
-                min_count: undefined,
-              })
-            }
-          >
-            <option value="has">Has</option>
-            <option value="never">Never recorded</option>
-          </select>
-        )}
-        {r.lab && unit && !(anchor && r.latest) && (
-          <>
+      {r.lab && unit && !(first && r.latest) && (
+        <div className="rule-row">
+          <span>Test value</span>
+          <div className="controls">
             <select
               aria-label="Comparison"
               value={r.op || ''}
@@ -165,9 +251,7 @@ function Filter({
               }
             >
               <option value="">Any result</option>
-              {['>', '>=', '=', '<=', '<'].map((op) => (
-                <option key={op}>{op}</option>
-              ))}
+              {options(comparisons)}
             </select>
             {r.op && (
               <label>
@@ -179,74 +263,63 @@ function Filter({
                   value={r.value}
                   onChange={(e) => update({ ...r, value: e.target.value })}
                 />{' '}
-                {unit}
+                {displayUnit(unit)}
               </label>
             )}
-          </>
-        )}
-        {r.lab && (
-          <label>
-            <input
-              type="checkbox"
-              checked={!!r.latest}
-              onChange={(e) =>
-                update({
-                  ...r,
-                  latest: e.target.checked,
-                  min_count: undefined,
-                  ...(anchor
-                    ? { op: undefined, unit: undefined, value: undefined }
-                    : {}),
-                })
-              }
-            />{' '}
-            Latest
-          </label>
-        )}
-        {!anchor && !r.exclude && !r.latest && (
-          <label>
-            At least{' '}
-            <input
-              type="number"
-              min="1"
-              max="100000"
-              placeholder="1"
-              value={r.min_count ?? ''}
-              onChange={(e) =>
-                update({
-                  ...r,
-                  min_count: e.target.value
-                    ? Number(e.target.value)
-                    : undefined,
-                })
-              }
-            />{' '}
-            records
-          </label>
-        )}
-        {relative && (
-          <>
-            <select
-              aria-label="Timing"
-              value={r.when || 'any'}
-              onChange={(e) =>
-                update({ ...r, when: e.target.value, within_days: undefined })
-              }
-            >
-              <option value="any">Any time</option>
-              <option value="after">Later day</option>
-              <option value="on_or_after">On or after</option>
-              <option value="same">Same day</option>
-              <option value="before">Earlier day</option>
-              <option value="on_or_before">On or before</option>
-            </select>
-            {r.when && !['any', 'same'].includes(r.when) && (
+          </div>
+        </div>
+      )}
+      {r.lab && relative && (
+        <div className="rule-row">
+          <span>Test timing</span>
+          {dateChoice}
+        </div>
+      )}
+      {children}
+      {advanced && (
+        <div className="applied">
+          {[
+            r.exclude ? 'Never recorded' : '',
+            r.min_count && r.min_count > 1
+              ? 'At least ' + r.min_count + ' records'
+              : '',
+            !r.lab && timed ? timing[r.when!] : '',
+            r.within_days ? 'Within ' + r.within_days + ' days' : '',
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </div>
+      )}
+      {(!first || r.lab || undate) && (
+        <details className="more" open={!!advanced || undefined}>
+          <summary>
+            More options for {label(r)} <Plus size={16} />
+          </summary>
+          <div className="controls">
+            {!first && (
+              <select
+                aria-label="Include or exclude"
+                value={r.exclude ? 'never' : 'has'}
+                onChange={(e) =>
+                  update({
+                    ...r,
+                    exclude: e.target.value === 'never',
+                    min_count: undefined,
+                  })
+                }
+              >
+                <option value="has">Recorded</option>
+                <option value="never">Never recorded</option>
+              </select>
+            )}
+            {!r.lab && dateChoice}
+            {timed && r.when !== 'same' && (
               <label>
                 Within{' '}
                 <input
                   type="number"
-                  min="1"
-                  max="36525"
+                  min={1}
+                  max={36525}
                   placeholder="Any"
                   value={r.within_days ?? ''}
                   onChange={(e) =>
@@ -261,9 +334,82 @@ function Filter({
                 days
               </label>
             )}
-          </>
-        )}
-      </div>
+            {r.lab && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={!!r.latest}
+                  onChange={(e) =>
+                    update({
+                      ...r,
+                      latest: e.target.checked,
+                      min_count: undefined,
+                      ...(first
+                        ? { op: undefined, unit: undefined, value: undefined }
+                        : {}),
+                    })
+                  }
+                />{' '}
+                Latest test only
+              </label>
+            )}
+            {!first && !r.exclude && !r.latest && (
+              <label>
+                At least{' '}
+                <input
+                  type="number"
+                  min={1}
+                  max={100000}
+                  placeholder="1"
+                  value={r.min_count ?? ''}
+                  onChange={(e) =>
+                    update({
+                      ...r,
+                      min_count: e.target.value
+                        ? Number(e.target.value)
+                        : undefined,
+                    })
+                  }
+                />{' '}
+                records
+              </label>
+            )}
+            {makeFirst &&
+              !r.exclude &&
+              !(r.min_count && r.min_count > 1) &&
+              !(r.latest && r.op) && (
+                <button type="button" className="text" onClick={makeFirst}>
+                  Use {title(r, true).toLowerCase()} for age and timing
+                </button>
+              )}
+            {undate && (
+              <>
+                <label>
+                  How to count this
+                  <select
+                    aria-label="Include or exclude"
+                    value="first"
+                    onChange={(e) => undate(e.target.value)}
+                  >
+                    <option value="first">{title(r, true)}</option>
+                    <option value="has">Any date</option>
+                    <option value="never">Never recorded</option>
+                    <option value="any">One of several alternatives</option>
+                  </select>
+                </label>
+                <span>Changing this removes age and timing limits.</span>
+              </>
+            )}
+            {toggleGroup && (
+              <button className="text" type="button" onClick={toggleGroup}>
+                {alternative
+                  ? 'Make this required'
+                  : 'Make this an alternative'}
+              </button>
+            )}
+          </div>
+        </details>
+      )}
     </section>
   )
 }
@@ -281,129 +427,216 @@ export function Builder({
   busy: boolean
   error: string
 }) {
-  function add(c: Concept, group: string) {
-    names.set(c.term, c.name)
-    if (c.unit) units.set(c.term, c.unit)
-    const rule: Rule = { [c.kind]: c.term }
-    if (group === 'anchor') change({ ...p, anchor: rule })
-    else if (group === 'any') change({ ...p, any: [...(p.any || []), rule] })
-    else change({ ...p, all: [...(p.all || []), rule] })
-  }
   const total = (p.all?.length || 0) + (p.any?.length || 0)
-  function removeAnchor() {
+  const [notice, announce] = useState('')
+  function add(c: Concept, first: boolean) {
+    remember(c)
+    const rule: Rule = { [c.kind]: c.term }
+    change(
+      first ? { ...p, anchor: rule } : { ...p, all: [...(p.all || []), rule] },
+    )
+    announce('Added ' + title(rule, first).toLowerCase() + ': ' + label(rule))
+  }
+  function resetDate(action: string) {
     const reset = (r: Rule) => ({
       ...r,
       when: undefined,
       within_days: undefined,
     })
-    change({ sex: p.sex, all: p.all?.map(reset), any: p.any?.map(reset) })
+    const all: Rule[] = p.all?.map(reset) || []
+    const any: Rule[] = p.any?.map(reset) || []
+    if (p.anchor && action !== 'remove') {
+      const list = action === 'any' ? any : all
+      list.unshift({ ...p.anchor, exclude: action === 'never' })
+    }
+    change({ sex: p.sex, all, any: any.length ? any : undefined })
+    announce('Removed the starting date and any age or timing limits.')
   }
+  function age(k: 'min_age' | 'max_age') {
+    return (
+      <label>
+        <input
+          type="number"
+          min={0}
+          max={150}
+          aria-label={k === 'min_age' ? 'Minimum age' : 'Maximum age'}
+          placeholder="Any"
+          value={p[k] ?? ''}
+          onChange={(e) =>
+            change({
+              ...p,
+              [k]: e.target.value ? Number(e.target.value) : undefined,
+            })
+          }
+        />{' '}
+        {p[k] != null
+          ? k === 'min_age'
+            ? 'or older'
+            : 'or younger'
+          : k === 'min_age'
+            ? 'Minimum age'
+            : 'Maximum age'}
+      </label>
+    )
+  }
+  const invalid =
+    p.min_age != null && p.max_age != null && p.min_age > p.max_age
   return (
     <>
-      <h1>Review your plan</h1>
-      <p>Count each patient once. Timing and age refer to the anchor day.</p>
+      <h1>
+        {p.anchor || p.sex || total ? 'Review your plan' : 'Build a plan'}
+      </h1>
+      <p>
+        Each patient counts once.{' '}
+        {p.anchor
+          ? 'Age and timing refer to the ' +
+            title(p.anchor, true).toLowerCase() +
+            ' for ' +
+            label(p.anchor) +
+            '.'
+          : 'Choose a medicine to set age and timing at first use.'}
+      </p>
       <form
         className="panel builder"
+        onKeyDown={(e) => {
+          if (
+            e.key === 'Enter' &&
+            (e.ctrlKey || e.metaKey) &&
+            !e.defaultPrevented
+          ) {
+            e.preventDefault()
+            if (p.anchor || p.sex || total) e.currentTarget.requestSubmit()
+          }
+        }}
         onSubmit={(e) => {
           e.preventDefault()
-          run()
+          if (!busy && !invalid) run()
         }}
       >
         <fieldset disabled={busy}>
-          <Search add={add} full={total >= 8} />
-          <div className="controls">
-            <select
-              aria-label="Sex"
-              value={p.sex || ''}
-              onChange={(e) =>
-                change({ ...p, sex: e.target.value || undefined })
-              }
-            >
-              <option value="">All sexes</option>
-              <option value="F">Female</option>
-              <option value="M">Male</option>
-              <option value="O">Other</option>
-              <option value="U">Unknown</option>
-            </select>
-            {p.anchor &&
-              (['min_age', 'max_age'] as const).map((k) => (
-                <label key={k}>
-                  {k === 'min_age' ? 'Minimum' : 'Maximum'} age{' '}
-                  <input
-                    type="number"
-                    min={0}
-                    max={150}
-                    placeholder="Any"
-                    value={p[k] ?? ''}
-                    onChange={(e) =>
-                      change({
-                        ...p,
-                        [k]: e.target.value
-                          ? Number(e.target.value)
-                          : undefined,
-                      })
-                    }
-                  />
-                </label>
-              ))}
-          </div>
+          <Search add={add} full={total >= 8} dated={!!p.anchor} />
+          <span className="sr-status" role="status">
+            {notice}
+          </span>
           {p.anchor && (
-            <>
-              <h2>
-                Anchor · {p.anchor.latest ? 'latest' : 'first'} dated match
-              </h2>
-              <Filter
-                rule={p.anchor}
-                anchor
-                update={(anchor) => change({ ...p, anchor })}
-                remove={removeAnchor}
-              />
-            </>
+            <Filter
+              rule={p.anchor}
+              first
+              update={(anchor) => change({ ...p, anchor })}
+              remove={() => resetDate('remove')}
+              undate={total < 8 ? resetDate : undefined}
+            >
+              <div className="rule-row">
+                <span>{ageTitle(p.anchor)}</span>
+                {age('min_age')}
+              </div>
+            </Filter>
           )}
           {(['all', 'any'] as const).map((k) => {
             const rules = p[k]
             if (!rules?.length) return null
             return (
               <div key={k}>
-                <h2>{k === 'all' ? 'Require all' : 'Require at least one'}</h2>
-                {rules.map((r, i) => (
-                  <Filter
-                    rule={r}
-                    key={i}
-                    relative={!!p.anchor}
-                    update={(rule) =>
-                      change({
-                        ...p,
-                        [k]: rules.map((old, j) => (i === j ? rule : old)),
-                      })
-                    }
-                    remove={() =>
-                      change({
-                        ...p,
-                        [k]:
-                          rules.length === 1
-                            ? undefined
-                            : rules.filter((_, j) => i !== j),
-                      })
-                    }
-                  />
-                ))}
+                {k === 'any' && (
+                  <>
+                    <h2>At least one of these</h2>
+                    <p>
+                      A patient must match one or more of the choices below.
+                    </p>
+                  </>
+                )}
+                {rules.map((r, i) => {
+                  const remaining = rules.filter((_, j) => i !== j)
+                  const rest = {
+                    ...p,
+                    [k]: remaining.length ? remaining : undefined,
+                  }
+                  const other = k === 'all' ? 'any' : 'all'
+                  return (
+                    <Filter
+                      rule={r}
+                      key={label(r) + i}
+                      relative={!!p.anchor}
+                      alternative={k === 'any'}
+                      update={(rule) =>
+                        change({
+                          ...p,
+                          [k]: rules.map((old, j) => (i === j ? rule : old)),
+                        })
+                      }
+                      remove={() => {
+                        change(rest)
+                        announce('Removed ' + label(r))
+                        document.getElementById('find')?.focus()
+                      }}
+                      makeFirst={
+                        !p.anchor
+                          ? () =>
+                              change({
+                                ...rest,
+                                anchor: {
+                                  ...r,
+                                  exclude: undefined,
+                                  min_count: undefined,
+                                },
+                              })
+                          : undefined
+                      }
+                      toggleGroup={() =>
+                        change({ ...rest, [other]: [...(p[other] || []), r] })
+                      }
+                    />
+                  )
+                })}
               </div>
             )
           })}
-          {!p.anchor && !p.sex && !total && (
-            <p>Search for a name above or choose a sex to start.</p>
-          )}
-          {error && (
+          <details
+            className="more"
+            open={!!p.sex || p.max_age != null || undefined}
+          >
+            <summary>
+              {p.sex || p.max_age != null
+                ? [
+                    p.sex ? sexes[p.sex] : '',
+                    p.max_age != null ? 'Age ' + p.max_age + ' or younger' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')
+                : p.anchor
+                  ? 'Sex and upper age limit'
+                  : 'Filter by sex'}{' '}
+              <Plus size={16} />
+            </summary>
+            <div className="controls">
+              <select
+                aria-label="Sex"
+                value={p.sex || ''}
+                onChange={(e) =>
+                  change({ ...p, sex: e.target.value || undefined })
+                }
+              >
+                <option value="">All sexes</option>
+                {options(sexes)}
+              </select>
+              {p.anchor && age('max_age')}
+            </div>
+          </details>
+          {(error || invalid) && (
             <p className="issue" role="alert">
-              {error}
+              {invalid ? 'Minimum age must be at or below maximum age.' : error}
             </p>
           )}
           <div className="end">
             <a href="#ask" className="text">
               New question
             </a>
-            <button className="button" disabled={!p.anchor && !p.sex && !total}>
+            <button
+              className="button"
+              aria-keyshortcuts="Control+Enter Meta+Enter"
+              title="Run count (Ctrl + Enter)"
+              disabled={invalid || (!p.anchor && !p.sex && !total)}
+            >
               {busy ? 'Counting…' : 'Run count'} <ArrowRight />
             </button>
           </div>

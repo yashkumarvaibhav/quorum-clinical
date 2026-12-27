@@ -1,6 +1,6 @@
 import { defineConfig, type Connect } from 'vite'
 import react from '@vitejs/plugin-react'
-import { createSample, validPlan } from './server/sample.ts'
+import { createSample, validPlan, landingAnswers } from './server/sample.ts'
 import { standard } from './src/demo.ts'
 
 const sample = createSample()
@@ -33,7 +33,11 @@ const count: Connect.NextHandleFunction = async (req, res) => {
 }
 
 export default defineConfig(({ mode }) => ({
-  define: { __PUBLISHED__: JSON.stringify(sample.published) },
+  define: {
+    __PUBLISHED__: JSON.stringify(sample.published),
+    __LANDING__:
+      mode === 'connected' ? JSON.stringify(landingAnswers()) : 'null',
+  },
   server: {
     fs: {
       deny: [

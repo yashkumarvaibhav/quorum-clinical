@@ -53,14 +53,14 @@ export function RoleScreen({ role }: { role: Role }) {
       )}
       {role === 'officer' && (
         <>
-          <h3>Release review</h3>
+          <h3>Decision log</h3>
           <p>
             Two requests for the same group of adults after starting metformin.
           </p>
           <dl>
             <div>
               <dt>Above 5.7%</dt>
-              <dd>Released</dd>
+              <dd>Answered</dd>
             </div>
             <div>
               <dt>Above 5.8%</dt>
@@ -72,7 +72,7 @@ export function RoleScreen({ role }: { role: Role }) {
           <details>
             <summary>Review the rule</summary>
             <p>
-              Check new groups against past releases. A small change in
+              Check new groups against earlier answers. A small change in
               membership can make subtraction revealing.
             </p>
           </details>
@@ -86,7 +86,7 @@ export function RoleScreen({ role }: { role: Role }) {
             {(Object.keys(roles) as Role[]).map((key, i) => (
               <div key={key}>
                 <dt>{roles[key][0]}</dt>
-                <dd>{['Counts', 'Imports', 'Releases', 'Access'][i]}</dd>
+                <dd>{['Counts', 'Imports', 'Decisions', 'Access'][i]}</dd>
               </div>
             ))}
           </dl>

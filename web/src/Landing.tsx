@@ -43,7 +43,7 @@ function Population() {
       </div>
       <div className="switcher">
         <div>
-          <small>Sample data</small>
+          <small>Sample data · Separate from your files</small>
           <div aria-live="polite">{examples[index]}</div>
         </div>
         <button
@@ -142,14 +142,21 @@ const faq = [
   ],
   [
     'Can I see individual records?',
-    'No. The researcher view shows group counts only. A count below ten is withheld, including zero. The demo also checks for small changes in membership against earlier releases on this server. More complex combinations can still reveal information.',
+    'No. The researcher view shows group counts only. A count below ten is withheld, including zero. The demo also checks for small changes in membership against earlier answers. More complex combinations can still reveal information.',
   ],
   [
     'Where does the data come from?',
-    'This demo counts fictional histories on a local server. The unit check comes from the supplied synthetic files. It has no connection to hospital records. Use made-up questions without names or identifying details.',
+    'This page uses its own fictional histories. Signed-in questions use the synthetic files loaded by the operator. The unit check comes from the supplied synthetic files. It has no connection to hospital records. Use made-up questions without names or identifying details.',
   ],
 ]
-export default function Landing() {
+export default function Landing({
+  demo = true,
+  signedIn = false,
+}: {
+  demo?: boolean
+  signedIn?: boolean
+}) {
+  const label = signedIn ? 'Open workspace' : demo ? 'Try the demo' : 'Sign in'
   const [ready, finish] = useState(false)
   const fixture = new URLSearchParams(location.search).get('simulate')
   const phase = ['loading', 'empty', 'error'].find(
@@ -193,8 +200,8 @@ export default function Landing() {
             <a href="#faq">FAQ</a>
           </nav>
           <div>
-            <a href="#signin">Sign in</a>
-            <DemoLink />
+            {demo && !signedIn && <a href="#signin">Sign in</a>}
+            <DemoLink label={label} />
           </div>
         </header>
         <main className="hero wrap">
@@ -240,14 +247,14 @@ export default function Landing() {
           ))}
         </div>
       </section>
-      <Finale />
+      <Finale label={label} />
       <footer className="wrap">
         <Brand />
         <a href="#privacy">
           <ShieldCheck size={18} />
           Privacy
         </a>
-        <DemoLink />
+        <DemoLink label={label} />
       </footer>
     </>
   )

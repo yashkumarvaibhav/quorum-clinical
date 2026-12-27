@@ -3,6 +3,7 @@ import {
   examples,
   interpret,
   population,
+  standard,
   type Answer,
   type Plan,
 } from '../src/demo.ts'
@@ -138,4 +139,21 @@ export function createSample() {
   // These answers are public even on a direct visit to the researcher view.
   const published = examples.slice(0, 3).map((q) => ask(interpret(q)!))
   return { ask, published, close: () => db.close() }
+}
+
+// The packaged home page has a finite set of questions. Check them together
+// so opening a new tab or changing the order cannot bypass the comparison.
+export function landingAnswers() {
+  const sample = createSample()
+  try {
+    const slider: Record<number, Answer> = {}
+    function check(tenths: number) {
+      slider[tenths] = sample.ask({ ...standard, threshold: tenths / 10 })
+    }
+    check(65)
+    for (let i = 50; i <= 90; i++) check(i)
+    return { slider, changed: sample.ask(standard, true) }
+  } finally {
+    sample.close()
+  }
 }

@@ -164,7 +164,7 @@ export const roleKeys = Object.keys(roles) as Role[]
 export const permissions: Record<Role, string[]> = {
   researcher: [
     'Build and run count plans',
-    'View released counts and personal question history',
+    'View answers and personal question history',
   ],
   manager: [
     'Inspect file reports and row positions',

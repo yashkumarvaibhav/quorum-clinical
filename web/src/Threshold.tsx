@@ -56,7 +56,7 @@ export function Threshold() {
         </h2>
         <p>
           Each gold dot is one sample patient. Move the limit from 5.7% to 5.8%
-          and release to ask again.
+          and let go to ask again.
         </p>
         <div className="range">
           <label htmlFor="limit">
@@ -121,7 +121,7 @@ export function Threshold() {
         </div>
         <div role="status" aria-atomic="true">
           {draft ? (
-            'Release to ask about ' + percent
+            'Let go to ask about ' + percent
           ) : result === 'loading' ? (
             'Checking both counts…'
           ) : result === 'error' ? (

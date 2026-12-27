@@ -149,7 +149,7 @@ export function Operations({
           <div className="identity">
             <span>{roles[role][0]}</span>
             <a
-              href="#signin"
+              href={connected ? '#signout' : '#signin'}
               aria-label="Sign out"
               title="Sign out to switch roles"
             >

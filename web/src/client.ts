@@ -55,15 +55,26 @@ export type Query = {
 export type Decision = {
   plan: Query
   who?: string
+  previous?: { plan: Query; time: string }
+  group?: string
   time: string
   status: string
   count?: number
 }
-export type Answer = { status: string; count?: number; limitations?: string[] }
+export type Answer =
+  | { status: 'refused' }
+  | {
+      status: 'released'
+      count: number
+      recount: number
+      verified: true
+      held_tests: string[]
+      limitations: string[]
+    }
 export const kinds: Kind[] = ['diagnosis', 'drug', 'product', 'lab']
-export const names = new Map([
-  ['44054006', 'Type 2 diabetes'],
-  ['4548-4', 'HbA1c'],
+const names = new Map([
+  ['diagnosis:44054006', 'Type 2 diabetes'],
+  ['lab:4548-4', 'HbA1c'],
 ])
 export const units = new Map([['4548-4', '%']])
 
@@ -89,36 +100,123 @@ export function fromExample(plan: Plan): Query {
   if (all.length) query.all = all
   return query
 }
+export const comparisons: Record<string, string> = {
+  '>': 'above',
+  '>=': 'at or above',
+  '=': 'equal to',
+  '<=': 'at or below',
+  '<': 'below',
+}
+export const timing: Record<string, string> = {
+  any: 'Any time',
+  after: 'On a later calendar day',
+  on_or_after: 'On the same day or later',
+  same: 'On the same day',
+  before: 'On an earlier calendar day',
+  on_or_before: 'On or before that day',
+}
+export const sexes: Record<string, string> = {
+  F: 'Female',
+  M: 'Male',
+  O: 'Other',
+  U: 'Unknown',
+}
+const unitLabels: Record<string, string> = {
+  'mm[Hg]': 'mmHg',
+  Cel: '°C',
+  a: 'years',
+  '/min': 'per minute',
+  'kg/m2': 'kg/m²',
+  'mL/min/{1.73_m2}': 'mL/min per 1.73 m²',
+  'm[IU]/L': 'mIU/L',
+  '10*3/uL': 'thousand/µL',
+  '10*6/uL': 'million/µL',
+  '{#}': 'count',
+  '{count}': 'count',
+  '{nominal}': '',
+  '{score}': 'score',
+  '{T-score}': 'T-score',
+}
+export function displayUnit(unit = '') {
+  return unitLabels[unit] ?? unit
+}
+export function remember(c: Concept) {
+  names.set(
+    c.kind + ':' + c.term,
+    c.kind === 'lab' && c.term === '4548-4' ? 'HbA1c' : c.name,
+  )
+  if (c.kind === 'lab' && c.unit) units.set(c.term, c.unit)
+}
 export function label(rule: Rule) {
   const kind = kinds.find((k) => rule[k])!
   const code = rule[kind]!
-  return names.get(code) || (kind === 'drug' ? code : kind + ' ' + code)
+  if (code === 'unlisted') return 'Unlisted ' + kind
+  const name = names.get(kind + ':' + code) || code
+  return kind === 'product' ? name + ' (single product ' + code + ')' : name
 }
-function describe(rule: Rule) {
+export function title(r: Rule, first = false) {
+  if (r.diagnosis) return first ? 'First diagnosis' : 'Diagnosis'
+  if (r.lab)
+    return r.latest
+      ? 'Latest test'
+      : first
+        ? r.op
+          ? 'First matching test'
+          : 'First test'
+        : 'Lab result'
+  return first ? 'First prescription' : 'Prescription'
+}
+export function ageTitle(r: Rule) {
+  return r.diagnosis
+    ? 'Age at diagnosis'
+    : r.lab
+      ? r.latest
+        ? 'Age at latest test'
+        : 'Age at first matching test'
+      : 'Age at first use'
+}
+function describe(r: Rule, first = false) {
+  const value = r.op
+    ? comparisons[r.op] +
+      ' ' +
+      r.value +
+      (r.unit === '%' ? '' : ' ') +
+      displayUnit(r.unit)
+    : ''
+  const when = first ? '' : timing[r.when || 'any'].toLowerCase()
   return [
-    rule.exclude ? 'No recorded' : '',
-    rule.latest ? 'latest' : '',
-    label(rule),
-    rule.op ? rule.op + ' ' + rule.value + rule.unit : '',
-    rule.min_count ? 'at least ' + rule.min_count + ' times' : '',
-    rule.when ? rule.when.replaceAll('_', ' ') + ' anchor' : '',
-    rule.within_days ? 'within ' + rule.within_days + ' days' : '',
+    (r.exclude ? 'No recorded ' + title(r).toLowerCase() : title(r, first)) +
+      ': ' +
+      label(r) +
+      (value ? ' ' + value : ''),
+    r.min_count && r.min_count > 1 ? 'at least ' + r.min_count + ' times' : '',
+    when,
+    r.within_days
+      ? 'within ' + r.within_days + (r.within_days === 1 ? ' day' : ' days')
+      : '',
   ]
     .filter(Boolean)
-    .join(' ')
+    .join(', ')
+}
+export function criteria(plan: Query): string[] {
+  const min = plan.min_age,
+    max = plan.max_age
+  const age =
+    min != null && max != null
+      ? min + ' to ' + max
+      : min != null
+        ? min + ' or older'
+        : max != null
+          ? max + ' or younger'
+          : ''
+  return [
+    plan.anchor ? describe(plan.anchor, true) : '',
+    plan.anchor && age ? ageTitle(plan.anchor) + ': ' + age : '',
+    plan.sex ? 'Sex: ' + sexes[plan.sex] : '',
+    ...(plan.all || []).map((r) => describe(r)),
+    plan.any?.length ? plan.any.map((r) => describe(r)).join(' or ') : '',
+  ].filter(Boolean)
 }
 export function summary(plan: Query) {
-  return [
-    plan.anchor
-      ? (plan.anchor.latest ? 'Anchor on ' : 'Anchor on first ') +
-        describe(plan.anchor)
-      : '',
-    plan.min_age != null ? 'age ≥ ' + plan.min_age : '',
-    plan.max_age != null ? 'age ≤ ' + plan.max_age : '',
-    plan.sex ? 'sex ' + plan.sex : '',
-    plan.all?.map(describe).join(' and '),
-    plan.any?.length ? 'Any of ' + plan.any.map(describe).join(' or ') : '',
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  return criteria(plan).join(' · ')
 }
