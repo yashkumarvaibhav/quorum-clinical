@@ -4,10 +4,32 @@ Quorum turns four raw patient files into one clean, private database and answers
 
 A quorum is the smallest number that must be present before a decision counts.
 
-## Users
+## Users, roles and rights
 
-- **Researcher:** asks questions in plain words or with a form, sees counts only.
-- **Data manager:** runs the load, sees what was removed or changed and why.
+Visitors see the landing page and the sign-in. Everyone else has exactly one role. No role can do everything: who asks questions doesn't set the limits, and who manages accounts doesn't see the questions.
+
+| May | Researcher | Data manager | Privacy officer | Admin |
+|---|---|---|---|---|
+| Ask questions, see own questions and answers | yes | | | |
+| Start a load, see the cleaning report and removed rows | | yes | read only | |
+| Run the bad-input tests | | yes | read only | |
+| See all questions and refusals, with who and when | | | yes | |
+| Set the smallest group size (10 or more, never less) | | | yes | |
+| Invite people, change roles, block accounts | | | | yes |
+| AI services: order, on or off, spending limit, use | | | | yes |
+| System state: version, database, last load | | | | yes |
+| Own name and password | yes | yes | yes | yes |
+
+| ID | Requirement | How it is checked |
+|---|---|---|
+| U-01 | Each route checks the role on the server. A missing right gives 403, no session gives 401 | test of every route with every role |
+| U-02 | Rights are also set in the database: the account that answers questions can't change patient data | test |
+| U-03 | Accounts come by invitation from an admin. The link works once and for 48 hours. On a laptop the link is shown on screen, no mail is sent | test |
+| U-04 | Passwords: at least 12 characters, stored with Argon2id. Sessions are random tokens, stored hashed, in an `HttpOnly`, `Secure`, `SameSite=Lax` cookie, 8 hours. Signing out or blocking ends them at once | test |
+| U-05 | After 5 wrong passwords in 15 minutes the account waits 15 minutes. The message is the same for unknown and known addresses | test |
+| U-06 | The last admin can't be removed or blocked. Nobody changes their own role | test |
+| U-07 | Sign-ins, role changes, loads, limit changes, questions and refusals go into a log that the app can only add to | test |
+| U-08 | **Demo access:** with `QUORUM_DEMO=1` the sign-in page offers one button per role, no password. Demo accounts can't invite, block or change passwords, and see made-up patients only. Off by default | test |
 
 ## The question it must answer
 
@@ -25,6 +47,7 @@ quorum/
   query/     plan, plan to SQL, catalogue of codes
   verify/    second calculation, row-by-row check
   ai/        question to plan: services in order, then fixed rules
+  auth/      accounts, sessions, roles, log
   api/       FastAPI routes
   reference/ drugs.csv, labs.csv
 web/         React source
@@ -86,11 +109,11 @@ Two cases in the supplied data need C-13. Globulin is labelled g/L, but its valu
 | P-04 | After each load, all reports, messages and answers are searched for the original identifiers. One hit fails the load | test with a planted leak |
 | P-05 | A group of fewer than 10 patients is refused. The answer says "fewer than 10" and never the number, also for 0 | test at 0, 9, 10 |
 | P-06 | Refused when all patients except 1 to 9 match | test |
-| P-07 | Refused when the group differs from an earlier answered group in the same session by 1 to 9 patients. Example in the supplied data: above 5.7 % gives 66, above 5.8 % gives 65 | test in both orders |
+| P-07 | Refused when the group differs from an earlier answered group of the same person by 1 to 9 patients. Example in the supplied data: above 5.7 % gives 66, above 5.8 % gives 65 | test in both orders |
 | P-08 | Answers never contain dates, IDs or single records | test on all routes |
 | P-09 | The app reads with a database role that can't change patient data or see the load schema | test |
 
-Limits to state openly: P-07 compares pairs in one session. It doesn't stop three or more combined questions, several people working together or a new session. A refusal itself says that two groups are close. The database keeps exact dates because the question needs them, so it must be protected like patient data.
+Limits to state openly: P-07 compares pairs of questions from one account. It doesn't stop three or more combined questions or several people working together. A refusal itself says that two groups are close. The database keeps exact dates because the question needs them, so it must be protected like patient data.
 
 ### Questions
 
@@ -158,18 +181,18 @@ Limits to state openly: P-07 compares pairs in one session. It doesn't stop thre
 | `GET /api/catalogue?type=&q=` | diagnoses, drugs and tests that can be asked for |
 | `POST /api/plan` | question to plan, or one question back, or a refusal |
 | `POST /api/count` | plan to answer with proof, or a refusal with the reason |
-| `GET /api/session` · `DELETE /api/session` | questions of this session · start again (demo only) |
+| `GET /api/questions` | own questions and answers |
+| `POST /api/auth/sign-in` · `sign-out` · `demo` · `accept-invite`, `GET /api/me` | session, own role and rights |
+| `POST /api/loads` · `GET /api/loads` | start a load from the configured folder · all loads with result |
+| `GET /api/privacy/log` · `GET, PUT /api/privacy/limits` | all questions and refusals · smallest group size |
+| `/api/admin/users` · `/api/admin/ai` · `/api/admin/system` | accounts and invitations · AI services · state |
 | `GET /api/bad-inputs` | results of the bad-input tests |
 
 Refusals are normal answers with a `reason` code, not errors. Errors have one shape: `{"error": {"code", "message"}}`, without any patient value.
 
 ## Live site
 
-The same app on a small AWS server, with Supabase as Postgres. **Made-up patients only**, from `testdata/`, written by our own generator and not derived from the supplied files. A banner says so. No upload. The tables are not reachable through Supabase's own API.
-
-## Being designed
-
-Landing page, sign-in, user types with their own rights and an admin area. They are added here before the screens are built. Loading, cleaning, privacy and questions above don't depend on them.
+The same app on a small AWS server, with Supabase as Postgres. **Made-up patients only**, from `testdata/`, written by our own generator and not derived from the supplied files. A banner says so. No upload. Demo access is on, and each visitor gets an own history, so nobody is refused because of a stranger's question. The tables are not reachable through Supabase's own API.
 
 ## If time allows
 
@@ -177,4 +200,4 @@ Shift all dates of a patient by the same number of days, birth and death include
 
 ## Not in scope
 
-Several hospitals in one database, added noise (differential privacy), tracking across sessions, key rotation, upload in the browser, free SQL, more than one count per question.
+Several hospitals in one database, added noise (differential privacy), key rotation, upload in the browser, sending mail, sign-in with Google, free SQL, more than one count per question.
