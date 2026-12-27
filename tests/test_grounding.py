@@ -241,3 +241,116 @@ def test_no_suggested_limits_or_unscreened_choices():
         assert data["prompt"] == prompt and data["choices"] == choices
         assert choices and all(planner.screen(c, reply=True) == c for c in choices)
         assert not any(ch.isdigit() for ch in prompt + " ".join(choices))
+
+
+def test_worked_example_and_provider_settings():
+    import json
+
+    payload = planner.payload(planner.SERVICES[0], {"question": "Count patients."})
+    assert payload["reasoning_effort"] == "low" and payload["store"] is False
+    assert "reasoning_effort" not in planner.payload(
+        planner.SERVICES[1], {"question": "Count patients."}
+    )
+    instructions = payload["messages"][0]["content"]
+    question = json.loads(instructions.split("Example input: ")[1].splitlines()[0])
+    answer = instructions.split("Example output: ")[1].splitlines()[0]
+    data = {**question, "steps": []}
+    assert planner.interpret(data, answer) == "ready"
+    assert data["plan"]["max_age"] == 49
+    assert data["plan"]["anchor"] == {"drug": "insulin"}
+
+
+@pytest.mark.parametrize(
+    "unit", ["mg/dL", "kg", "%", "cm", "mmol/L", "mg / dL", "mmHg"]
+)
+def test_clipping_cannot_hide_units(unit):
+    question = "Count hemoglobin below 11 " + unit
+    event = {"lab": "hemoglobin", "op": "<", "value": 11, "words": ["hemoglobin", "11"]}
+    result = check_draft(question, {"all": [event]})
+    assert not result.plan and "unit" in result.errors[0]
+
+
+@pytest.mark.parametrize(
+    "question,words,value",
+    [
+        ("HbA1c above 6.5%", "HbA1c above 6", 6),
+        ("HbA1c above 8%", "HbA1c above 8%", 7),
+        ("HbA1c below 7%", ["HbA1c", "7"], 7),
+        ("HbA1c measured twice", "HbA1c measured twice", 2),
+        ("HbA1c within 7 days", "HbA1c within 7 days", 7),
+    ],
+)
+def test_changed_or_invented_limit_needs_repair(question, words, value):
+    data = {"question": question, "steps": []}
+    event = {"lab": "HbA1c", "op": ">", "words": words, "value": value}
+    assert planner.check(data, {"all": [event]}) == "thinking"
+    assert data["feedback"]["errors"] and "partial" not in data
+
+
+def test_single_age_cannot_also_supply_a_lab_threshold():
+    question = "Count patients under 40 at first insulin with an LDL result"
+    raw = {
+        "anchor": {"drug": "insulin", "words": "insulin"},
+        "max_age": 39,
+        "age_words": "under 40",
+        "all": [{"lab": "LDL", "words": question, "op": "<", "value": 40}],
+    }
+    result = check_draft(question, raw)
+    assert result.errors and not result.plan and not result.sources
+
+
+def test_clipped_age_and_changed_sex_are_errors_even_with_other_hints():
+    question = "Count women under 40 who weighed over 80 kg at first insulin"
+    raw = {
+        "anchor": {"drug": "insulin", "words": "insulin"},
+        "max_age": 40,
+        "age_words": "40",
+        "sex": "M",
+        "sex_words": "women",
+        "all": [
+            {"lab": "weight", "words": "weighed over 80 kg", "op": ">", "value": 80}
+        ],
+    }
+    data = {"question": question, "steps": []}
+    assert planner.check(data, raw) == "thinking"
+    assert "max_age" in str(data["feedback"]["errors"])
+    assert "sex" in str(data["feedback"]["errors"])
+    assert not {"max_age", "sex"} & data["partial"].keys()
+    assert "plan" not in data
+    raw.update(max_age=39, sex="F")
+    assert planner.check(data, raw) == "ready"
+    assert data["hints"] and "feedback" not in data
+    assert data["plan"]["all"][0]["value"] == "80"
+
+
+def test_weak_evidence_preserves_reviewable_event_without_retry():
+    question = "Count people whose latest LDL was 120 or more"
+    data = {"question": question, "steps": []}
+    event = {
+        "lab": "LDL",
+        "op": ">=",
+        "value": 120,
+        "words": "LDL was 120 or more",
+        "latest": True,
+    }
+    assert planner.check(data, {"all": [event]}) == "ready"
+    assert "repairs" not in data and data["hints"]
+    assert data["plan"]["all"][0]["latest"]
+    assert data["sources"]["all.0"] == [[question.index("LDL"), len(question)]]
+
+
+def test_duplicate_anchor_and_single_alternative_keep_their_sources():
+    question = "Count people with asthma after starting insulin"
+    anchor = {"drug": "insulin", "words": "insulin"}
+    raw = {
+        "anchor": anchor,
+        "all": [anchor],
+        "any": [{"diagnosis": "asthma", "words": "asthma after", "when": "after"}],
+    }
+    result = check_draft(question, raw)
+    assert not result.errors
+    assert result.plan == {
+        "anchor": {"drug": "insulin"},
+        "all": [{"diagnosis": "195967001", "when": "after"}],
+    }
+    assert len(result.labels) == 2 and set(result.sources) == {"anchor", "all.0"}
