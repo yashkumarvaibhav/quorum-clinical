@@ -30,3 +30,5 @@ test-results/
 /problem_statement.pdf
 /dataset/
 /log.txt
+/.quorum/
+/fixtures-generated/
