@@ -193,3 +193,26 @@ def test_docs_search_and_guardrails(group):
             )
             assert c.getresponse().status == 400
         assert post(port, b" " * 8193, 400)["status"] == "invalid request"
+
+
+def test_compression_only_for_public_files(group):
+    import gzip
+    import re
+
+    with serving(group) as port:
+
+        def get(path):
+            with closing(HTTPConnection("127.0.0.1", port)) as c:
+                c.request("GET", path, headers={"Accept-Encoding": "gzip"})
+                response = c.getresponse()
+                return response.getheader("Content-Encoding"), response.read()
+
+        encoding, body = get("/")
+        assert encoding == "gzip"
+        html = gzip.decompress(body).decode()
+        paths = re.findall(r'"/assets/([^"]+\.(?:js|css))"', html)
+        assert len(paths) >= 2
+        for path in paths:
+            encoding, body = get("/assets/" + path)
+            assert encoding == "gzip" and gzip.decompress(body)
+        assert get("/session")[0] is None

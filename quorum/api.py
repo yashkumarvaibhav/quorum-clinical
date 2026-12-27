@@ -17,10 +17,11 @@ import uvicorn
 from fastapi import FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.docs import get_swagger_ui_html
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.routing import APIRoute
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict
+from starlette.middleware.gzip import GZipMiddleware
 
 from .access import ask, provision, reader, reader_url
 from .accounts import Role, authenticated, first_admin, install, session
@@ -123,6 +124,17 @@ def public_plan(payload, audit, labels):
     return plan
 
 
+class PublicCompression(GZipMiddleware):
+    """Compress only public files. Never mix credentials or private data into compressed responses."""
+
+    async def __call__(self, scope, receive, send):
+        path = scope.get("path", "")
+        if path in {"/", "/quorum.svg"} or path.startswith("/assets/"):
+            await super().__call__(scope, receive, send)
+        else:
+            await self.app(scope, receive, send)
+
+
 def application(site, url, port, demo=False):
     app = FastAPI(
         title="Quorum · synthetic research counts",
@@ -131,6 +143,7 @@ def application(site, url, port, demo=False):
         redoc_url=None,
         description="Search the reviewed vocabulary, then POST a plan. Results count distinct people. All dates are calendar days. Exclusion means no matching event on record.",
     )
+    app.add_middleware(PublicCompression, compresslevel=6, minimum_size=256)
     app.router.route_class = ExactRoute
     slots = BoundedSemaphore(8)
     install(app, url, site, demo)
@@ -283,8 +296,11 @@ def application(site, url, port, demo=False):
 
     @app.get("/", include_in_schema=False)
     def product():
-        return FileResponse(
-            static / "index.html",
+        html = (static / "index.html").read_text()
+        if demo:
+            html = html.replace('<html lang="en">', '<html lang="en" data-demo>')
+        return HTMLResponse(
+            html,
             headers={
                 "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'"
             },
