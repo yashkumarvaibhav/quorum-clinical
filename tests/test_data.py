@@ -155,3 +155,56 @@ def test_cli_privacy_and_sites(sample, monkeypatch, capsys):
     assert cli.main() == 1
     assert "FictionCanary" not in str(capsys.readouterr())
     assert original == snapshot(site)
+
+
+def test_swapped_before_copy(sample, monkeypatch):
+    folder, site, _ = sample
+    original = load.events
+
+    def swapped(*args):
+        for i, record in original(*args):
+            if args[1] == "observations" and i in (1, 18):
+                record = (*record[:9], "6.5" if i == 1 else "6.1", *record[10:])
+            yield i, record
+
+    monkeypatch.setattr(load, "events", swapped)
+    with pytest.raises(ValueError, match="source measurement"):
+        load.load(folder, site)
+
+
+def test_birthday_and_rules(sample, monkeypatch):
+    import csv
+    from datetime import timedelta
+
+    from quorum import clean
+
+    folder, site, data = sample
+    # On 1 March 2023 someone born on 1 March 2004 is 19. Moving
+    # both dates one day back yields 29 February 2004 and 28 February 2023.
+    monkeypatch.setattr(clean, "shifted_offset", lambda *args: timedelta(days=-1))
+    data["patients"][0]["BIRTHDATE"] = "2004-03-01"
+    data["conditions"][0]["START"] = "2023-03-01"
+    data["medications"].append(
+        dict(data["medications"][0], CODE="748962", DESCRIPTION="Camila")
+    )
+    data["observations"].append(
+        dict(data["observations"][0], CODE="1742-6", UNITS="[iU]/L")
+    )
+    data["observations"].append(
+        dict(data["observations"][0], CODE="33914-3", UNITS="mL/min")
+    )
+    for source, rows in data.items():
+        with (folder / (source + ".csv")).open("w", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=clean.HEADERS[source].split())
+            writer.writeheader()
+            writer.writerows(rows)
+    report, _ = load.load(folder, site)
+    assert {"brand", "enzyme", "index"} <= {r[2] for r in report}
+    with connect() as db:
+        day, age = db.execute(
+            "SELECT day,age FROM quorum_private.records WHERE source='conditions' AND position=1"
+        ).fetchone()
+        assert str(day) == "2023-02-28" and age == 19
+        assert db.execute(
+            "select recorded_gap>proposed_gap from quorum_private.protein_evidence"
+        ).fetchone() == (True,)

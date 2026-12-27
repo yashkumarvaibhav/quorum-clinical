@@ -93,3 +93,33 @@ def reference(folder):
         if day and day > adult[raw]:
             matches.add(raw)
     return len(matches)
+
+
+def check_source(folder, source, expected, people):
+    """Independently bind projected measurements to their original CSV positions."""
+    with (folder / (source + ".csv")).open(encoding="utf-8-sig", newline="") as f:
+        reader = csv.reader(f, strict=True)
+        header = next(reader)
+        key = header.index("Id" if source == "patients" else "PATIENT")
+        for i, row in enumerate(reader, 1):
+            fields = expected.readline().rstrip(b"\n").split(b"\t")
+            if len(fields) != 15 or fields[1].decode() != source or int(fields[2]) != i:
+                raise ValueError("source position mismatch")
+            if fields[6] != rb"\N" and (
+                len(row) != len(header)
+                or row[key] not in people
+                or fields[6].decode() != people[row[key]][0]
+            ):
+                raise ValueError("source person mismatch")
+            if source == "observations" and fields[12] != rb"\N":
+                unit = (
+                    "U/L"
+                    if row[3] in {"1742-6", "1920-8", "6768-6"} and row[6] == "[iU]/L"
+                    else row[6]
+                )
+                if (
+                    row[3] != fields[10].decode()
+                    or unit != fields[13].decode()
+                    or Decimal(row[5]) != Decimal(fields[12].decode())
+                ):
+                    raise ValueError("source measurement mismatch")

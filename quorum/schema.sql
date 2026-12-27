@@ -34,3 +34,20 @@ CREATE TABLE IF NOT EXISTS quorum_private.records (
 );
 REVOKE ALL ON ALL TABLES IN SCHEMA quorum_private FROM PUBLIC;
 CREATE TEMP TABLE stage (LIKE quorum_private.records INCLUDING CONSTRAINTS) ON COMMIT DROP;
+
+-- Preserve original measurements and make the two scale hypotheses inspectable.
+CREATE OR REPLACE VIEW quorum_private.protein_evidence AS
+WITH panels AS (
+    SELECT hospital, patient, panel,
+           max(measurement) FILTER (WHERE code='2885-2') AS protein,
+           max(measurement) FILTER (WHERE code='10834-0') AS globulin,
+           max(measurement) FILTER (WHERE code='1751-7') AS albumin
+    FROM quorum_private.records
+    WHERE panel IS NOT NULL
+    GROUP BY hospital, patient, panel
+    HAVING count(*)=3 AND count(DISTINCT code)=3
+       AND count(*) FILTER (WHERE rule='protein')=2
+)
+SELECT *, abs(protein-albumin-globulin/10) AS recorded_gap,
+          abs(protein/10-albumin-globulin) AS proposed_gap
+FROM panels;

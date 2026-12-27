@@ -22,6 +22,25 @@ UNITS = vocabulary("units")
 DIAGNOSES = set(vocabulary("diagnoses"))
 PANELS = {"2885-2", "10834-0", "1751-7"}
 ALIASES = {"1742-6", "1920-8", "6768-6"}
+# Brand-only pack and device mappings remain proposals pending product review.
+REVIEW_PRODUCTS = {
+    "748962",
+    "831533",
+    "757594",
+    "1856546",
+    "1605257",
+    "807283",
+    "748879",
+    "749762",
+    "749785",
+    "751905",
+    "1359133",
+    "978950",
+    "749882",
+    "1367439",
+    "748856",
+    "1946840",
+}
 SOURCES = ("patients", "conditions", "medications", "observations")
 HEADERS = {
     "patients": "Id BIRTHDATE DEATHDATE SSN DRIVERS PASSPORT PREFIX FIRST LAST SUFFIX MAIDEN MARITAL RACE ETHNICITY GENDER BIRTHPLACE ADDRESS CITY STATE COUNTY ZIP LAT LON HEALTHCARE_EXPENSES HEALTHCARE_COVERAGE",
@@ -51,10 +70,16 @@ def calendar(text, stamp=False):
             or text[16] != ":"
         ):
             raise ValueError
-        return datetime.fromisoformat(text)
+        parsed = datetime.fromisoformat(text)
+        if parsed.date().isoformat() != text[:10]:
+            raise ValueError
+        return parsed
     if len(text) != 10 or text[4] != "-" or text[7] != "-":
         raise ValueError
-    return date.fromisoformat(text)
+    day = date.fromisoformat(text)
+    if str(day) != text:
+        raise ValueError
+    return day
 
 
 def shifted_offset(key, site, raw):
@@ -192,9 +217,17 @@ def events(folder, source, people, site, key):
             )
         else:
             drug = DRUGS.get(row[5])
+            label = row[6].lower()
+            if row[5] in REVIEW_PRODUCTS:
+                yield (
+                    i,
+                    ("aside", "brand", "unconfirmed brand mapping", *fields, row[5]),
+                )
+                continue
             if (
                 not drug
-                or not row[6].strip()
+                or not label.strip()
+                or not all(word.split()[0] in label for word in drug.split("+"))
                 or ("metformin" in row[6].lower()) != ("metformin" in drug.split("+"))
             ):
                 result = ("aside", "drug", "unknown or conflicting product")

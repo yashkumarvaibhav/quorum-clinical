@@ -3,29 +3,28 @@
 from collections import Counter
 from tempfile import TemporaryFile
 
-from .check import reference
+from .check import check_source, reference
 from .clean import SOURCES, events, parents
 from .store import connect, initialize, secret
 
 ANSWER = """
-WITH first_use AS (
-    SELECT patient, min(day) AS started, min(age) AS starting_age
+WITH candidates AS (
+    SELECT patient,
+           source='medications' AND 'metformin'=ANY(string_to_array(ingredients,'+')) AS drug,
+           source='conditions' AND code='44054006' AS diagnosis,
+           source='observations' AND code='4548-4' AND unit='%%' AND measurement>5.7 AS high,
+           day, age
     FROM quorum_private.records
-    WHERE hospital=%(site)s AND disposition='kept' AND source='medications'
-      AND 'metformin'=ANY(string_to_array(ingredients,'+'))
+    WHERE hospital=%(site)s AND disposition='kept'
+      AND (source='medications' OR code IN ('44054006','4548-4'))
+)
+SELECT count(*) FROM (
+    SELECT patient FROM candidates
     GROUP BY patient
-)
-SELECT count(*) FROM first_use f
-WHERE starting_age >= 18 AND EXISTS (
-    SELECT FROM quorum_private.records c
-    WHERE c.hospital=%(site)s AND c.patient=f.patient AND c.disposition='kept'
-      AND c.source='conditions' AND c.code='44054006'
-) AND EXISTS (
-    SELECT FROM quorum_private.records o
-    WHERE o.hospital=%(site)s AND o.patient=f.patient AND o.disposition='kept'
-      AND o.source='observations' AND o.code='4548-4' AND o.unit='%%'
-      AND o.measurement>5.7 AND o.day>f.started
-)
+    HAVING bool_or(diagnosis)
+       AND min(age) FILTER (WHERE drug) >= 18
+       AND max(day) FILTER (WHERE high) > min(day) FILTER (WHERE drug)
+) eligible
 """
 
 
@@ -59,6 +58,11 @@ def stage(db, folder, site, key, shift, expected):
                 expected.write(line)
                 copy.write(line)
                 counts[name] += 1
+    expected.seek(0)
+    for source in sorted(SOURCES):
+        check_source(folder, source, expected, people)
+    if expected.read(1):
+        raise ValueError("source length mismatch")
     return counts
 
 
