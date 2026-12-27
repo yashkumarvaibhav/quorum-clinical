@@ -462,17 +462,24 @@ function Product() {
         </button>
       </main>
     )
+  // The public home can paint while session validation is in flight.
+  if (landing)
+    return (
+      <Landing
+        demo={demo ?? document.documentElement.hasAttribute('data-demo')}
+        signedIn={!!user}
+      />
+    )
   if (demo === undefined || (user && ['signin', 'signout'].includes(route)))
     return (
       <main className="startup" role="status">
         Opening Quorum…
       </main>
     )
-  if (landing) return <Landing demo={demo} signedIn={!!user} />
   if (!user) return <SignIn demo={demo} done={refresh} />
   if (user.role === 'researcher') return <Research route={route} />
   return (
-    <Operations connected role={user.role} route={route}>
+    <Operations connected demo={demo} role={user.role} route={route}>
       {user.role === 'officer' ? <Logbook /> : null}
     </Operations>
   )

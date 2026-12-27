@@ -199,7 +199,8 @@ function Finding() {
           </div>
           <i />
           <p>
-            The smaller gap supports a swap. The correction still needs review.
+            The smaller gap supports a swap. A data manager must approve the
+            change before eligible results enter comparisons.
           </p>
         </figure>
       </div>

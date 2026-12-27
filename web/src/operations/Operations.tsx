@@ -72,11 +72,13 @@ export function Operations({
   role,
   route,
   connected,
+  demo,
   children,
 }: {
   role: Staff
   route: string
   connected?: boolean
+  demo?: boolean
   children?: ReactNode
 }) {
   const page = tabs[role].find((key) => key === route) ?? home[role]
@@ -164,12 +166,30 @@ export function Operations({
           {connected
             ? role === 'officer'
               ? 'Synthetic data · Hospital decisions'
-              : 'Sample data · Changes are simulated'
+              : role === 'manager'
+                ? 'Synthetic data · Verified imports'
+                : demo
+                  ? 'Demo accounts · Read only'
+                  : 'Hospital accounts · Synthetic workspace'
             : 'Sample data · Simulated session'}
         </div>
         {notice}
-        {role === 'manager' && <Manager page={page} paused={!!phase} />}
-        {role === 'admin' && <Admin page={page} paused={!!phase} />}
+        {role === 'manager' && (
+          <Manager
+            page={page}
+            paused={!!phase}
+            connected={connected}
+            demo={demo}
+          />
+        )}
+        {role === 'admin' && (
+          <Admin
+            page={page}
+            paused={!!phase}
+            connected={connected}
+            demo={demo}
+          />
+        )}
         {role === 'officer' && !phase && (children ?? <Officer />)}
       </main>
     </div>

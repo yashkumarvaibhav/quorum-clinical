@@ -25,12 +25,17 @@ try {
       .getByRole('link', { name: 'Sign in' })
       .click()
     await signIn(admin, 'owner@example.test', readFileSync(0, 'utf8'))
-    await admin.getByText(/Changes are simulated/).waitFor()
+    admin.setDefaultTimeout(10000)
+    invited.setDefaultTimeout(10000)
+    await admin.getByText('owner@example.test', { exact: true }).waitFor()
     const email = 'new@example.test'
-    const invite = await admin.request.post(normal + 'admin/invite', {
-      data: { email, role: 'researcher' },
-    })
-    assert.equal(invite.status(), 200)
+    const adminButton = (name) =>
+      admin.getByRole('button', { name, exact: true })
+    await adminButton('Invite member').click()
+    await admin.getByLabel('Email address').fill(email)
+    await adminButton('Invite').click()
+    const code = await admin.getByLabel('Invitation code').inputValue()
+    await adminButton('Done').click()
     const password = randomBytes(20).toString('hex')
     await invited.goto(normal)
     await invited
@@ -39,9 +44,7 @@ try {
       .click()
     await invited.getByText('Use an invitation').click()
     assert.equal(await invited.getByText(/Choose a demo role/).count(), 0)
-    await invited
-      .getByLabel('Invitation code')
-      .fill((await invite.json()).invitation)
+    await invited.getByLabel('Invitation code').fill(code)
     await invited.getByLabel(/New password/).fill(password)
     await invited.getByText('Activate account').click()
     await invited.getByText(/Account activated/).waitFor()
@@ -51,16 +54,43 @@ try {
       (await invited.request.get(normal + 'decisions')).status(),
       403,
     )
-    assert.equal(
-      (
-        await admin.request.post(normal + 'admin/block', {
-          data: { email, blocked: true },
-        })
-      ).status(),
-      200,
-    )
+    const manage = () => adminButton('Manage ' + email).click()
+    await manage()
+    await admin
+      .getByRole('combobox', { name: 'Role', exact: true })
+      .selectOption('manager')
+    await adminButton('Save role').click()
+    await admin.getByText(/changed to Data manager/).waitFor()
     await invited.reload()
     await invited.getByLabel('Email').waitFor()
+    await signIn(invited, email, password)
+    await invited.getByText(/rows accounted for/).waitFor()
+    await invited.getByRole('link', { name: 'Unit review' }).click()
+    const click = async (name) =>
+      invited.getByRole('button', { name, exact: true }).click()
+    await click('Approve correction')
+    await click('Confirm approval')
+    await invited.getByText('Approved by ' + email).waitFor()
+    await invited.reload()
+    await click('Reverse correction')
+    await click('Confirm reversal')
+    await invited.getByText('Reversed by ' + email).waitFor()
+    for (const action of ['Block', 'Restore']) {
+      await manage()
+      await adminButton(action + ' access').click()
+      await adminButton('Confirm ' + action.toLowerCase()).click()
+      await admin
+        .getByText(email + (action === 'Block' ? ' blocked.' : ' restored.'))
+        .waitFor()
+      assert.equal(
+        (await invited.request.get(normal + 'session')).status(),
+        401,
+      )
+    }
+    await invited.reload()
+    await invited.getByLabel('Email').waitFor()
+    await signIn(invited, email, password)
+    await invited.getByText(/Reversed by/).waitFor()
     await admin.close()
     await invited.close()
     console.log('Normal sign-in, activation, role denial and revocation passed')
@@ -208,17 +238,35 @@ try {
     )
     await check('officer')
     await leave()
-    for (const role of [/Data manager/, /Admin/]) {
-      await button(role).click()
-      await page.getByText(/Sample data · Changes are simulated/).waitFor()
-      await leave()
-    }
+    await button(/Data manager/).click()
+    await page.getByText(/rows accounted for/).waitFor()
+    await check('loads')
+    await button(/Usable measurement/).click()
+    await page.locator('.op-positions span').first().waitFor()
+    await button('Next rows').click()
+    await page.locator('.op-positions span').first().waitFor()
+    await check('rows')
+    await page.keyboard.press('Escape')
+    await page.getByRole('link', { name: 'Unit review' }).click()
+    await page.getByText('Median absolute gap · g/dL').waitFor()
+    assert.equal(await button('Approve correction').count(), 0)
+    await check('units')
+    await page.getByRole('link', { name: 'Bad inputs' }).click()
+    await page.getByText('Minimum group size').waitFor()
+    assert.equal(await page.locator('.op-case').count(), 7)
+    await check('inputs')
+    await leave()
+    await button(/Admin/).click()
+    await page.getByText('Demo admin', { exact: true }).first().waitFor()
+    assert.equal(await button('Invite member').count(), 0)
+    await check('members')
+    await leave()
     assert.deepEqual(errors, [])
     console.log(
       width,
       'verified',
       total,
-      'and refusal, history, officer, search and sample roles',
+      'and refusal, history, officer, search and read-only demo operations',
     )
     await page.close()
   }

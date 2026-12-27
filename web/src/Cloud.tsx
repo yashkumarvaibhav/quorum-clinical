@@ -136,7 +136,7 @@ export function Cloud({
         layer.clearRect(0, 0, base.width, base.height)
         cancelAnimationFrame(chunk)
         if (initial && !motion.matches) {
-          const batch = 2000
+          const batch = 650
           function next(start: number) {
             render(layer, still.slice(start, start + batch), false)
             if (start + batch < still.length)

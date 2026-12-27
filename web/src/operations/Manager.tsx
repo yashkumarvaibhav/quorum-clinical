@@ -10,20 +10,76 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 import {
-  loads,
+  loads as samples,
   badInputs,
   outcomes,
   positions,
   protein,
-  type Rule,
+  type Rule as SampleRule,
+  type Report as SampleFile,
 } from './sample'
+import { api } from '../client'
+import { useResource } from './resource'
 import { Badge, Dialog, number } from './common'
 
+type Rule =
+  | SampleRule
+  | (Omit<SampleRule, 'first' | 'name'> & { id: number; rule: string })
+type FileReport = Omit<SampleFile, 'rules'> & { rules: Rule[] }
+type Load = { id: number; time: string; report: number }
+type Review = {
+  time: string
+  who: string
+  approved: boolean
+  revision: number
+  policy: string
+}
+type Receipt = {
+  report: number
+  current: boolean
+  files: FileReport[]
+  reviews: Review[]
+  matched: number
+  outsideLifespan: number
+  panels: number
+  originalGap: number
+  proposedGap: number
+  checks: typeof badInputs
+}
+function utc(time: string) {
+  return new Date(time).toISOString().slice(0, 19).replace('T', ' · ')
+}
+function ruleName(item: Rule) {
+  if ('first' in item) return item.name
+  const names: Record<string, string> = {
+    protein: 'Protein units',
+    protein_chronology: 'Protein outside lifespan',
+    parent: 'Unknown patient',
+    unit: 'Unexpected unit',
+    numeric: 'Usable measurement',
+    duplicate: 'Exact duplicate',
+    date: 'Missing or invalid date',
+    start: 'Undated event',
+    stop: 'Invalid end date',
+    index: 'Missing surface index',
+    count: 'Fractional count',
+    drug: 'Unresolved ingredient',
+    number: 'Invalid measurement',
+    range: 'Outside screening range',
+    vocabulary: 'Unsupported observation',
+  }
+  return (
+    names[item.rule] ?? item.rule.charAt(0).toUpperCase() + item.rule.slice(1)
+  )
+}
+
 function Rows({
+  batch,
   file,
   rule,
   close,
 }: {
+  batch: string | number
   file: string
   rule: Rule
   close: () => void
@@ -32,21 +88,28 @@ function Rows({
   const size = 10
   const last = Math.ceil(rule.count / size)
   const start = (page - 1) * size
+  const rows = useResource<number[]>(
+    'id' in rule
+      ? '/manager/loads/' + batch + '/rules/' + rule.id + '?start=' + start
+      : '',
+    'row positions',
+  )
+  const values = 'first' in rule ? positions(rule, start, size) : rows.data
   return (
-    <Dialog title={rule.name} close={close}>
+    <Dialog title={ruleName(rule)} close={close}>
       <div className="op-line">
         <strong>{file}</strong>
         <Badge>{rule.outcome}</Badge>
       </div>
       <p>{rule.reason}</p>
       <small>
-        Sample row positions from the file, starting at 1 after the header. No
-        patient details.
+        {'first' in rule ? 'Sample row' : 'Row'} positions from the file,
+        starting at 1 after the header. No patient details.
       </small>
       <div className="op-positions" aria-live="polite">
-        {positions(rule, start, size).map((n) => (
-          <span key={n}>Row {number(n)}</span>
-        ))}
+        {!values
+          ? rows.notice
+          : values.map((n) => <span key={n}>Row {number(n)}</span>)}
       </div>
       <div className="op-line">
         <small>
@@ -97,12 +160,16 @@ function Rows({
 }
 
 function History({
+  loads = samples,
+  files,
   index,
   select,
   file,
   open,
   approved,
 }: {
+  loads?: { id: string | number; time: string }[]
+  files?: FileReport[]
   index: number
   select: (index: number) => void
   file: string
@@ -111,7 +178,9 @@ function History({
 }) {
   const heading = useRef<HTMLHeadingElement>(null)
   const load = loads[index]
-  const current = load.files.find((item) => item.file === file)!
+  const current = (files ?? samples[index].files).find(
+    (item) => item.file === file,
+  )!
   const [rule, show] = useState<Rule | null>(null)
   return (
     <>
@@ -139,7 +208,7 @@ function History({
             <span key={o}>{o}</span>
           ))}
         </div>
-        {load.files.map((item) => (
+        {(files ?? samples[index].files).map((item) => (
           <button
             key={item.file}
             className="op-grid"
@@ -195,13 +264,18 @@ function History({
           </small>
         </div>
         <div className="op-box">
+          {!current.rules.length && (
+            <p className="op-empty">This file contained no data rows.</p>
+          )}
           {current.rules.map((item) => (
-            <div className="op-rule" key={item.name}>
+            <div className="op-rule" key={'id' in item ? item.id : item.name}>
               <Badge>{item.outcome}</Badge>
               <div>
-                <strong>{item.name}</strong>
+                <strong>{ruleName(item)}</strong>
                 <p>{item.reason}</p>
-                {item.name === protein.version && (
+                {('id' in item
+                  ? item.rule === 'protein'
+                  : item.name === protein.version) && (
                   <a className="op-link" href="#units">
                     <FlaskConical size={16} />
                     {approved
@@ -214,7 +288,9 @@ function History({
               <button
                 className="op-link"
                 onClick={() => show(item)}
-                aria-label={item.name + ' · ' + number(item.count) + ' rows'}
+                aria-label={
+                  ruleName(item) + ' · ' + number(item.count) + ' rows'
+                }
               >
                 <ListOrdered size={17} />
                 {number(item.count)} {item.count === 1 ? 'row' : 'rows'}
@@ -223,22 +299,53 @@ function History({
           ))}
         </div>
       </section>
-      {rule && <Rows file={file} rule={rule} close={() => show(null)} />}
+      {rule && (
+        <Rows
+          batch={load.id}
+          file={file}
+          rule={rule}
+          close={() => show(null)}
+        />
+      )}
     </>
   )
 }
 
 function Units({
+  receipt,
+  demo,
+  batchId,
   approved,
   approve,
   source,
 }: {
+  receipt?: Receipt
+  demo?: boolean
+  batchId?: number
   approved: boolean
   approve: () => void
   source: () => void
 }) {
   const [confirming, confirm] = useState(false)
-  const batch = loads.find((load) => load.review)!
+  const batch = receipt
+    ? { id: 'Load ' + batchId }
+    : samples.find((load) => load.review)!
+  const evidence = receipt ?? protein
+  const matched = receipt?.matched ?? evidence.panels
+  const panelCount = (n: number) => number(n) + (n === 1 ? ' panel' : ' panels')
+  const improved = evidence.proposedGap < evidence.originalGap
+  const [busy, wait] = useState(false)
+  const [error, fail] = useState('')
+  if (!evidence.panels)
+    return (
+      <div className="op-empty">
+        <h1>Protein units</h1>
+        <p>No complete, eligible protein panels in {batch.id}.</p>
+        <a className="op-link" href="#loads" onClick={source}>
+          See observations.csv
+        </a>
+      </div>
+    )
   return (
     <>
       <div className="op-heading">
@@ -251,31 +358,62 @@ function Units({
             </a>
           </p>
         </div>
-        <Badge>{approved ? 'Approved' : 'Awaiting review'}</Badge>
+        <Badge>
+          {approved
+            ? 'Approved'
+            : receipt?.reviews.length
+              ? 'Reversed'
+              : 'Awaiting review'}
+        </Badge>
       </div>
       <div className="op-split">
         <section className="op-box op-evidence">
           <h2>Do the units fit the panel?</h2>
           <p>
-            Total protein should be close to albumin plus globulin. The same
-            pattern appears in {number(protein.panels)} panels matched by
-            patient, encounter and time.
+            Total protein should be close to albumin plus globulin. We matched{' '}
+            {panelCount(matched)} by patient, encounter and time.
+            {receipt && (
+              <>
+                {' '}
+                The comparison includes {panelCount(receipt.panels)} that passed
+                the eligibility checks.
+                {receipt.outsideLifespan > 0 && (
+                  <>
+                    {' '}
+                    {number(receipt.outsideLifespan)}{' '}
+                    {receipt.outsideLifespan === 1
+                      ? 'panel falls'
+                      : 'panels fall'}{' '}
+                    outside the recorded lifespan and{' '}
+                    {receipt.outsideLifespan === 1 ? 'stays' : 'stay'} on hold.
+                  </>
+                )}
+              </>
+            )}
           </p>
           <figure>
             <figcaption>Median absolute gap · g/dL</figcaption>
             {[
-              ['As labelled', protein.originalGap],
-              ['With labels swapped', protein.proposedGap],
+              ['As labelled', evidence.originalGap],
+              ['With labels swapped', evidence.proposedGap],
             ].map(([label, gap]) => (
               <div key={label}>
                 <div className="op-line">
                   {label}
-                  <strong>{gap}</strong>
+                  <strong>{Number(gap).toFixed(2)}</strong>
                 </div>
                 <div className="op-scale">
                   <span
                     style={{
-                      width: (Number(gap) / protein.originalGap) * 100 + '%',
+                      width:
+                        (Number(gap) /
+                          Math.max(
+                            evidence.originalGap,
+                            evidence.proposedGap,
+                            0.001,
+                          )) *
+                          100 +
+                        '%',
                     }}
                   />
                 </div>
@@ -283,18 +421,22 @@ function Units({
             ))}
           </figure>
           <p>
-            The smaller gap supports a label swap across these panels. It cannot
-            confirm any one result.
+            {improved
+              ? 'The smaller gap supports a label swap across these panels. It cannot confirm any one result.'
+              : 'The proposed change does not reduce the median gap. Leave these units on hold.'}
           </p>
           <small>
-            Measured on the supplied synthetic data · MITRE ·{' '}
+            {receipt
+              ? 'Measured on this load. Supplied data credit'
+              : 'Measured on the supplied synthetic data'}{' '}
+            · MITRE ·{' '}
             <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
           </small>
         </section>
         <section className="op-box op-action">
           <h2>{approved ? 'Approved correction' : 'Proposed correction'}</h2>
           <p>
-            Only the {number(protein.panels * 2)} flagged results in {batch.id}{' '}
+            Only the {number(evidence.panels * 2)} flagged results in {batch.id}{' '}
             qualify. Keep the originals and leave albumin unchanged.
           </p>
           <div>
@@ -305,7 +447,57 @@ function Units({
             <strong>Globulin · 10834-0</strong>
             <p>Read g/L as g/dL. Keep the numeric value.</p>
           </div>
-          {approved ? (
+          {receipt ? (
+            <>
+              <small>
+                Originals and earlier answers stay on record. Future questions
+                use{' '}
+                {approved
+                  ? 'the corrected values'
+                  : 'only results outside this hold'}{' '}
+                and still pass through the privacy checks.
+              </small>
+              {!receipt.current ? (
+                <p>Archived load. Only the current data can change.</p>
+              ) : demo ? (
+                <p>
+                  Sign in with a data manager account outside the demo to change
+                  units.
+                </p>
+              ) : (
+                (approved || improved) && (
+                  <button
+                    className="button"
+                    disabled={busy}
+                    onClick={() => confirm(true)}
+                  >
+                    {approved ? 'Reverse correction' : 'Approve correction'}{' '}
+                    <ArrowRight />
+                  </button>
+                )
+              )}
+              {busy && <p role="status">Updating comparisons…</p>}
+              {error && (
+                <div role="alert">
+                  <p>{error}</p>
+                  <button className="op-link" onClick={() => location.reload()}>
+                    Reload evidence
+                  </button>
+                </div>
+              )}
+              {receipt.reviews.map((r) => (
+                <div role="status" key={r.revision}>
+                  <strong>
+                    <ShieldCheck size={18} />
+                    {r.approved ? 'Approved' : 'Reversed'} by {r.who}
+                  </strong>
+                  <p>
+                    {utc(r.time)} UTC · {r.policy}
+                  </p>
+                </div>
+              ))}
+            </>
+          ) : approved ? (
             <div role="status" tabIndex={-1}>
               <strong>
                 <ShieldCheck size={18} /> Approved by Data manager
@@ -330,13 +522,22 @@ function Units({
       </div>
       {confirming && (
         <Dialog
-          title="Approve these unit changes?"
+          title={
+            approved
+              ? 'Reverse these unit changes?'
+              : 'Approve these unit changes?'
+          }
           close={() => confirm(false)}
         >
           <p>
-            Approve {protein.version} for {number(protein.panels)} matching
-            panels in {batch.id} only. This records a sample decision until
-            sign-out. No source values or research counts will change.
+            {approved ? 'Reverse' : 'Approve'} {protein.version} for{' '}
+            {panelCount(evidence.panels)} in {batch.id} only.{' '}
+            {receipt
+              ? 'This records your account and the time. ' +
+                (approved
+                  ? 'The flagged results will be held back again.'
+                  : 'The corrected values will be available to future questions.')
+              : 'This records a sample decision until sign-out. No source values or research counts will change.'}
           </p>
           <div className="op-buttons">
             <button className="op-link" onClick={() => confirm(false)}>
@@ -345,8 +546,26 @@ function Units({
             <button
               className="button"
               onClick={() => {
-                approve()
                 confirm(false)
+                if (receipt) {
+                  wait(true)
+                  api('/manager/review', {
+                    report: receipt.report,
+                    revision: receipt.reviews[0]?.revision ?? 0,
+                    approved: !approved,
+                  })
+                    .then(approve)
+                    .catch((e) =>
+                      fail(
+                        e.name === 'Error'
+                          ? e.message
+                          : 'Check the current decision before retrying.',
+                      ),
+                    )
+                    .finally(() => wait(false))
+                  return
+                }
+                approve()
                 requestAnimationFrame(() =>
                   document
                     .querySelector<HTMLElement>('.op-action [role=status]')
@@ -354,7 +573,7 @@ function Units({
                 )
               }}
             >
-              Confirm approval
+              {approved ? 'Confirm reversal' : 'Confirm approval'}
             </button>
           </div>
         </Dialog>
@@ -363,20 +582,34 @@ function Units({
   )
 }
 
-function Inputs({ open }: { open: (file: string) => void }) {
+function Inputs({
+  open,
+  checks,
+  batch,
+}: {
+  open: (file: string) => void
+  checks?: typeof badInputs
+  batch?: number
+}) {
   return (
     <>
       <div className="op-heading">
         <div>
           <h1>Bad inputs</h1>
           <p>
-            Simulated checks show what happens to a bad row and when a whole
-            load stops.
+            {checks
+              ? 'Load ' +
+                batch +
+                ' ran these checks on isolated synthetic fixtures. No test rows entered the hospital data.'
+              : 'Simulated checks show what happens to a bad row and when a whole load stops.'}
           </p>
         </div>
       </div>
       <div className="op-box">
-        {badInputs.map((item) => (
+        {checks && !checks.length && (
+          <p className="op-empty">No checks recorded for this load.</p>
+        )}
+        {(checks ?? badInputs).map((item) => (
           <article className="op-case" key={item.rule}>
             <div>
               <small>{item.file}</small>
@@ -386,7 +619,7 @@ function Inputs({ open }: { open: (file: string) => void }) {
             <div>
               <strong>{item.rule}</strong>
               <p>{item.reason}</p>
-              {item.outcome !== 'Load stopped' && (
+              {!checks && item.outcome !== 'Load stopped' && (
                 <a
                   href="#loads"
                   className="op-link"
@@ -403,18 +636,79 @@ function Inputs({ open }: { open: (file: string) => void }) {
   )
 }
 
-export function Manager({ page, paused }: { page: string; paused: boolean }) {
+function LiveManager({ page, demo }: { page: string; demo?: boolean }) {
+  const loads = useResource<Load[]>('/manager/loads', 'load history')
+  const [selected, select] = useState<number>()
+  const [file, open] = useState('observations.csv')
+  const index = Math.max(
+    0,
+    loads.data?.findIndex((x) => x.id === selected) ?? 0,
+  )
+  const batch = loads.data?.[index]
+  const report = useResource<Receipt>(
+    batch ? '/manager/loads/' + batch.id : '',
+    'the file report',
+  )
+  if (!loads.data) return loads.notice
+  if (!batch)
+    return (
+      <div className="op-empty">
+        <h1>No loads yet</h1>
+        <p>Load the four files to see reports.</p>
+      </div>
+    )
+  if (!report.data) return report.notice
+  const data = report.data
+  const approved = data.reviews[0]?.approved ?? false
+  if (page === 'units')
+    return (
+      <Units
+        batchId={batch.id}
+        receipt={data}
+        demo={demo}
+        approved={approved}
+        approve={report.reload}
+        source={() => open('observations.csv')}
+      />
+    )
+  if (page === 'inputs')
+    return <Inputs open={open} checks={data.checks} batch={batch.id} />
+  return (
+    <History
+      index={index}
+      select={(i) => select(loads.data![i].id)}
+      file={file}
+      open={open}
+      approved={approved}
+      loads={loads.data.map((x) => ({ id: x.id, time: utc(x.time) }))}
+      files={data.files}
+    />
+  )
+}
+
+export function Manager({
+  page,
+  paused,
+  connected,
+  demo,
+}: {
+  page: string
+  paused: boolean
+  connected?: boolean
+  demo?: boolean
+}) {
   const [index, select] = useState(0)
   const [file, open] = useState('observations.csv')
   const [approved, approve] = useState(false)
   if (paused) return null
+  if (connected) return <LiveManager page={page} demo={demo} />
   if (page === 'units')
     return (
       <Units
         approved={approved}
         approve={() => approve(true)}
         source={() => {
-          select(loads.findIndex((item) => item.review))
+          select(samples.findIndex((item) => item.review))
           open('observations.csv')
         }}
       />

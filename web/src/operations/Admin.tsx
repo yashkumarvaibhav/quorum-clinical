@@ -8,6 +8,8 @@ import {
   type Member,
   type Role,
 } from './sample'
+import { api } from '../client'
+import { useResource } from './resource'
 import { Badge, Dialog, NoMatches, SearchBox } from './common'
 
 function Permissions() {
@@ -46,11 +48,17 @@ function Permissions() {
 }
 
 function MemberForm({
+  connected,
+  busy,
+  issue,
   member,
   close,
   save,
   roster,
 }: {
+  connected?: boolean
+  busy: boolean
+  issue: string
   member: Member | null
   close: () => void
   save: (member: Member, message: string) => void
@@ -62,6 +70,13 @@ function MemberForm({
   const invited = member?.status === 'Invited'
   const blocked = member?.status === 'Blocked'
   const blockAction = blocked ? 'Restore access' : 'Block access'
+  const feedback = busy ? (
+    <p role="status">Saving access…</p>
+  ) : issue ? (
+    <p className="issue" role="alert">
+      {issue}
+    </p>
+  ) : null
   if (member && confirm)
     return (
       <Dialog key="confirm" title={blockAction + '?'} close={close}>
@@ -69,15 +84,19 @@ function MemberForm({
           {member.email}{' '}
           {blocked
             ? 'will regain access as ' + roles[member.role][0]
-            : 'will have no access to this sample workspace'}
+            : connected
+              ? 'will be signed out and lose access to this hospital'
+              : 'will have no access to this sample workspace'}
           . You can change this again in Members.
         </p>
+        {feedback}
         <div className="op-buttons">
           <button className="op-link" onClick={() => request(false)}>
             Go back
           </button>
           <button
             className="button"
+            disabled={busy}
             onClick={() => {
               const status = blocked ? 'Active' : 'Blocked'
               save(
@@ -106,7 +125,10 @@ function MemberForm({
           const email = String(new FormData(e.currentTarget).get('email'))
             .trim()
             .toLowerCase()
-          if (!/@(example\.(org|net|com)|[\w.-]+\.test)$/.test(email)) {
+          if (
+            !connected &&
+            !/@(example\.(org|net|com)|[\w.-]+\.test)$/.test(email)
+          ) {
             setError(
               'Use a fictional email at example.org, example.com, example.net or a .test domain.',
             )
@@ -144,8 +166,9 @@ function MemberForm({
               />
             </label>
             <small>
-              Use a fictional address at example.org. This sample sends no
-              email.
+              {connected
+                ? 'Use a fictional address. You’ll receive a one-time code to share privately. No email is sent.'
+                : 'Use a fictional address at example.org. This sample sends no email.'}
             </small>
             {error && (
               <p role="alert" className="issue">
@@ -173,6 +196,14 @@ function MemberForm({
           ))}
           {blocked && <small>Access stays blocked until restored.</small>}
         </div>
+        {connected && member && (
+          <small>
+            {invited
+              ? 'A new code will replace the previous invitation.'
+              : 'Changing the role ends all current sessions.'}
+          </small>
+        )}
+        {feedback}
         <div className="op-buttons">
           {member && !invited && (
             <button
@@ -186,8 +217,17 @@ function MemberForm({
           <button type="button" className="op-link" onClick={close}>
             Cancel
           </button>
-          <button className="button" disabled={role === member?.role}>
-            {member ? 'Save role' : 'Invite'}
+          <button
+            className="button"
+            disabled={
+              busy || (role === member?.role && !(connected && invited))
+            }
+          >
+            {connected && invited
+              ? 'Reissue invitation'
+              : member
+                ? 'Save role'
+                : 'Invite'}
           </button>
         </div>
       </form>
@@ -195,11 +235,71 @@ function MemberForm({
   )
 }
 
-export function Admin({ page, paused }: { page: string; paused: boolean }) {
-  const [roster, update] = useState(members)
+export function Admin({
+  page,
+  paused,
+  connected,
+  demo,
+}: {
+  page: string
+  paused: boolean
+  connected?: boolean
+  demo?: boolean
+}) {
+  const [sample, update] = useState(members)
+  const directory = useResource<Omit<Member, 'name'>[]>(
+    connected ? '/admin/members' : '',
+    'members',
+  )
+  const roster = connected
+    ? (directory.data ?? []).map((m) => ({ ...m, name: m.email.split('@')[0] }))
+    : sample
+  const [busy, wait] = useState(false)
+  const [issue, fail] = useState('')
+  const [ticket, show] = useState('')
+  function close() {
+    if (!busy) {
+      edit(undefined)
+      fail('')
+    }
+  }
+  async function change(next: Member, note: string) {
+    wait(true)
+    fail('')
+    const { email, role, status } = next
+    try {
+      if (status === 'Invited') {
+        const result = await api<{ invitation: string }>('/admin/invite', {
+          email,
+          role,
+        })
+        show(result.invitation)
+        inform('Invitation ready for ' + email + '.')
+      } else {
+        if (status !== selected?.status)
+          await api('/admin/block', { email, blocked: status === 'Blocked' })
+        else await api('/admin/role', { email, role })
+        inform(note)
+      }
+      edit(undefined)
+      clear()
+      directory.reload()
+    } catch (e) {
+      fail(
+        e instanceof Error && e.name === 'Error'
+          ? e.message
+          : 'Refresh the directory before trying again.',
+      )
+    } finally {
+      wait(false)
+    }
+  }
   const [query, search] = useState('')
   const [status, filter] = useState('')
-  const [selected, edit] = useState<Member | null | undefined>()
+  const [selection, edit] = useState<Member | null | undefined>()
+  const selected = selection
+    ? roster.find((m) => m.email === selection.email)
+    : selection
   const [message, inform] = useState('')
   const matches = roster.filter(
     (item) =>
@@ -213,18 +313,45 @@ export function Admin({ page, paused }: { page: string; paused: boolean }) {
     filter('')
   }
   if (paused) return null
+  if (ticket)
+    return (
+      <Dialog title="One-time invitation" close={() => show('')}>
+        <p>
+          {message} Share this code privately with the verified recipient. It
+          expires in 24 hours. Closing this window hides the code.
+        </p>
+        <label>
+          Invitation code
+          <input readOnly value={ticket} onFocus={(e) => e.target.select()} />
+        </label>
+        <div className="op-buttons">
+          <button className="button" onClick={() => show('')}>
+            Done
+          </button>
+        </div>
+      </Dialog>
+    )
   if (page === 'permissions') return <Permissions />
+  if (connected && !directory.data) return directory.notice
   return (
     <>
       <div className="op-heading">
         <div>
           <h1>Members</h1>
-          <p>Sample access changes last until you leave or reload.</p>
+          <p>
+            {!connected
+              ? 'Sample access changes last until you leave or reload.'
+              : demo
+                ? 'Only demo accounts appear here. Sign in as an administrator outside the demo to manage accounts.'
+                : 'Manage access to this hospital. Another administrator must change your own access.'}
+          </p>
         </div>
-        <button className="button" onClick={() => edit(null)}>
-          <UserPlus size={18} />
-          Invite member
-        </button>
+        {!demo && (
+          <button className="button" onClick={() => edit(null)}>
+            <UserPlus size={18} />
+            Invite member
+          </button>
+        )}
       </div>
       <div className="op-tools">
         <SearchBox
@@ -270,18 +397,23 @@ export function Admin({ page, paused }: { page: string; paused: boolean }) {
               </span>
               <div>
                 <strong>{member.name}</strong>
-                <small>{member.email}</small>
+                {member.name !== member.email && <small>{member.email}</small>}
               </div>
             </div>
             <span>{roles[member.role][0]}</span>
             <Badge>{member.status}</Badge>
-            {member.self ? (
+            {demo && !member.self ? (
+              <small>Read only</small>
+            ) : member.self ? (
               <small>You</small>
             ) : (
               <button
                 aria-label={'Manage ' + member.email}
                 className="op-link"
-                onClick={() => edit(member)}
+                onClick={() => {
+                  if (connected) directory.reload()
+                  edit(member)
+                }}
               >
                 Manage
               </button>
@@ -293,8 +425,15 @@ export function Admin({ page, paused }: { page: string; paused: boolean }) {
         <MemberForm
           member={selected}
           roster={roster}
-          close={() => edit(undefined)}
+          connected={connected}
+          busy={busy}
+          issue={issue}
+          close={close}
           save={(next, note) => {
+            if (connected) {
+              void change(next, note)
+              return
+            }
             if (!selected) clear()
             update(
               selected

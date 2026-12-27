@@ -14,14 +14,20 @@ export async function api<T>(path: string, body?: unknown): Promise<T> {
   if (!res.ok)
     throw new Error(
       res.status === 429
-        ? 'Too many attempts. Try again in 15 minutes.'
-        : path === '/login'
-          ? 'Sign-in failed. Check your email and password.'
-          : path === '/accept'
-            ? 'Check your invitation and password. Codes expire after 24 hours.'
-            : res.status === 422
-              ? 'Check the filters, values and timing in your plan.'
-              : 'Service unavailable. Please try again.',
+        ? 'Sign-in failed. Further attempts are slowed. Check your password and try again.'
+        : res.status === 409
+          ? path.startsWith('/admin/')
+            ? 'Account unavailable. Refresh the directory and try again.'
+            : 'The report or decision has changed. Reload the evidence before deciding.'
+          : res.status === 422 && path.startsWith('/admin/')
+            ? 'Check the address and role.'
+            : path === '/login'
+              ? 'Sign-in failed. Check your email and password.'
+              : path === '/accept'
+                ? 'Check your invitation and password. Codes expire after 24 hours.'
+                : res.status === 422
+                  ? 'Check the filters, values and timing in your plan.'
+                  : 'Service unavailable. Please try again.',
     )
   return res.json()
 }
