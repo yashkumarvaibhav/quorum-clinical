@@ -90,7 +90,7 @@ Set any of `OPENAI_API_KEY`, `META_MODEL_API_KEY` (Muse) and `GROQ_API_KEY` in t
 
 Try “How many diabetics have a high HbA1c?” and select **Review plan**. Specify the definition you intend, for example “Type 2 diabetes and above 6 percent”. This is an example research filter. Check the diagnosis, test, comparison and unit before selecting **Run count**. A released answer can block similar questions across the hospital. Reloading the same draft link restores the last server state. Edits in the review form are local until Run.
 
-Use synthetic group questions only. The server checks both questions and replies for personal details before sending them to a provider. If a word might be a name, rephrase the question without it. The model sees the screened question, replies, reviewed matches, previous tool calls and plan validation feedback for the current draft. The manual form remains available. See [planning limits and privacy](docs/reports/planner-repair.md).
+Use synthetic group questions only. The server checks both questions and replies for personal details before sending them to a provider. If a word might be a name, rephrase the question without it. The model sees only this draft’s screened question and replies, clarification prompts and, on repair, a bounded attempted plan and check feedback. The server resolves clinical names and units. Select an underlined filter to highlight its source words. Clarification buttons send a reply. You can also type your own. Neither action runs a count. After two failed repairs the form keeps checked filters and flags the plan as incomplete. See [planning limits and privacy](docs/reports/planner-draft.md).
 
 ### Evaluate the planner with real services
 
