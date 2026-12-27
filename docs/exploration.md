@@ -107,7 +107,7 @@ For the brief, suppress every count from zero through nine with the same respons
 
 ## Build choices for the 24-hour challenge
 
-My pick is **PostgreSQL bulk loading, a narrow exact-count interface and a structured question builder**. Keep Python/FastAPI and React/TypeScript. Quorum fits the minimum-group rule. Explain its limits alongside the result. Correctness and privacy together carry 50 of 100 points, so prove one end-to-end answer and failure cases before spending time on four dashboards.
+My pick is **PostgreSQL bulk loading, a narrow exact-count interface and a structured question builder**. Keep Python/FastAPI and React/TypeScript. Quorum fits the minimum-group rule. Explain its limits alongside the result.
 
 ### Loading
 
@@ -117,7 +117,7 @@ My pick is **PostgreSQL bulk loading, a narrow exact-count interface and a struc
 | DuckDB alone with a versioned read-only snapshot | Simplest local analytics and fast reloads in your test | Need to design isolation, concurrent publishing and access control around the service. Less attractive for independently managed hospital users |
 | DuckDB preparation, PostgreSQL serving | Useful if repeated profiling or conversion becomes the bottleneck | Two engines, an extra transfer and two places for date, null and numeric semantics to diverge |
 
-Your 5 s versus 10 s measurement is a useful local signal. I did not reproduce that benchmark. Compare complete validated loads and concurrent queries before making a scaling claim. Try [pixeltable-pgserver](https://pypi.org/project/pixeltable-pgserver/) as a local launcher, test a clean install and restart on the judging OS early, and support an existing PostgreSQL connection. Do not make the embedded launcher the hospital deployment plan.
+Your 5 s versus 10 s measurement is a useful local signal. I did not reproduce that benchmark. Compare complete validated loads and concurrent queries before making a scaling claim. Try [pixeltable-pgserver](https://pypi.org/project/pixeltable-pgserver/) as a local launcher, test a clean install and restart early, and support an existing PostgreSQL connection. Do not make the embedded launcher the hospital deployment plan.
 
 Accept the folder as an argument. Assign a batch, file and logical record number before transformation. Validate parents first, then child keys, dates, values, units and products. Separate corrections and warnings from mutually exclusive final outcomes. Reconcile input = accepted + duplicate copies removed + quarantined for every file. Record each excluded position, rule version and reason privately without copying raw content into logs. Publish a validated snapshot atomically. A failed reload leaves the prior snapshot live. Replaying a folder must not double counts.
 
@@ -133,7 +133,7 @@ Enforce hospital and role on the server and in PostgreSQL. Give the API only app
 | Add shared release history | Inside the trusted service compare candidate membership with previous releases across users and overlapping snapshots. Block or review small nonempty differences in either direction, including subsets formed by prior releases. Serialize check and release. Pairwise checks miss multi-query attacks and refusals can leak information |
 | Budgeted differential privacy | Better suited to repeated flexible analysis with bounded per-person contributions, coordinated budgets and reviewed noise. Noisy answers conflict with the exact benchmark. Keep exact releases separately controlled and account for their disclosure. See the [Census disclosure avoidance handbook](https://www2.census.gov/adrm/FSRDC/Resources/FSRDC-Disclosure-Avoidance-Methods-Handbook.pdf) |
 
-For the demo, document the attack and keep the threshold fixed for the published benchmark. Require review for new overlapping releases. Rate limits and audit trails help detect abuse but cannot prevent subtraction. Defer optional date shifting. A common day offset preserves within-person order but can change birthday comparisons around leap years. Compute age eligibility before shifting and test invariance.
+For the demo, document the attack and keep the threshold fixed for the published benchmark. Require review for new overlapping releases. Rate limits and audit trails help detect abuse but cannot prevent subtraction. The later decision in [decisions.md](decisions.md) enables shifting by default. A common day offset preserves within-person order but can change birthday comparisons around leap years. Compute age eligibility before shifting and test invariance.
 
 ### Questions
 
