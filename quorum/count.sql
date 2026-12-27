@@ -1,0 +1,169 @@
+-- Primary path: relational division on the indexed event projection.
+CREATE OR REPLACE FUNCTION quorum_private.cohort(site uuid,p jsonb)
+RETURNS uuid[] LANGUAGE plpgsql STABLE SET jit=off SET plan_cache_mode=force_custom_plan AS $$
+BEGIN
+RETURN (WITH rules AS MATERIALIZED (
+    SELECT i, e->>'kind' kind, ARRAY(SELECT jsonb_array_elements_text(e->'terms')) terms,
+        e->>'when' timing, (e->>'within_days')::int span, (e->>'min_count')::int minimum,
+        (e->>'exclude')::boolean negative, (e->>'latest')::boolean latest,
+        e->>'op' op, e->>'unit' unit, (e->>'value')::numeric threshold
+    FROM jsonb_array_elements(jsonb_build_array(p->'anchor') || (p->'all') || (p->'any'))
+        WITH ORDINALITY x(e,i) WHERE e<>'null' LIMIT 9
+), anchor AS (
+    SELECT DISTINCT ON (r.patient) r.patient,r.day,r.age
+    FROM rules q JOIN quorum_private.events r
+       ON r.hospital=site AND r.kind=q.kind AND r.term=ANY(q.terms)
+    WHERE q.i=1 AND r.day IS NOT NULL AND (q.op IS NULL OR (r.unit=q.unit AND CASE q.op
+        WHEN '>' THEN r.measurement>q.threshold WHEN '>=' THEN r.measurement>=q.threshold
+        WHEN '=' THEN r.measurement=q.threshold WHEN '<' THEN r.measurement<q.threshold
+        WHEN '<=' THEN r.measurement<=q.threshold END))
+    ORDER BY r.patient,CASE WHEN q.latest THEN r.day END DESC,r.day
+), people AS MATERIALIZED (
+    SELECT r.patient,a.day
+    FROM quorum_private.records r LEFT JOIN anchor a USING(patient)
+    WHERE r.hospital=site AND r.source='patients' AND r.patient IS NOT NULL
+      AND (p->>'sex' IS NULL OR r.sex=p->>'sex')
+      AND (p->>'anchor' IS NULL OR a.day IS NOT NULL)
+      AND (p->>'min_age' IS NULL OR a.age>=(p->>'min_age')::integer)
+      AND (p->>'max_age' IS NULL OR a.age<=(p->>'max_age')::integer)
+), timed AS NOT MATERIALIZED (
+    SELECT q.i,q.minimum,q.latest,r.patient,r.position,r.day,
+       (q.op IS NULL OR CASE q.op
+        WHEN '>' THEN r.measurement>q.threshold WHEN '>=' THEN r.measurement>=q.threshold
+        WHEN '=' THEN r.measurement=q.threshold WHEN '<' THEN r.measurement<q.threshold
+        WHEN '<=' THEN r.measurement<=q.threshold END) passed
+    FROM rules q JOIN quorum_private.events r
+       ON r.hospital=site AND r.kind=q.kind AND r.term=ANY(q.terms)
+    JOIN people a ON a.patient=r.patient
+    WHERE q.i>1 AND (q.op IS NULL OR (r.unit=q.unit AND r.measurement IS NOT NULL))
+      AND (q.span IS NULL OR abs(r.day-a.day)<=q.span)
+      AND CASE q.timing WHEN 'any' THEN true WHEN 'before' THEN r.day<a.day
+        WHEN 'after' THEN r.day>a.day WHEN 'on_or_before' THEN r.day<=a.day
+        WHEN 'on_or_after' THEN r.day>=a.day WHEN 'same' THEN r.day=a.day END
+), satisfied AS MATERIALIZED (
+    -- Common occurrence checks need neither ordering nor a row per ingredient.
+    SELECT DISTINCT patient,i FROM timed WHERE NOT latest AND minimum=1 AND passed
+    UNION ALL
+    SELECT patient,i FROM timed WHERE minimum>1 AND passed
+    GROUP BY patient,i,minimum HAVING count(DISTINCT position)>=minimum
+    UNION ALL
+    SELECT patient,i FROM (
+        SELECT DISTINCT ON (patient,i) patient,i,passed
+        FROM timed WHERE latest ORDER BY patient,i,day DESC,position DESC
+    ) last_test WHERE passed
+), votes AS (
+    SELECT a.patient, q.i>1+jsonb_array_length(p->'all') alternative,
+           (s.patient IS NOT NULL)<>q.negative AS passed
+    FROM people a LEFT JOIN rules q ON q.i>1
+    LEFT JOIN satisfied s ON s.patient=a.patient AND s.i=q.i
+)
+SELECT ARRAY(SELECT patient FROM votes GROUP BY patient
+    HAVING coalesce(bool_and(passed) FILTER (WHERE NOT alternative),true)
+       AND coalesce(bool_or(passed) FILTER (WHERE alternative),true)
+    ORDER BY patient));
+END $$;
+
+-- The verifier bypasses the projection, using the original disposition, code,
+-- ingredient list and per-row validity. A combination is one prescription.
+CREATE OR REPLACE FUNCTION quorum_private.history(site uuid,e jsonb)
+RETURNS TABLE(person uuid, d date, years int, row_no bigint, reading numeric)
+LANGUAGE plpgsql STABLE SET plan_cache_mode=force_custom_plan AS $$
+DECLARE
+    k text := e->>'kind';
+    src text := CASE k WHEN 'diagnosis' THEN 'conditions' WHEN 'lab' THEN 'observations' ELSE 'medications' END;
+    ingredients_wanted text[] := ARRAY(SELECT jsonb_array_elements_text(e->'terms'));
+BEGIN
+    IF k='drug' THEN
+        RETURN QUERY SELECT patient,day,age,position,NULL::numeric FROM quorum_private.records
+        WHERE hospital=site AND source='medications' AND disposition='kept'
+          AND string_to_array(ingredients,'+') && ingredients_wanted;
+    ELSE
+        RETURN QUERY SELECT patient,day,age,position,measurement FROM quorum_private.records
+        WHERE hospital=site AND source=src AND code=e->>'term' AND patient IS NOT NULL
+          AND CASE WHEN k='lab' AND e->>'op' IS NULL
+                   THEN day IS NOT NULL AND rule NOT IN ('chronology','protein_chronology')
+                   WHEN k='lab' THEN disposition='kept' AND unit=e->>'unit' AND measurement IS NOT NULL
+                   WHEN k='product' THEN disposition='kept' OR rule='drug'
+                   ELSE disposition='kept' END;
+    END IF;
+END $$;
+
+-- Second path: construct the anchor map, then intersect, subtract or union
+-- sets one criterion at a time. No reuse of primary hits or matching SQL.
+CREATE OR REPLACE FUNCTION quorum_private.recount(site uuid,p jsonb)
+RETURNS uuid[] LANGUAGE plpgsql STABLE SET jit=off SET plan_cache_mode=force_custom_plan AS $$
+DECLARE
+    a jsonb := p->'anchor';
+    e jsonb;
+    ids uuid[];
+    days date[];
+    allowed uuid[];
+    alternatives uuid[] := '{}';
+    matches uuid[];
+    i int := 0;
+    low_ int;
+    high_ int;
+    span int;
+    signs int[];
+BEGIN
+    IF a='null'::jsonb THEN
+        SELECT array_agg(patient) INTO ids FROM quorum_private.records
+        WHERE hospital=site AND source='patients' AND patient IS NOT NULL
+          AND (p->>'sex' IS NULL OR sex=p->>'sex');
+    ELSE
+        WITH starts AS (
+            SELECT person, (array_agg(d ORDER BY d))[1] first_day, max(d) last_day,
+                (array_agg(years ORDER BY d))[1] first_age,
+                (array_agg(years ORDER BY d DESC))[1] last_age
+            FROM quorum_private.history(site,a)
+            WHERE d IS NOT NULL AND CASE a->>'op'
+                WHEN '>' THEN reading-(a->>'value')::numeric>0
+                WHEN '<' THEN reading-(a->>'value')::numeric<0
+                WHEN '=' THEN reading-(a->>'value')::numeric=0
+                WHEN '>=' THEN reading-(a->>'value')::numeric>=0
+                WHEN '<=' THEN reading-(a->>'value')::numeric<=0 ELSE true END
+            GROUP BY person
+        ), dated AS (
+            SELECT person,CASE WHEN (a->>'latest')::boolean THEN last_day ELSE first_day END event_date,
+                CASE WHEN (a->>'latest')::boolean THEN last_age ELSE first_age END completed
+            FROM starts
+        )
+        SELECT array_agg(person ORDER BY person),array_agg(event_date ORDER BY person) INTO ids,days
+        FROM dated JOIN quorum_private.records ON patient=person
+        WHERE hospital=site AND source='patients' AND (p->>'sex' IS NULL OR sex=p->>'sex')
+          AND (p->>'min_age' IS NULL OR completed >= (p->>'min_age')::int)
+          AND (p->>'max_age' IS NULL OR completed <= (p->>'max_age')::int);
+    END IF;
+    allowed := coalesce(ids,'{}');
+    FOR e IN SELECT jsonb_array_elements((p->'all') || (p->'any')) LOOP
+        i := i+1;
+        span := coalesce((e->>'within_days')::int, 4000000);
+        low_ := CASE e->>'when' WHEN 'after' THEN 1 WHEN 'on_or_after' THEN 0 WHEN 'same' THEN 0 ELSE -span END;
+        high_ := CASE e->>'when' WHEN 'before' THEN -1 WHEN 'on_or_before' THEN 0 WHEN 'same' THEN 0 ELSE span END;
+        signs := CASE e->>'op' WHEN '<' THEN ARRAY[-1] WHEN '>' THEN ARRAY[1]
+            WHEN '=' THEN ARRAY[0] WHEN '>=' THEN ARRAY[0,1] WHEN '<=' THEN ARRAY[-1,0] END;
+        WITH tests AS (
+            SELECT person, d, row_no, signs IS NULL OR
+                 sign(reading-(e->>'value')::numeric)::int=ANY(signs) AS passed
+            FROM quorum_private.history(site,e)
+            JOIN unnest(ids,days) AS anchors(id,anchor_date) ON person=id
+            WHERE e->>'when'='any' OR d-anchor_date BETWEEN low_ AND high_
+        )
+        SELECT ARRAY(SELECT person FROM tests GROUP BY person HAVING
+            CASE WHEN (e->>'latest')::boolean THEN (array_agg(passed ORDER BY d DESC,row_no DESC))[1]
+                 ELSE sum(passed::int)>=(e->>'min_count')::int END) INTO matches;
+        IF (e->>'exclude')::boolean THEN
+            matches := ARRAY(SELECT unnest(ids) EXCEPT SELECT unnest(matches));
+        END IF;
+        IF i<=jsonb_array_length(p->'all') THEN
+            allowed := ARRAY(SELECT unnest(allowed) INTERSECT SELECT unnest(matches));
+        ELSE
+            alternatives := alternatives || matches;
+        END IF;
+    END LOOP;
+    IF jsonb_array_length(p->'any')>0 THEN
+        allowed := ARRAY(SELECT unnest(allowed) INTERSECT SELECT unnest(alternatives));
+    END IF;
+    RETURN ARRAY(SELECT unnest(allowed) ORDER BY 1);
+END $$;
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA quorum_private FROM PUBLIC;

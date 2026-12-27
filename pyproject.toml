@@ -2,7 +2,14 @@
 name = "quorum-clinical"
 version = "0.1.0"
 requires-python = ">=3.11,<3.14"
-dependencies = ["psycopg[binary]>=3.2,<4", "pixeltable-pgserver==0.7.2"]
+dependencies = [
+    "psycopg[binary]>=3.2,<4",
+    "pixeltable-pgserver==0.7.2",
+    "fastapi>=0.115,<1",
+    "uvicorn>=0.30,<1",
+    "pydantic>=2.10,<3",
+    "fastapi-offline>=1.7.7,<2",
+]
 
 [project.scripts]
 quorum = "quorum.cli:main"

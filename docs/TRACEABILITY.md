@@ -22,3 +22,5 @@
 | Minimum, symmetric difference, audit and persistence | questions.sql | test_seed_and_refusals, test_simultaneous_and_restart | Built |
 | Atomic brief decision, replay and operator output | load.py, cli.py, questions.sql | test_reload_and_cli, test_snapshot_and_release_rollback | Built |
 | Reviewed names, product aliases and insulin families | catalog.py, clean.py, conditions.json, observations.json | test_catalog, test_closed_labels | Built |
+| OR, exclusions, repeated events, bounded days, latest lab | plan.py, count.sql | test_family_and_exclusion, test_day_count_and_latest, test_invalid_extensions | Built |
+| Indexed projection and independent source-row recount before the decision lock | indexes.sql, count.sql, questions.sql | test_simultaneous_and_restart, test_verifier_disagrees_same_size, test_snapshot_and_release_rollback | Built |

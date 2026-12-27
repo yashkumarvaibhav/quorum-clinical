@@ -15,33 +15,35 @@ def login(site):
 
 
 def provision(site):
-    role = login(site)
     with connect() as db:
-        db.execute("SET LOCAL search_path=pg_catalog,pg_temp")
-        db.execute("SELECT pg_advisory_xact_lock(hashtext('quorum.publish'))")
-        if not db.execute(
-            "SELECT FROM quorum_private.sites WHERE hospital=%s AND snapshot_digest IS NOT NULL",
-            (site,),
-        ).fetchall():
-            raise ValueError("load the hospital first")
-        saved = db.execute(
-            "SELECT hospital FROM quorum_private.readers WHERE login=%s", (role,)
-        ).fetchone()
-        if saved is None:
-            # Refuse a name collision with an unrelated, potentially privileged role.
-            db.execute(
-                sql.SQL("CREATE ROLE {} LOGIN NOINHERIT").format(sql.Identifier(role))
-            )
-            db.execute(
-                "INSERT INTO quorum_private.readers VALUES (%s,%s)", (role, site)
-            )
-        elif saved != (site,):
-            raise ValueError("wrong site")
-        for grant in (
-            "GRANT USAGE ON SCHEMA quorum_api TO {}",
-            "GRANT EXECUTE ON FUNCTION quorum_api.ask(jsonb) TO {}",
-        ):
-            db.execute(sql.SQL(grant).format(sql.Identifier(role)))
+        grant_reader(db, site)
+
+
+def grant_reader(db, site):
+    role = login(site)
+    db.execute("SET LOCAL search_path=pg_catalog,pg_temp")
+    db.execute("SELECT pg_advisory_xact_lock(hashtext('quorum.publish'))")
+    if not db.execute(
+        "SELECT FROM quorum_private.sites WHERE hospital=%s AND snapshot_digest IS NOT NULL",
+        (site,),
+    ).fetchall():
+        raise ValueError("load the hospital first")
+    saved = db.execute(
+        "SELECT hospital FROM quorum_private.readers WHERE login=%s", (role,)
+    ).fetchone()
+    if saved is None:
+        # Refuse a name collision with an unrelated, potentially privileged role.
+        db.execute(
+            sql.SQL("CREATE ROLE {} LOGIN NOINHERIT").format(sql.Identifier(role))
+        )
+        db.execute("INSERT INTO quorum_private.readers VALUES (%s,%s)", (role, site))
+    elif saved != (site,):
+        raise ValueError("wrong site")
+    for grant in (
+        "GRANT USAGE ON SCHEMA quorum_api TO {}",
+        "GRANT EXECUTE ON FUNCTION quorum_api.ask(jsonb) TO {}",
+    ):
+        db.execute(sql.SQL(grant).format(sql.Identifier(role)))
 
 
 def reader_url():

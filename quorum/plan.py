@@ -1,16 +1,15 @@
-"""Closed, bounded research language. No text fragments are executable."""
+"""One closed, bounded research language for HTTP, load and the two counts."""
 
 import json
-from dataclasses import asdict, dataclass
 from decimal import Decimal
-from typing import Literal
+from typing import Literal, Self
 
-from .clean import CODE, DRUGS, LAB_CODE, PARTNERS, UNITS
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from .catalog import DRUG_NAMES, GROUPS
+from .clean import CODE, LAB_CODE, UNITS
 from .measure import numeric
 
-INGREDIENTS = PARTNERS | {
-    token for value in DRUGS.values() for token in value.split("+")
-}
 BRIEF = {
     "anchor": {"drug": "metformin"},
     "min_age": 18,
@@ -26,84 +25,150 @@ def require(valid):
         raise ValueError("invalid plan")
 
 
-@dataclass(frozen=True)
-class Event:
-    kind: Literal["diagnosis", "drug", "product", "lab"]
-    term: str
-    when: Literal["any", "before", "after", "same", "on_or_before", "on_or_after"]
-    op: str | None = None
-    value: str | None = None
-    unit: str | None = None
+class Strict(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid", allow_inf_nan=False)
 
+    @model_validator(mode="before")
     @classmethod
-    def parse(cls, obj, relative):
-        require(type(obj) is dict)
-        kinds = {"diagnosis", "drug", "product", "lab"} & obj.keys()
-        require(len(kinds) == 1)
-        kind = kinds.pop()
-        term = obj[kind]
-        require(type(term) is str)
-        term = term.strip()
-        allowed = {kind}
-        if relative:
-            allowed.add("when")
-        when = obj.get("when", "any")
-        require(
-            when in ("any", "before", "after", "same", "on_or_before", "on_or_after")
+    def no_nulls(cls, data):
+        if isinstance(data, dict):
+            require(None not in data.values())
+        return data
+
+
+class Event(Strict):
+    """Choose one selector. For numeric comparisons supply op, value and canonical unit."""
+
+    diagnosis: str | None = None
+    product: str | None = None
+    drug: str | None = None
+    lab: str | None = None
+    op: Literal["<", "<=", "=", ">=", ">"] | None = None
+    value: str | int | Decimal | None = None
+    unit: str | None = None
+    when: Literal["any", "before", "after", "same", "on_or_before", "on_or_after"] = (
+        "any"
+    )
+    within_days: int | None = Field(
+        None,
+        ge=1,
+        le=36525,
+        description="Maximum distance in calendar days, inclusive. Requires a direction.",
+    )
+    min_count: int = Field(
+        1, ge=1, le=100000, description="Minimum matching nonduplicate records."
+    )
+    latest: bool = Field(
+        False, description="Compare only the last usable lab in the time window."
+    )
+    exclude: bool = Field(False, description="Require no matching event on record.")
+
+    @property
+    def kind(self):
+        return next(
+            k
+            for k in ("diagnosis", "product", "drug", "lab")
+            if getattr(self, k) is not None
         )
-        if kind == "drug":
-            term = term.lower()
-            require(term in INGREDIENTS)
-        elif kind == "lab":
-            require(term in UNITS or LAB_CODE.fullmatch(term))
-            if obj.keys() & {"op", "value", "unit"}:
-                require(term in UNITS and obj.get("unit") == UNITS[term])
-                require(obj.get("op") in ("<", "<=", "=", ">=", ">"))
-                v = obj.get("value")
-                require(type(v) in (int, str, Decimal))
-                n = numeric(str(v))
-                require(n is not None and n.copy_abs() <= 10**12)
-                require(obj.keys() <= allowed | {"op", "value", "unit"})
-                return cls(kind, term, when, obj["op"], str(n), UNITS[term])
+
+    @property
+    def term(self):
+        token = getattr(self, self.kind).strip()
+        return token.lower() if self.kind == "drug" else token
+
+    @model_validator(mode="after")
+    def check(self) -> Self:
+        require(
+            len(self.model_fields_set & {"diagnosis", "drug", "lab", "product"}) == 1
+        )
+        if self.kind == "drug":
+            require(self.term in DRUG_NAMES)
+        elif self.kind == "lab":
+            require(self.term in UNITS or LAB_CODE.fullmatch(self.term))
         else:
-            require(CODE.fullmatch(term))
-        require(obj.keys() <= allowed)
-        return cls(kind, term, when)
+            require(CODE.fullmatch(self.term))
+        if self.model_fields_set & {"op", "unit", "value"}:
+            require(
+                self.kind == "lab"
+                and self.op
+                and self.term in UNITS
+                and self.unit == UNITS[self.term]
+            )
+            n = numeric(str(self.value))
+            require(n is not None and n.copy_abs() <= 10**12)
+            self.value = str(n)
+        if self.within_days is not None:
+            require(self.when not in ("any", "same"))
+        if self.latest:
+            require(self.kind == "lab" and self.min_count == 1)
+        if self.exclude:
+            require(self.min_count == 1)
+        return self
+
+    def payload(self):
+        terms = (
+            GROUPS.get(self.term, [self.term]) if self.kind == "drug" else [self.term]
+        )
+        return {
+            "kind": self.kind,
+            "term": self.term,
+            "terms": terms,
+            "op": self.op,
+            "value": self.value,
+            "unit": self.unit,
+            "when": self.when,
+            "within_days": self.within_days,
+            "min_count": self.min_count,
+            "latest": self.latest,
+            "exclude": self.exclude,
+        }
 
 
-@dataclass(frozen=True)
-class Plan:
-    anchor: Event | None
-    all: tuple[Event, ...]
-    min_age: int | None
-    max_age: int | None
-    sex: Literal["F", "M", "O", "U"] | None
+class Plan(Strict):
+    """Require all clauses and at least one of any, if present. Dates are relative to the anchor."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [BRIEF]})
+    anchor: Event | None = Field(
+        None, description="First dated match, before age filtering."
+    )
+    all: list[Event] = Field(default_factory=list, max_length=8)
+    any: list[Event] = Field(default_factory=list, max_length=8)
+    min_age: int | None = Field(None, ge=0, le=150)
+    max_age: int | None = Field(None, ge=0, le=150)
+    sex: Literal["F", "M", "O", "U"] | None = None
+
+    @model_validator(mode="after")
+    def check(self) -> Self:
+        events = self.all + self.any
+        require(len(events) <= 8 and (self.anchor or events or self.sex))
+        require("any" not in self.model_fields_set or self.any)
+        if self.anchor:
+            require(
+                not self.anchor.model_fields_set.intersection(
+                    {"when", "within_days", "exclude", "min_count"}
+                )
+            )
+            require(not (self.anchor.latest and self.anchor.op))
+        else:
+            require(self.min_age is None and self.max_age is None)
+            require(all("when" not in e.model_fields_set for e in events))
+        if self.min_age is not None and self.max_age is not None:
+            require(self.min_age <= self.max_age)
+        return self
 
     @classmethod
     def parse(cls, obj):
-        require(
-            type(obj) is dict
-            and obj.keys() <= {"anchor", "all", "min_age", "max_age", "sex"}
-        )
-        anchor = Event.parse(obj["anchor"], False) if "anchor" in obj else None
-        events = obj.get("all", [])
-        require(type(events) is list and len(events) <= 8)
-        require("sex" not in obj or obj["sex"] in ("F", "M", "O", "U"))
-        require(anchor or events or "sex" in obj)
-        for k in ("min_age", "max_age"):
-            if k in obj:
-                require(anchor and type(obj[k]) is int and 0 <= obj[k] <= 150)
-        require(obj.get("min_age", 0) <= obj.get("max_age", 150))
-        return cls(
-            anchor,
-            tuple(Event.parse(e, bool(anchor)) for e in events),
-            obj.get("min_age"),
-            obj.get("max_age"),
-            obj.get("sex"),
-        )
+        return cls.model_validate(obj)
 
     def payload(self):
-        return asdict(self)
+        return {
+            "anchor": self.anchor.payload() if self.anchor else None,
+            "all": [e.payload() for e in self.all],
+            "any": [e.payload() for e in self.any],
+            "min_age": self.min_age,
+            "max_age": self.max_age,
+            "sex": self.sex,
+        }
 
 
 def unique(items):
@@ -111,12 +176,14 @@ def unique(items):
     return dict(items)
 
 
-def decode(body):
-    return Plan.parse(
-        json.loads(
-            body.decode("utf-8"),
-            parse_float=Decimal,
-            parse_constant=lambda _: require(False),
-            object_pairs_hook=unique,
-        )
+def parse_json(body):
+    return json.loads(
+        body.decode("utf-8"),
+        parse_float=Decimal,
+        parse_constant=lambda _: require(False),
+        object_pairs_hook=unique,
     )
+
+
+def decode(body):
+    return Plan.parse(parse_json(body))

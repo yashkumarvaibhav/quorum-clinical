@@ -1,11 +1,14 @@
 """One atomic, verified snapshot per hospital."""
 
+import os
 from collections import Counter
 from hashlib import sha256
 from tempfile import TemporaryFile
 
+import psycopg
 from psycopg.types.json import Jsonb
 
+from .access import grant_reader
 from .check import check_source, reference
 from .clean import SOURCES, events, parents
 from .diagnostic import Reporter, progress, reporter
@@ -164,6 +167,22 @@ def run(folder, site, shift):
         expected_members = {people[raw][0] for raw in audit.matches}
         if independent != len(expected_members):
             raise ValueError("cohort disagreement")
+        progress("Indexing verified events and checking both count paths")
+        db.execute("SELECT quorum_private.project(%s)", (site,))
         report.released = seed(db, site, expected_members)
+        if not os.getenv("DATABASE_URL"):
+            grant_reader(db, site)
         report.literal_difference = audit.literal != audit.matches
+        if saved != digest and not os.getenv("DATABASE_URL"):
+            # A newly written snapshot otherwise causes one heap fetch per
+            # hit in the covering index. Maintenance is outside publication.
+            db.commit()
+            try:
+                db.autocommit = True
+                progress("Publication committed. Updating local index visibility")
+                db.execute("VACUUM (ANALYZE, SKIP_LOCKED) quorum_private.records")
+            except psycopg.Error:
+                progress(
+                    "Snapshot committed. Local index maintenance deferred to autovacuum."
+                )
     return report, independent
