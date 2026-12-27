@@ -8,3 +8,11 @@ Decision record at the start of the data step. **Measured and agreed, not built 
 - Keep every row hospital-scoped, including lineage, exceptions and identities. Cross-hospital identity matching is outside scope.
 - Set aside uncertain data. Keep the original numeric measurements, units and paired panel evidence for later data-manager review. In 12,773 panels the median absolute protein discrepancy fell from 65.28 to 0.67 g/dL under a candidate scale correction. That is evidence, not approval.
 - Independently recount from the files and check values by row position. The supplied baseline is 66 under strict later-day semantics. Use only invented fixtures in tests and CI. No API or UI in this step.
+
+## Research releases across loads
+
+A hospital keeps the membership of every distinct released group across snapshot replacements. A researcher can retain an old answer. Clearing history on reload would let them subtract a new answer and learn about a small change. Compare stable hospital-specific surrogate sets. Count each person in exactly one set once (symmetric difference). A swap can matter even when totals match. Zero change is repeatable, one through nine changes are refused, and ten or more changes pass this particular comparison. Always require ten members in the candidate.
+
+Evaluate the brief in the publication transaction on every load, including unchanged replays. Seed a permitted release even before the first API request. A close replacement still commits the data. Store the exact decision privately, refuse the researcher and show the count only in the operator report marked as unreleased. Below ten, hide the number in both. Refusals do not create releases. Separate hospitals have independent histories. Preserve the key, linkage and release ledger together. Reassigned or changed source identifiers break the membership assumption.
+
+This protects against pairwise comparisons only. Multiple answers, outside knowledge and refusal patterns can still disclose facts. Stable membership history is sensitive and grows over time. Keep it restricted. A future retention policy must account for answers already seen.

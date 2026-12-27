@@ -67,5 +67,8 @@ def main():
         f"HbA1c results held: {report.held} across the input"
         + (" (incomplete coverage)" if report.held else "")
     )
-    print("Research answer:", answer if answer >= 10 else "suppressed")
+    if answer >= 10 and not report.released:
+        print("Operator check only (not released to researchers):", answer)
+    else:
+        print("Research answer:", answer if answer >= 10 else "suppressed")
     return 0

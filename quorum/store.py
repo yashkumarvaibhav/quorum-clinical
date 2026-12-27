@@ -49,6 +49,7 @@ def initialize(db, hospital, key):
     db.execute("SET LOCAL DateStyle = 'ISO, YMD'")
     db.execute("SELECT pg_advisory_xact_lock(hashtext('quorum.publish'))")
     db.execute(Path(__file__).with_name("schema.sql").read_text())
+    db.execute(Path(__file__).with_name("questions.sql").read_text())
     tag = fingerprint(key, hospital, b"key-check", "")
     db.execute(
         "INSERT INTO quorum_private.sites VALUES (%s,%s) ON CONFLICT DO NOTHING",

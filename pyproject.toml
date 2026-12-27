@@ -6,6 +6,7 @@ dependencies = ["psycopg[binary]>=3.2,<4", "pixeltable-pgserver==0.7.2"]
 
 [project.scripts]
 quorum = "quorum.cli:main"
+quorum-api = "quorum.api:main"
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.11"]

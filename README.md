@@ -1,6 +1,6 @@
 # Quorum
 
-A PostgreSQL batch loader for the supplied data. The synthetic records are credited to MITRE under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). This step includes the command and data checks only. No API, web service or role management is required to run it.
+A PostgreSQL loader and local count API for the supplied data. The synthetic records are credited to MITRE under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The loader also runs independently of the optional API and sample page.
 
 ## Run
 
@@ -35,3 +35,30 @@ bash scripts/check-repo.sh
 ```
 
 The generator writes four CSVs into the requested fixture directory. Use an empty directory. Run tests without the supplied dataset. See [data decisions](docs/decisions.md), [exploration](docs/exploration.md), [verification report](docs/reports/data.md) and [traceability](docs/TRACEABILITY.md).
+
+## Local count API
+
+Load first. Then run these commands as the operator for the local synthetic demo. Supply the same `--hospital UUID` on all three commands if using a named hospital. Provisioning requires permission to create a restricted PostgreSQL login. The server binds only to loopback. There is no sign-in or web integration yet.
+
+```sh
+uv run quorum --data /path/to/folder
+uv run quorum-api --provision
+uv run quorum-api --port 8080
+```
+
+From another terminal, submit the brief as an ordinary plan.
+
+```sh
+curl -sS http://127.0.0.1:8080/questions -H 'Content-Type: application/json' -d '{
+  "anchor": {"drug":"metformin"},
+  "min_age": 18,
+  "all": [
+    {"diagnosis":"44054006"},
+    {"lab":"4548-4","unit":"%","op":">","value":"5.7","when":"after"}
+  ]
+}'
+```
+
+A second question can instead use `{"anchor":{"diagnosis":"44054006"},"sex":"F","all":[{"drug":"metformin","when":"before"}]}`. The server accepts a typed plan only. See the [question guide](docs/reports/questions.md) for supported filters, units, limitations and external database setup.
+
+Each accepted load checks the brief against the hospital's earlier releases. Operators see a close result marked as unreleased. The API withholds it. Both hide results below ten. Keep the private database and key together across reloads. See [release decisions and limits](docs/decisions.md#research-releases-across-loads) and the [updated measurement rules](docs/reports/loading-review.md).

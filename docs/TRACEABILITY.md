@@ -10,10 +10,14 @@
 | Direct file recount and row checks | check.py, load.py | test_swapped_before_copy, test_replacement_is_atomic | Built |
 | Operator answer and suppression | cli.py, load.py | test_cli_privacy_and_sites, test_load | Built |
 | Invented adversarial inputs | tests/generate.py | tests/test_data.py, CI synthetic-data | Built |
-| Research API, hospital authorization, approval workflow | Future work | None | Outside this step |
+| End-user sign-in and officer approval workflow | Future work | None | Outside this step |
 | Field-level validity, sex and new clinical codes | clean.py, schema.sql | test_recount, test_code_and_sex, test_brand, test_code_only_products | Built |
 | Measurement limits, conversions and coverage | measure.py, cli.py | test_ifcc_boundary, test_bounds_for_every_test, test_range_and_conversion, test_held | Built |
 | Independent membership and replay integrity | check.py, load.py | test_same_count_wrong_members, test_unchanged_replay_still_verifies | Built |
 | Safe diagnostics and progress | diagnostic.py, cli.py | test_missing_header, test_invalid_csv_location, test_progress | Built |
 | Long decimals, trimmed codes, high values and unfamiliar tests | measure.py, check.py, clean.py | test_precision, test_trim_codes, test_unfamiliar_lab_and_extremes | Built |
 | Typed, bounded question language and exact thresholds | plan.py | test_invalid, test_duplicate, test_exact_number | Built |
+| Aggregate HTTP endpoint and hospital-bound login | api.py, access.py, questions.sql | test_isolation, test_coverage_and_novel_plan | Built |
+| Independent membership and relative days | questions.sql, load.py | test_verifier_disagrees_same_size, test_relative_days_and_boundaries | Built |
+| Minimum, symmetric difference, audit and persistence | questions.sql | test_seed_and_refusals, test_simultaneous_and_restart | Built |
+| Atomic brief decision, replay and operator output | load.py, cli.py, questions.sql | test_reload_and_cli, test_snapshot_and_release_rollback | Built |

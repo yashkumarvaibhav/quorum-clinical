@@ -4,31 +4,32 @@ from collections import Counter
 from hashlib import sha256
 from tempfile import TemporaryFile
 
+from psycopg.types.json import Jsonb
+
 from .check import check_source, reference
 from .clean import SOURCES, events, parents
 from .diagnostic import Reporter, progress, reporter
+from .plan import BRIEF, Plan
 from .store import connect, initialize, secret
 
-ANSWER = """
-WITH candidates AS (
-    SELECT patient,
-           source='medications' AND 'metformin'=ANY(string_to_array(ingredients,'+')) AS drug,
-           source='conditions' AND code='44054006' AS diagnosis,
-           source='observations' AND code='4548-4' AND unit='%%' AND measurement>5.7 AS high,
-           day, age
-    FROM quorum_private.records
-    WHERE hospital=%(site)s AND disposition='kept'
-      AND (source='medications' OR code IN ('44054006','4548-4'))
-)
-SELECT count(*),array_agg(patient) FROM (
-    SELECT patient FROM candidates
-    GROUP BY patient
-    HAVING bool_or(diagnosis)
-       AND min(age) FILTER (WHERE drug) >= 18
-       AND NOT bool_or(drug AND day IS NOT NULL AND age IS NULL)
-       AND max(day) FILTER (WHERE high) > min(day) FILTER (WHERE drug)
-) eligible
-"""
+
+def seed(db, site, expected):
+    db.execute("DELETE FROM quorum_private.gaps WHERE hospital=%s", (site,))
+    db.execute("""
+        INSERT INTO quorum_private.gaps
+        SELECT DISTINCT hospital,source,code,rule FROM pg_temp.stage
+        WHERE disposition='aside' OR rule='start'
+        UNION ALL
+        SELECT DISTINCT hospital,source,NULL,'sex' FROM pg_temp.stage
+        WHERE source='patients' AND patient IS NOT NULL AND sex IS NULL
+    """)
+    result = db.execute(
+        "SELECT quorum_private.decide(%s,%s,'load',%s::uuid[])",
+        (site, Jsonb(Plan.parse(BRIEF).payload()), sorted(expected)),
+    ).fetchone()[0]
+    if result["status"] == "unavailable":
+        raise ValueError("cohort disagreement")
+    return result["status"] == "released"
 
 
 def encode(values):
@@ -112,6 +113,7 @@ def load(folder, site, shift=True):
 
 
 class Report(list):
+    released: bool
     held: int
     held_by_test: dict
     literal_difference: bool
@@ -158,11 +160,10 @@ def run(folder, site, shift):
 
         progress("Verifying database rows and cohort before commit")
         verify(db, site, expected)
-        answer, members = db.execute(ANSWER, {"site": site}).fetchone()
         audit = reporter.get()
-        if independent != answer or {people[raw][0] for raw in audit.matches} != {
-            str(person) for person in members or ()
-        }:
+        expected_members = {people[raw][0] for raw in audit.matches}
+        if independent != len(expected_members):
             raise ValueError("cohort disagreement")
+        report.released = seed(db, site, expected_members)
         report.literal_difference = audit.literal != audit.matches
-    return report, answer
+    return report, independent
