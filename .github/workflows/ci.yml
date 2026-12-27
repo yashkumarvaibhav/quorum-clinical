@@ -16,4 +16,20 @@ jobs:
         with:
           fetch-depth: 0
       - run: bash scripts/check-repo.sh
-  # Build and test jobs are added with the first code.
+  synthetic-data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.11'
+      - run: uv sync --locked
+      - run: uv run --locked ruff check quorum tests
+      - run: uv run --locked ruff format --check quorum tests
+      - run: uv run --locked pytest -q
+      - name: Exercise installed command with invented records
+        run: |
+          uv run --locked python -m tests.generate "$RUNNER_TEMP/sample"
+          uv run --locked quorum --data "$RUNNER_TEMP/sample"
+          uv run --locked quorum --no-shift --data "$RUNNER_TEMP/sample"
