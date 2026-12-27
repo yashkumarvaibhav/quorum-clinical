@@ -2,6 +2,8 @@
 
 ## Progress
 
+See the [live follow-up](planner-live.md) for the current reasoning setting, review hints, evaluation allowance and measured results. This report describes the original draft implementation.
+
 Replaced the planning tools and independent English parser in the researcher and reviewer flows. The 30-question command still uses the real draft API. Local checks used simulated provider responses and invented records. No new dependencies.
 
 ## Changes
