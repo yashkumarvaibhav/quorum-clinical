@@ -26,6 +26,7 @@ from starlette.middleware.gzip import GZipMiddleware
 from .access import ask, provision, reader, reader_url
 from .accounts import Role, authenticated, first_admin, install, session
 from .catalog import entries, search
+from .drafts import install_drafts
 from .operations import install_manager
 from .plan import Plan, parse_json
 
@@ -148,6 +149,7 @@ def application(site, url, port, demo=False):
     slots = BoundedSemaphore(8)
     install(app, url, site, demo)
     install_manager(app, demo)
+    install_drafts(app, demo)
 
     @app.exception_handler(psycopg.errors.InsufficientPrivilege)
     async def denied(request, exc):
@@ -276,13 +278,19 @@ def application(site, url, port, demo=False):
         response_model=Released | Refused,
         responses={503: {"description": "No verified count"}},
     )
-    def questions(plan: Plan, request: Request):
+    def questions(plan: Plan, request: Request, draft: UUID | None = None):
         """Count patients. Require every all clause plus at least one any clause when supplied."""
         authenticated(request, "researcher")
         if not slots.acquire(blocking=False):
             return JSONResponse(UNAVAILABLE, 503)
         try:
-            result = ask(url, site, plan, session(request), app.state.connection[2])
+            result = ask(
+                url, site, plan, session(request), app.state.connection[2], draft
+            )
+            if result is None:
+                return JSONResponse(
+                    {"detail": "This draft is no longer available."}, 409
+                )
             if result.get("status") == "unavailable":
                 return JSONResponse(UNAVAILABLE, 503)
             return result

@@ -2,6 +2,7 @@
 
 import os
 from contextlib import contextmanager
+from pathlib import Path
 
 import psycopg
 from psycopg import sql
@@ -22,6 +23,11 @@ COMMON = (
 GRANTS = {
     "reader": COMMON
     + (
+        "new_draft(bytea,text)",
+        "draft(bytea,uuid)",
+        "claim_draft(bytea,uuid,integer,text)",
+        "finish_draft(bytea,uuid,integer,text,jsonb,integer)",
+        "consume_draft(bytea,uuid)",
         "invite(bytea,text,text,bytea)",
         "block(bytea,text,boolean)",
         "change_role(bytea,text,text)",
@@ -49,6 +55,8 @@ def grant_reader(db, site):
         (site,),
     ).fetchone():
         raise ValueError("load the hospital first")
+    # Existing installations can add planning without replaying a publication.
+    db.execute(Path(__file__).with_name("drafts.sql").read_text())
     for mode, grants in GRANTS.items():
         # Demo login exists only in the local synthetic installation.
         if mode == "demo" and os.getenv("DATABASE_URL"):
@@ -121,8 +129,15 @@ def reader(url, site, mode="reader"):
         yield db
 
 
-def ask(url, site, plan, token, mode):
+def ask(url, site, plan, token, mode, draft=None):
     with reader(url, site, mode) as db:
+        if draft is not None and (
+            mode != "reader"
+            or not db.execute(
+                "SELECT quorum_api.consume_draft(%s,%s)", (token, draft)
+            ).fetchone()[0]
+        ):
+            return None
         answer = db.execute(
             "SELECT quorum_api.ask(%s,%s)", (token, Jsonb(plan.payload()))
         ).fetchone()[0]
