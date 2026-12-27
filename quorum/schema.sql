@@ -29,9 +29,20 @@ CREATE TABLE IF NOT EXISTS quorum_private.records (
     unit text,
     panel uuid,
     PRIMARY KEY (hospital,source,position),
-    FOREIGN KEY (hospital,patient) REFERENCES quorum_private.identities(hospital,patient),
-    CHECK (disposition <> 'kept' OR (patient IS NOT NULL AND day IS NOT NULL AND age IS NOT NULL))
+    FOREIGN KEY (hospital,patient) REFERENCES quorum_private.identities(hospital,patient)
 );
+-- Upgrade the first release in place without touching the identity map.
+ALTER TABLE quorum_private.sites ADD COLUMN IF NOT EXISTS snapshot_digest bytea;
+ALTER TABLE quorum_private.records ADD COLUMN IF NOT EXISTS sex text CHECK(sex IN ('F','M','O','U'));
+ALTER TABLE quorum_private.records DROP CONSTRAINT IF EXISTS records_check;
+DO $upgrade$
+BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conrelid='quorum_private.records'::regclass AND conname='usable_fields') THEN
+        ALTER TABLE quorum_private.records ADD CONSTRAINT usable_fields CHECK (
+            disposition <> 'kept' OR (patient IS NOT NULL AND
+            (day IS NOT NULL OR source IN ('patients','conditions','medications'))));
+    END IF;
+END $upgrade$;
 REVOKE ALL ON ALL TABLES IN SCHEMA quorum_private FROM PUBLIC;
 CREATE TEMP TABLE stage (LIKE quorum_private.records INCLUDING CONSTRAINTS) ON COMMIT DROP;
 

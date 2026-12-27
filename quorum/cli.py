@@ -1,9 +1,11 @@
 import argparse
-import sys
 from pathlib import Path
 from uuid import UUID
 
+import psycopg
+
 from .clean import SOURCES
+from .diagnostic import InputIssue, heartbeat, progress
 from .load import load
 
 
@@ -17,12 +19,31 @@ def main():
         "--no-shift", action="store_true", help="synthetic verification only"
     )
     args = parser.parse_args()
+    progress("Starting Quorum and connecting to PostgreSQL")
     try:
-        report, answer = load(args.data, args.hospital, not args.no_shift)
-    except Exception as error:  # noqa: BLE001 - never echo input or connection details
-        print(
-            f"Load failed ({type(error).__name__}). Check input, key and database. No publication confirmed.",
-            file=sys.stderr,
+        with heartbeat():
+            report, answer = load(args.data, args.hospital, not args.no_shift)
+    except InputIssue as exc:
+        progress(f"Load failed. {exc}. No publication confirmed.")
+        return 1
+    except psycopg.Error:
+        progress(
+            "Load failed. Check PostgreSQL availability, DATABASE_URL, schema permissions and disk space."
+        )
+        return 1
+    except (OSError, ValueError, RuntimeError) as exc:
+        if str(exc) in {"wrong identity key", "invalid key", "private key required"}:
+            progress(
+                "Load failed. Restore the original private 32-byte key and owner-only permissions."
+            )
+        else:
+            progress(
+                "Load failed. Check QUORUM_HOME permissions, unchanged CSVs and the cohort or row verification step."
+            )
+        return 1
+    except Exception:  # noqa: BLE001 - do not expose connection or CSV contents
+        progress(
+            "Load interrupted. Check local server installation and the last reported step."
         )
         return 1
     print(
@@ -37,6 +58,14 @@ def main():
             print(f"  {outcome}: {sum(r[-1] for r in matching)}")
             for _, _, rule, reason, n in matching:
                 print(f"    {rule}: {n} ({reason})")
+    if report.literal_difference:
+        print(
+            "Literal CSV cohort differs after unit conversion or quality review. See held and converted results."
+        )
     print("Row verification and independent file count passed.")
+    print(
+        f"HbA1c results held: {report.held} across the input"
+        + (" (incomplete coverage)" if report.held else "")
+    )
     print("Research answer:", answer if answer >= 10 else "suppressed")
     return 0

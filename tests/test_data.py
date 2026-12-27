@@ -38,14 +38,13 @@ def test_load(sample):
         "parent",
         "unit",
         "number",
-        "chronology",
         "date",
         "protein",
     }
     assert sum(r[3] == "removed" for r in first) == 1
     held = [r for r in first if r[4] == "protein"]
     assert len(held) == 2
-    panel = [r for r in first if r[-1] == held[0][-1]]
+    panel = [r for r in first if r[14] == held[0][14]]
     assert {(r[10], str(r[12]), r[13]) for r in panel} == {
         ("2885-2", "72.0", "g/dL"),
         ("10834-0", "2.9", "g/L"),
@@ -59,7 +58,7 @@ def test_load(sample):
         assert a[6] == b[6] and a[9] == b[9]
         if a[7]:
             assert a[7] != b[7]
-    for patient in {r[6] for r in first if r[6]}:
+    for patient in {r[6] for r in first if r[6] and r[7]}:
         assert (
             len(
                 {

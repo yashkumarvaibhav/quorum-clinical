@@ -4,12 +4,14 @@ import csv
 import json
 import re
 from collections import defaultdict
-from datetime import date, datetime, timedelta
-from decimal import Decimal
+from datetime import date, timedelta
+from functools import lru_cache
 from hashlib import blake2b
 from pathlib import Path
 from uuid import UUID
 
+from .diagnostic import InputIssue, location, reporter
+from .measure import BOUNDS, convert, numeric
 from .store import fingerprint, link
 
 
@@ -19,10 +21,8 @@ def vocabulary(name):
 
 DRUGS = vocabulary("drugs")
 UNITS = vocabulary("units")
-DIAGNOSES = set(vocabulary("diagnoses"))
 PANELS = {"2885-2", "10834-0", "1751-7"}
-ALIASES = {"1742-6", "1920-8", "6768-6"}
-# Brand-only pack and device mappings remain proposals pending product review.
+# Sourced ingredient sets are documented in docs/exploration.md.
 REVIEW_PRODUCTS = {
     "748962",
     "831533",
@@ -51,35 +51,57 @@ HEADERS = {
 
 
 def read(folder, source):
-    with (folder / (source + ".csv")).open(newline="", encoding="utf-8-sig") as f:
-        rows = csv.reader(f, strict=True)
-        header = next(rows, None)
-        if header != HEADERS[source].split():
-            raise ValueError("unexpected CSV header")
-        for i, row in enumerate(rows, 1):
-            yield i, tuple(row) if len(row) == len(header) else ()
+    columns = HEADERS[source].split()
+    line = 1
+    try:
+        with (folder / (source + ".csv")).open("rb") as f:
+
+            def lines():
+                nonlocal line
+                for line, raw in enumerate(f, 1):
+                    yield raw.decode("utf-8-sig" if line == 1 else "utf-8")
+
+            rows = csv.reader(lines(), strict=True)
+            header = next(rows, [])
+            if header != columns:
+                column = next(
+                    (
+                        c
+                        for i, c in enumerate(columns)
+                        if i >= len(header) or c != header[i]
+                    ),
+                    "header",
+                )
+                raise InputIssue(
+                    location(
+                        source,
+                        1,
+                        column,
+                        "restore the documented CSV header and column order",
+                    )
+                )
+            for i, row in enumerate(rows, 1):
+                yield i, line, tuple(row) if len(row) == len(columns) else ()
+    except OSError:
+        raise InputIssue(
+            location(source, line, "file", "check the folder and read permission")
+        ) from None
+    except (csv.Error, UnicodeError):
+        raise InputIssue(
+            location(source, line, "record", "repair CSV quoting or UTF-8 encoding")
+        ) from None
 
 
-def calendar(text, stamp=False):
-    if stamp:
-        if (
-            len(text) != 20
-            or text[10] != "T"
-            or text[-1] != "Z"
-            or text[13] != ":"
-            or text[16] != ":"
-        ):
-            raise ValueError
-        parsed = datetime.fromisoformat(text)
-        if parsed.date().isoformat() != text[:10]:
-            raise ValueError
-        return parsed
-    if len(text) != 10 or text[4] != "-" or text[7] != "-":
-        raise ValueError
-    day = date.fromisoformat(text)
-    if str(day) != text:
-        raise ValueError
-    return day
+@lru_cache(maxsize=8192)
+def calendar(text):
+    # The brief needs the written day only. Never apply a timezone conversion.
+    day = text.strip().split("T", 1)[0].split(" ", 1)[0]
+    if len(day) != 10 or day[4] != "-" or day[7] != "-":
+        return None
+    try:
+        return date.fromisoformat(day)
+    except ValueError:
+        return None
 
 
 def shifted_offset(key, site, raw):
@@ -89,42 +111,95 @@ def shifted_offset(key, site, raw):
 
 def parents(folder, db, site, key, shift):
     by_id = defaultdict(list)
-    for i, row in read(folder, "patients"):
-        by_id[row[0] if row else ""].append((i, row))
+    report = reporter.get()
+    for i, line, row in read(folder, "patients"):
+        by_id[row[0] if row else ""].append((i, line, row))
     metadata = {}
     output = {}
     for raw, group in by_id.items():
-        i, row = group[0]
-        if not raw.strip() or any(other != row for _, other in group):
-            for pos, _ in group:
-                output[pos] = (
-                    "aside",
-                    "identity",
-                    "missing or conflicting patient key",
-                )
-            continue
-        try:
-            birth = calendar(row[1])
-            death = calendar(row[2]) if row[2] else None
-            if death and death < birth:
-                raise ValueError
-            offset = shifted_offset(key, site, raw) if shift else timedelta()
-            output[i] = (
-                "kept",
-                "patient",
-                "unique valid parent",
-                None,
-                birth + offset,
-                death + offset if death else None,
-                0,
+        i, line, row = group[0]
+        if not raw.strip():
+            report.warn(
+                "patients",
+                line,
+                "Id",
+                "supply a unique patient key and check the column count",
             )
-            metadata[raw] = (birth, death, offset)
-        except (ValueError, OverflowError):
-            output[i] = ("aside", "date", "invalid lifespan")
-        for pos, _ in group[1:]:
-            output[pos] = ("removed", "duplicate", "exact repeated row")
+            for pos, _, _ in group:
+                output[pos] = ("aside", "identity", "missing patient key")
+            continue
+        birthdates = {calendar(entry[1]) for _, _, entry in group}
+        birth = birthdates.pop() if len(birthdates) == 1 else None
+        deaths = {calendar(entry[2]) for _, _, entry in group}
+        death = deaths.pop() if len(deaths) == 1 else None
+        sexes = {entry[14].strip().upper() for _, _, entry in group}
+        sex = sexes.pop() if len(sexes) == 1 else None
+        if sex not in {"M", "F", "O", "U"}:
+            if any(entry[14] for _, _, entry in group):
+                report.warn(
+                    "patients",
+                    line,
+                    "GENDER",
+                    "verify the recorded sex before filtering",
+                )
+            sex = None
+        if death and birth and death < birth:
+            death = None
+        if not birth:
+            report.warn(
+                "patients",
+                line,
+                "BIRTHDATE",
+                "correct or reconcile birth dates before using age",
+            )
+        if not death and any(entry[2] for _, _, entry in group):
+            report.warn(
+                "patients", line, "DEATHDATE", "check death date, omitted from lifespan"
+            )
+        offset = shifted_offset(key, site, raw) if shift else timedelta()
+        metadata[raw] = (birth, death, offset)
+        result = ("kept", "patient", "linked patient")
+        if not birth:
+            result = (
+                "aside",
+                "date",
+                "birth unavailable, age-dependent queries excluded",
+            )
+        elif row[2] and not death:
+            result = ("kept", "death", "invalid death date omitted")
+        try:
+            output[i] = (
+                *result,
+                None,
+                birth + offset if birth else None,
+                death + offset if death else None,
+                0 if birth else None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                sex,
+            )
+        except OverflowError:
+            raise InputIssue(
+                location(
+                    "patients",
+                    line,
+                    "BIRTHDATE/DEATHDATE",
+                    "check dates outside shiftable range",
+                )
+            ) from None
+        for pos, _, other in group[1:]:
+            output[pos] = (
+                ("removed", "duplicate", "exact repeated row")
+                if row == other
+                else ("aside", "identity", "conflicting parent fields withheld")
+            )
     if not metadata:
-        raise ValueError("no usable parents")
+        raise InputIssue(
+            location("patients", 2, "Id", "supply at least one valid parent key")
+        )
     ids = link(db, site, key, metadata)
     for raw, patient in ids.items():
         pos = by_id[raw][0][0]
@@ -135,123 +210,220 @@ def parents(folder, db, site, key, shift):
 
 def lab(row, site, key):
     stamp, raw, encounter, code, _, value, unit, kind = row
-    if kind != "numeric" or code not in UNITS:
-        return ("aside", "vocabulary", "text or unsupported observation")
-    if not re.fullmatch(r"[+-]?[0-9]{1,12}(?:\.[0-9]{1,12})?", value):
-        return ("aside", "number", "missing or invalid measurement")
-    number = Decimal(value)
-    if not number:
-        number = abs(number)
+    unit = unit.strip()
+    if code not in UNITS or kind.strip().lower() not in {"numeric", ""}:
+        return (
+            "aside",
+            "vocabulary",
+            "text or unsupported observation",
+            code if code in UNITS else None,
+        )
+    n = numeric(value)
+    if n is None:
+        return ("aside", "number", "missing or invalid measurement", code)
     panel = None
     if code in PANELS:
         token = json.dumps([raw, encounter, stamp])
         panel = UUID(bytes=fingerprint(key, site, b"panel", token)[:16])
-    details = (code, None, number, unit, panel)
-    if (code == "10834-0" and unit == "g/L") or (
-        code == "2885-2" and unit == "g/dL" and number >= 60
+    if (code == "10834-0" and unit == "g/L" and n < 10) or (
+        code == "2885-2" and unit == "g/dL" and n >= 60
     ):
-        return ("aside", "protein", "possible scale mismatch pending review", *details)
-    if code in ALIASES and unit == "[iU]/L":
-        return ("kept", "enzyme", "activity alias to U/L", code, None, number, "U/L")
+        return (
+            "aside",
+            "protein",
+            "possible scale mismatch pending review",
+            code,
+            None,
+            n,
+            unit,
+            panel,
+        )
     if code == "33914-3" and unit == "mL/min":
-        return ("aside", "index", "missing filtration surface index", *details)
-    if unit != UNITS[code]:
+        return (
+            "aside",
+            "index",
+            "missing filtration surface index",
+            code,
+            None,
+            n,
+            unit,
+            panel,
+        )
+    target = UNITS[code]
+    number = n if unit == target else convert(code, n, unit, target)
+    if number is None:
         return ("aside", "unit", "missing or incompatible unit", code)
-    if unit == "%" and not 0 <= number <= 100:
-        return ("aside", "range", "percentage outside bounds", *details)
+    details = (code, None, number, target, panel)
+    low, high = BOUNDS[code]
+    if not low <= number <= high or (code == "38483-4" and number >= 10):
+        return ("aside", "range", "measurement scale and unit", *details)
     if code in {"46240-8", "85343-2", "85344-0", "85352-3"} and number != int(number):
         return ("aside", "count", "fractional discrete count", *details)
-    if code == "32207-3" or (code == "38483-4" and number >= 10):
-        return ("aside", "scale", "unconfirmed measurement scale", *details)
+    if unit == "[iU]/L":
+        return ("kept", "enzyme", "activity alias to U/L", *details)
+    if unit != target:
+        return ("kept", "converted", "converted to canonical unit", *details)
     return ("kept", "numeric", "validated numeric unit", *details)
+
+
+# Only recognized terms become ingredients. Never copy arbitrary text.
+METFORMIN = re.compile(
+    r"\b(?:metformin|glucophage|glumetza|fortamet|riomet|glucovance)\b", re.IGNORECASE
+)
+PARTNERS = {
+    "glyburide",
+    "glibenclamide",
+    "sitagliptin",
+    "empagliflozin",
+    "dapagliflozin",
+    "canagliflozin",
+    "pioglitazone",
+    "linagliptin",
+    "saxagliptin",
+    "alogliptin",
+    "glipizide",
+    "vildagliptin",
+    "rosiglitazone",
+    "repaglinide",
+    "ertugliflozin",
+}
+CODE = re.compile(r"[0-9]{1,18}")
+
+
+@lru_cache(maxsize=2048)
+def product(code, label):
+    label = label.lower()
+    known = DRUGS.get(code)
+    if code in REVIEW_PRODUCTS and not METFORMIN.search(label):
+        return ("kept", "brand", "sourced product mapping", code, known)
+    if known in {"metformin", "glyburide+metformin"} or METFORMIN.search(label):
+        partners = set(re.findall(r"[a-z]+", label)) & PARTNERS
+        if "glucovance" in label or known == "glyburide+metformin":
+            partners.add("glyburide")
+        ingredients = "+".join([*sorted(partners), "metformin"])
+        return ("kept", "generic", "metformin ingredient evidence", code, ingredients)
+    if known:
+        return ("kept", "generic", "mapped product to ingredients", code, known)
+    return ("aside", "drug", "ingredient unresolved, review product", code)
 
 
 def events(folder, source, people, site, key):
     seen = set()
     observation = source == "observations"
-    for i, row in read(folder, source):
+    condition = source == "conditions"
+    report = reporter.get()
+    for i, line, row in read(folder, source):
         if not row:
+            report.warn(source, line, "record", "restore missing or extra CSV columns")
             yield i, ("aside", "columns", "wrong field count")
             continue
-        digest = blake2b(repr(row).encode(), digest_size=20).digest()
+        # NUL cannot occur in valid PostgreSQL text. Fall back to an unambiguous
+        # tuple representation for damaged inputs containing that separator.
+        packed = "\x00".join(row)
+        if packed.count("\x00") != len(row) - 1:
+            packed = "\x00" + repr(row)
+        digest = blake2b(packed.encode(), digest_size=20).digest()
         if digest in seen:
             yield i, ("removed", "duplicate", "exact repeated row")
             continue
         seen.add(digest)
+        code = row[3 if observation else 4 if condition else 5]
         person = people.get(row[1 if observation else 2])
         if not person:
-            yield i, ("aside", "parent", "unknown patient")
+            report.warn(source, line, "PATIENT", "supply a matching parent")
+            yield (
+                i,
+                (
+                    "aside",
+                    "parent",
+                    "unknown patient",
+                    None,
+                    None,
+                    None,
+                    None,
+                    code if observation and code in UNITS else None,
+                ),
+            )
             continue
         patient, birth, death, offset = person
+        day = calendar(row[0])
+        stop = calendar(row[1]) if not observation and row[1] else None
+        broken_stop = not observation and row[1] and (not stop or (day and stop < day))
+        if broken_stop:
+            stop = None
+            report.warn(source, line, "STOP", "correct end date, valid start retained")
+        if day is None:
+            report.warn(
+                source,
+                line,
+                "DATE" if observation else "START",
+                "supply a valid calendar day",
+            )
+        age = None
+        if birth and day and day >= birth:
+            age = (
+                day.year
+                - birth.year
+                - ((day.month, day.day) < (birth.month, birth.day))
+            )
         try:
-            stamped = source != "conditions"
-            start = calendar(row[0], stamped)
-            end = calendar(row[1], stamped) if not observation and row[1] else None
-            day = start.date() if stamped else start
-            stop = end.date() if stamped and end else end
-            shifted = day + offset
-            shifted_stop = stop + offset if stop else None
-        except (ValueError, OverflowError):
-            yield i, ("aside", "date", "invalid event date", patient)
-            continue
-        age = day.year - birth.year - ((day.month, day.day) < (birth.month, birth.day))
-        fields = (patient, shifted, shifted_stop, age if age >= 0 else None)
-        if (end and end < start) or day < birth or (death and day > death):
-            # Preserve safe panel evidence even if another rule also excludes it.
-            detail = lab(row, site, key) if observation and row[3] in PANELS else ()
-            if detail and detail[1] == "protein":
-                yield (
-                    i,
-                    (
-                        "aside",
-                        "protein_chronology",
-                        "suspect scale and outside lifespan",
-                        *fields,
-                        *detail[3:],
-                    ),
+            fields = (
+                patient,
+                day + offset if day else None,
+                stop + offset if stop else None,
+                age,
+            )
+        except OverflowError:
+            raise InputIssue(
+                location(
+                    source,
+                    line,
+                    "DATE" if observation else "START/STOP",
+                    "check dates outside shiftable range",
                 )
-            else:
-                yield (
-                    i,
-                    (
-                        "aside",
-                        "chronology",
-                        "reversed interval or outside lifespan",
-                        *fields,
-                        *detail[3:],
-                    ),
-                )
-            continue
+            ) from None
         if observation:
             result = lab(row, site, key)
-        elif source == "conditions":
+            if not day:
+                result = ("aside", "date", "missing test day", *result[3:])
+            elif (birth and day < birth) or (death and day > death):
+                rule = "protein_chronology" if result[1] == "protein" else "chronology"
+                result = ("aside", rule, "test date outside lifespan", *result[3:])
+        elif condition:
             result = (
-                ("kept", "diagnosis", "known diagnosis code", row[4])
-                if row[4] in DIAGNOSES
-                else ("aside", "code", "unsupported diagnosis")
+                ("kept", "diagnosis", "diagnosis code retained", code)
+                if CODE.fullmatch(code)
+                else ("aside", "code", "invalid diagnosis code")
             )
         else:
-            drug = DRUGS.get(row[5])
-            label = row[6].lower()
-            if row[5] in REVIEW_PRODUCTS:
-                yield (
-                    i,
-                    ("aside", "brand", "unconfirmed brand mapping", *fields, row[5]),
-                )
-                continue
-            if (
-                not drug
-                or not label.strip()
-                or not all(word.split()[0] in label for word in drug.split("+"))
-                or ("metformin" in row[6].lower()) != ("metformin" in drug.split("+"))
-            ):
-                result = ("aside", "drug", "unknown or conflicting product")
-            else:
+            result = product(code if CODE.fullmatch(code) else None, row[6])
+        if not observation and result[0] == "kept":
+            if not day:
                 result = (
                     "kept",
-                    "generic",
-                    "mapped product to ingredients",
-                    row[5],
-                    drug,
+                    "start",
+                    "start unknown, undated use only",
+                    *result[3:],
                 )
+            elif broken_stop:
+                result = ("kept", "stop", "invalid end omitted", *result[3:])
+            elif (birth and day < birth) or (death and day > death):
+                result = (
+                    "kept",
+                    "lifespan",
+                    "verify lifespan, written day retained",
+                    *result[3:],
+                )
+        if result[0] == "aside":
+            column = {
+                "unit": "UNITS",
+                "index": "UNITS",
+                "range": "VALUE/UNITS",
+                "drug": "CODE/DESCRIPTION",
+                "code": "CODE",
+                "vocabulary": "TYPE/CODE",
+                "chronology": "DATE",
+                "date": "DATE",
+            }.get(result[1], "VALUE")
+            report.warn(source, line, column, "check " + result[2])
         yield i, (*result[:3], *fields, *result[3:])

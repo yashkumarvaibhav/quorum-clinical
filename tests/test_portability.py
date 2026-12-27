@@ -185,3 +185,89 @@ def test_range_and_conversion(example):
 
 def test_bounds_for_every_test():
     assert set(clean.UNITS) == set(clean.BOUNDS)
+
+
+def test_literal_cohort_is_separate(example):
+    folder, site, data = example
+    data["observations"][14]["VALUE"] = "48"
+    save(example)
+    literal, validated = check.file_cohorts(folder)
+    assert len(literal) == 13 and len(validated) == 12
+    report, answer = load.load(folder, site)
+    assert report.literal_difference and answer == 12
+
+
+def test_same_count_wrong_members(example, monkeypatch):
+    folder, site, _ = example
+    original = check.file_cohorts
+
+    def wrong(folder):
+        literal, members = original(folder)
+        members.pop()
+        members.add("InventedPerson-13")
+        return literal, members
+
+    monkeypatch.setattr(check, "file_cohorts", wrong)
+    with pytest.raises(ValueError, match="cohort disagreement"):
+        load.load(folder, site)
+
+
+@pytest.mark.parametrize("code", ["861004", "861007", "861010", "860981", "861753"])
+def test_code_only_products(example, code):
+    folder, site, data = example
+    data["medications"][1].update(CODE=code, DESCRIPTION="")
+    save(example)
+    assert load.load(folder, site)[1] == 12
+
+
+def test_unmapped_product_is_accounted_for(example, capsys):
+    folder, site, data = example
+    data["medications"].append(
+        dict(data["medications"][1], CODE="88888888", DESCRIPTION="SecretMarker")
+    )
+    save(example)
+    report, answer = load.load(folder, site)
+    assert answer == 12
+    assert any(r[1:3] == ("aside", "drug") for r in report)
+    assert "SecretMarker" not in capsys.readouterr().err
+    with connect() as db:
+        assert db.execute(
+            "select code,ingredients from quorum_private.records where hospital=%s and rule='drug'",
+            (site,),
+        ).fetchone() == ("88888888", None)
+
+
+@pytest.mark.parametrize(("value", "answer"), [("38", 11), ("39", 12)])
+def test_ifcc_boundary(example, value, answer):
+    folder, site, data = example
+    data["observations"][1].update(VALUE=value, UNITS="mmol/mol")
+    save(example)
+    assert load.load(folder, site)[1] == answer
+
+
+def test_unchanged_replay_still_verifies(example, monkeypatch):
+    folder, site, _ = example
+    load.load(folder, site)
+
+    def unexpected(*args):
+        pytest.fail("identical input rewritten")
+
+    monkeypatch.setattr(load, "publish", unexpected)
+    assert load.load(folder, site)[1] == 12
+    with connect() as db:
+        db.execute(
+            "UPDATE quorum_private.records SET measurement=8 WHERE hospital=%s AND source='observations' AND position=1",
+            (site,),
+        )
+    with pytest.raises(ValueError, match="row verification"):
+        load.load(folder, site)
+
+
+def test_invalid_csv_location(example, capsys):
+    folder, _, _ = example
+    with (folder / "medications.csv").open("a") as f:
+        f.write('"SecretMarker')
+    assert cli.main() == 1
+    err = capsys.readouterr().err
+    assert "medications.csv, line 20, column record" in err
+    assert "SecretMarker" not in err
