@@ -243,6 +243,12 @@ def test_ifcc_boundary(example, value, answer):
     data["observations"][1].update(VALUE=value, UNITS="mmol/mol")
     save(example)
     assert load.load(folder, site)[1] == answer
+    with connect() as db:
+        actual = db.execute(
+            "select measurement,unit from quorum_private.records where hospital=%s and source='observations' and position=2",
+            (site,),
+        ).fetchone()
+        assert actual == (Decimal(value) * Decimal("0.09148") + Decimal("2.152"), "%")
 
 
 def test_unchanged_replay_still_verifies(example, monkeypatch):

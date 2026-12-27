@@ -2,6 +2,8 @@
 
 ## Progress
 
+For the current rules see [alternate-folder verification](portability.md). The rest of this report records the initial build.
+
 Implemented the private operator CLI, local and external database paths, rules, independent checks, synthetic generator and CI workflow. No service, dashboard, user roles or correction approvals are part of this step.
 
 ## Running it

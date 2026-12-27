@@ -5,9 +5,13 @@
 | Configurable local or external PostgreSQL | quorum/cli.py, store.py | test_cli_privacy_and_sites, test_linkage | Built |
 | Hospital-scoped identity continuity and key mismatch | store.py, schema.sql | test_linkage, test_load, test_cli_privacy_and_sites | Built |
 | Calendar days, age before shift, consistent offsets | clean.py | test_birthday_and_rules, test_load | Built |
-| Typed measurements, generic names, exact duplicates, uncertain rows | clean.py, three JSON vocabularies, schema.sql | test_load, test_birthday_and_rules, test_panel_after_death_keeps_evidence | Built for documented vocabulary |
+| Typed measurements, generic names, exact duplicates, uncertain rows | clean.py, two JSON vocabularies, measure.py, schema.sql | test_load, test_birthday_and_rules, test_panel_after_death_keeps_evidence | Built for documented vocabulary |
 | Reconciled outcomes, rollback and replacement | load.py, schema.sql | test_load, test_replacement_is_atomic | Built |
 | Direct file recount and row checks | check.py, load.py | test_swapped_before_copy, test_replacement_is_atomic | Built |
 | Operator answer and suppression | cli.py, load.py | test_cli_privacy_and_sites, test_load | Built |
 | Invented adversarial inputs | tests/generate.py | tests/test_data.py, CI synthetic-data | Built |
 | Research API, hospital authorization, approval workflow | Future work | None | Outside this step |
+| Field-level validity, sex and new clinical codes | clean.py, schema.sql | test_recount, test_code_and_sex, test_brand, test_code_only_products | Built |
+| Measurement limits, conversions and coverage | measure.py, cli.py | test_ifcc_boundary, test_bounds_for_every_test, test_range_and_conversion, test_held | Built |
+| Independent membership and replay integrity | check.py, load.py | test_same_count_wrong_members, test_unchanged_replay_still_verifies | Built |
+| Safe diagnostics and progress | diagnostic.py, cli.py | test_missing_header, test_invalid_csv_location, test_progress | Built |

@@ -2,7 +2,7 @@
 
 **66 distinct patients** meet the brief. Counting the first day gives 70. Asking the same strict question at two nearby thresholds exposes a group of one. Those are the two cases I would demonstrate first.
 
-This is a baseline for the supplied folder, never a constant for the application. Source: MITRE Coherent Data Set, CC BY 4.0, four synthetic CSVs supplied for Dumroo Problem 3. I read the brief first, profiled all columns as strings in a temporary DuckDB store, then independently streamed the CSVs with Python using drug text and the last high test date. Both methods gave 66 strict and 70 inclusive. No data was added to the project. All counts below are before cleanup unless stated. The small counts here are internal quality checks, unsuitable for a researcher response.
+These measurements describe the supplied data. MITRE provided the four synthetic CSVs under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). I read the brief first, profiled all columns as strings in a temporary DuckDB store, then independently streamed the CSVs with Python using drug text and the last high test date. Both methods gave 66 strict and 70 inclusive. No data was added to the project. All counts below are before cleanup unless stated. The small counts here are internal quality checks, unsuitable for a researcher response.
 
 ## Reconstructing the answer
 

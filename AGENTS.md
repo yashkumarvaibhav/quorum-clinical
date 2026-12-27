@@ -26,3 +26,5 @@ Read this file and the local problem_statement.pdf. Use docs/exploration.md for 
 6. **Free tiers only**, unless the task says otherwise. No new paid service, and no new dependency without a reason in the report.
 7. **Numbers are measured.** No made-up metrics in texts or documents. Simulated parts are called simulated.
 8. No `Co-authored-by:` trailers and no "generated with" lines in commits or pull requests.
+
+9. Keep the company behind the brief and the original data folder name out of all project files, paths, commit messages and branch names. Use “the supplied data” and preserve the MITRE credit and license. Check these before committing and pushing.
