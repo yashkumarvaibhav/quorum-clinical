@@ -20,3 +20,9 @@ This protects against pairwise comparisons only. Multiple answers, outside knowl
 ## Known populations
 
 Before deciding even the brief, preserve the distinct linked patients, each recorded sex group (including missing), each source's linked population and the published diabetes, metformin and HbA1c occurrence groups. Derive memberships from this hospital on each load. These are conservative assumptions about background knowledge. They cannot authorize a release. Compare against every relevant saved set even on an exact repeat, since a later publication can add a nearby group. No new answer can retract figures already published, including exploratory threshold variants. This is still pairwise protection, with no guarantee against arbitrary auxiliary information or combining three or more answers.
+
+## Reviewing protein units
+
+A normal data manager can approve or reverse the v1 interpretation for a verified synthetic projection. Use only unambiguous, eligible triplets with the two flagged readings and usable albumin. The proposed median discrepancy must improve. Keep the input ledger immutable, preserve the original pair and units, and timestamp every change with the manager account. A verified identical replay keeps the review. A replacement starts on hold even if an older projection once matched it. Reject outdated reviews.
+
+Questions and publication share a lock with reviews. The two evaluation paths must still agree on people. Retain the review revision privately with the decision. Keep the same hospital release and background sets through approval, reversal and replacement. Old releases cannot be recalled. The pairwise limits above still apply. The role picker does not authorize a review or account change.

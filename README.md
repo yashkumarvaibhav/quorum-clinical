@@ -16,7 +16,7 @@ The folder must contain patients.csv, conditions.csv, medications.csv and observ
 
 The embedded server uses a Unix socket and stops after use. Data persists under ~/.local/share/quorum/pg. Set QUORUM_HOME to a private directory to isolate a run. Set DATABASE_URL in the environment to use an existing PostgreSQL database instead. Use a dedicated, trusted database and a loader role able to create a schema, tables, views and temporary tables. The loader owns the private schema. Do not give that role to researchers. No .env file is read automatically.
 
-Use `--hospital UUID` with a different operator-assigned UUID for each hospital. Omitting it uses one local demonstration namespace. Each successful load replaces that hospital's current rows, including its exception ledger. Never reuse a namespace for unrelated sources. An operator can load any hospital. Application accounts and sessions belong to one hospital.
+Use `--hospital UUID` with a different operator-assigned UUID for each hospital. Omitting it uses one local demonstration namespace. Each changed load replaces that hospital's current rows. Load reports, logical row positions, review decisions and the release ledger survive replacement. Never reuse a namespace for unrelated sources. An operator can load any hospital. Application accounts and sessions belong to one hospital.
 
 A local 32-byte secret is created in QUORUM_HOME/identity.key with owner-only permissions. QUORUM_KEY_FILE can instead point to a pre-provisioned private file containing exactly 32 random bytes. Keep it separate from the database and its backups. All loaders for one hospital must use the same key. Losing the key or private identity map breaks continuity. A different key fails closed for an existing hospital.
 
@@ -52,11 +52,11 @@ The home page has its own fictional sample. Move the HbA1c slider one step to 5.
 
 To build the question from scratch, choose **Build a plan**. Search for **metformin** and select the first result for all matching products. Enter **18** for age at first use. Add **type 2 diabetes** and **HbA1c**, select **above**, enter **5.7** and choose **On a later calendar day**. Select **Run count**. You can also pick the first example and choose **Review plan**. The question box recognizes a limited set of phrases locally.
 
-Use the arrow keys and Enter to select search results. Open **More options** for exclusions, alternatives, repeat events, time limits or the latest test. The first medicine sets the date for age and timing. Choose **Any date** under its options to include undated prescriptions. For a diagnosis or test as the starting date, select it before adding a medicine and open its options.
+Use the arrow keys and Enter to select search results. Try **high blood pressure**, **heart attack**, **sugar** or **BMI**. Check the suggested concept and unit before selecting one. Open **More options** for exclusions, alternatives, repeat events, time limits or the latest test. The first medicine sets the date for age and timing. Choose **Any date** under its options to include undated prescriptions. For a diagnosis or test as the starting date, select it before adding a medicine and open its options.
 
 Edit the HbA1c threshold to 5.8 and run again. Check **Earlier questions**, sign out and choose **Privacy officer**. For a close comparison the officer can see the earlier visible question or a known group. Refused totals and exact differences stay hidden. See [the walkthrough and checks](docs/reports/product-pages.md).
 
-Use an isolated private home for reviewer sessions. The four demo identities are shared across reviewers in the same home. They use the hospital release ledger and write real decisions against synthetic data. The data manager and admin workspaces are labelled simulations and their edits never change accounts or clinical data.
+Use an isolated private home for reviewer sessions. The four demo identities are shared across reviewers in the same home. They use the hospital release ledger and write real decisions against synthetic data. **Data manager** opens the verified file reports. Pick a load, select a file and open a rule count for its logical data rows. **Unit review** explains which panels qualify and **Bad inputs** shows checks run alongside that load in isolation. **Admin** lists the shared demo accounts. Account and unit changes require normal sign-in. The public picker cannot grant those permissions.
 
 ### Normal startup
 
@@ -69,7 +69,13 @@ uv run quorum-api
 
 Thereafter only the second command is needed. It opens [Quorum](http://127.0.0.1:8080/) without the demo route. Pass `--no-browser` on a headless machine or `--port` to change the port. Use the same `--hospital UUID` as the loader for a named hospital.
 
-After signing in as the administrator, open [the API docs](http://127.0.0.1:8080/docs) on the same host in the same browser. The admin page is still a simulation. Use **Try it out** on these real operations.
+After signing in as the administrator, choose **Invite member** in **Members** and select **Data manager**. Give the code privately to the verified recipient. They can use **Use an invitation** in a separate browser profile. **Manage** lets you reissue pending codes, change an active member's role, block access or restore it. A role change ends existing sessions. Administrators cannot block or demote themselves.
+
+As a data manager, select **Unit review**. Review the eligible count and both gaps before approving. Reopen this page to reverse the decision. A researcher can search **total protein**, select the serum or plasma test and compare values in g/dL. The same privacy rules apply across both decisions. See [the operations report](docs/reports/operations.md) for the limits and the procedure for synthetic demonstrations.
+
+The [API docs](http://127.0.0.1:8080/docs) also support these actions on the same host in a signed-in browser.
+
+- `GET /admin/members` lists the directory and `POST /admin/role` accepts the member email and new role.
 
 - `POST /admin/invite` takes an email and one role from `researcher`, `manager`, `officer` or `admin`. For example, use `{"email":"analyst@example.test","role":"researcher"}`. Hand the one-time code privately to the verified recipient. They choose **Use an invitation**, set a password, then sign in. Invitations expire in 24 hours. A new invitation replaces a pending one. There is no automatic email.
 - `POST /admin/block` takes `{"email":"analyst@example.test","blocked":true}`. Blocking revokes active sessions and pending invitations. Use false to restore access. Old sessions stay invalid. Administrators cannot block themselves.

@@ -10,7 +10,7 @@
 | Direct file recount and row checks | check.py, load.py | test_swapped_before_copy, test_replacement_is_atomic | Built |
 | Operator answer and suppression | cli.py, load.py | test_cli_privacy_and_sites, test_load | Built |
 | Invented adversarial inputs | tests/generate.py | tests/test_data.py, CI synthetic-data | Built |
-| Officer approval workflow | Future work | None | Outside this step |
+| Manager approval and reversal, actor and timestamp, immutable originals, independent recount and earlier releases | operations.sql, count.sql, questions.sql, operations.py | test_operations, product.mjs | Built for synthetic protein panels |
 | Field-level validity, sex and new clinical codes | clean.py, schema.sql | test_recount, test_code_and_sex, test_brand, test_code_only_products | Built |
 | Measurement limits, conversions and coverage | measure.py, cli.py | test_ifcc_boundary, test_bounds_for_every_test, test_range_and_conversion, test_held | Built |
 | Independent membership and replay integrity | check.py, load.py | test_same_count_wrong_members, test_unchanged_replay_still_verifies | Built |
@@ -29,9 +29,12 @@
 | Known denominators before first decision and on replay | load.py, questions.sql | test_first_exclusion_and_known_groups, test_brief_too_close_to_population | Built |
 | First administrator, invitations, scrypt, throttling, revocation, role gates and demo isolation | accounts.py, access.py, accounts.sql, api.py | test_accounts, test_demo_boundaries | Built |
 | Own history and redacted officer log | api.py, accounts.sql, questions.sql | test_accounts | Built |
-| Connected plan builder, personal history, officer view, sample operations and packaged launch | web/src/product.tsx, Builder.tsx, Logbook.tsx, client.ts, quorum/static, api.py | tests/browser.py, web/tests/product.mjs, CI connected-browser | Built |
+| Connected plan builder, personal history, officer view, manager and admin operations and packaged launch | web/src/product.tsx, Builder.tsx, Logbook.tsx, client.ts, quorum/static, api.py | tests/browser.py, web/tests/product.mjs, CI connected-browser | Built |
 | Historical background protection and expired credentials | load.py, questions.sql, accounts.sql | test_old_population_survives_replacement, test_expired_invitations_and_sessions | Built |
 | Independent packaged landing sample, slider and simulated count disagreement | web/server/sample.ts, vite.config.ts, Landing.tsx, product.tsx | demo.test.mjs, product.mjs | Built |
 | Ranked clinical search, plain questions, distinct product scope, independently verified counts and lab holds | catalog.py, questions.sql, api.py, Builder.tsx, client.ts, product.tsx | test_common_names_before_single_products, test_coverage_and_novel_plan, product.mjs | Built |
 | Earlier visible question or known group for the officer only | load.py, questions.sql, accounts.sql, api.py, Logbook.tsx | test_officer_comparison_is_earlier_visible_and_redacted, product.mjs | Built |
 | Private load summary before file detail | cli.py | test_reload_and_cli, test_cli_privacy_and_sites | Built |
+| Load history, file reconciliation, bounded logical positions and sample failures | load.py, probes.py, operations.sql, Manager.tsx | test_reports_and_replacement, product.mjs | Built from upgrade onwards |
+| Directory, activation, role changes, block and restore, last administrator and password pacing | accounts.sql, accounts.py, Admin.tsx | test_accounts, test_directory_and_competing_admins, product.mjs | Built |
+| Reviewed everyday aliases, compressed public files and landing startup | catalog.py, api.py, product.tsx, Cloud.tsx | test_everyday_names, test_compression_only_for_public_files, product.mjs, Lighthouse | Built |
