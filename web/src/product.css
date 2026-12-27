@@ -412,3 +412,52 @@ section[tabindex='-1']:focus {
 .clarification .end {
   flex-wrap: wrap;
 }
+
+.workspace .plan .draft-question {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  max-height: 25dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  background: white;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.5;
+}
+.draft-question mark,
+.builder .source-link[aria-pressed='true'] {
+  background: #ffdf84;
+  color: #182440;
+  border-radius: 4px;
+}
+.builder .source-link,
+.reply-choices button {
+  min-height: 44px;
+  max-width: 100%;
+  color: var(--blue);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  scroll-margin-top: 28dvh;
+}
+.reply-choices {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 0 16px;
+}
+.reply-choices button {
+  background: #eef4ff;
+  border-radius: 12px;
+  padding: 8px 14px;
+  font-size: 16px;
+  text-decoration: none;
+}

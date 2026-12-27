@@ -1,4 +1,5 @@
 import { useRef, useState, useEffect } from 'react'
+import type { Review } from './Planning'
 import { Plus, ArrowRight, X, Search as Magnifier } from 'lucide-react'
 import {
   api,
@@ -179,6 +180,7 @@ function Search({
 
 function Filter({
   rule: r,
+  origin,
   update,
   remove,
   first = false,
@@ -190,6 +192,7 @@ function Filter({
   children,
 }: {
   rule: Rule
+  origin?: React.ReactNode
   update: (r: Rule) => void
   remove: () => void
   first?: boolean
@@ -220,7 +223,7 @@ function Filter({
       <div className="rule-row">
         <span>{title(r, first)}</span>
         <strong>
-          {label(r)}
+          {origin || label(r)}
           {!first && !r.lab && !timed && !r.exclude && (
             <span className="any-time"> · Any time</span>
           )}
@@ -414,8 +417,46 @@ function Filter({
   )
 }
 
+function Question({
+  review,
+  selected,
+}: {
+  review: Review
+  selected?: string
+}) {
+  const spans = selected ? review.sources[selected] : undefined
+  const box = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    const node = box.current
+    const mark = node?.querySelector('mark')
+    if (node) node.scrollTop = mark ? Math.max(0, mark.offsetTop - 16) : 0
+  }, [spans])
+  let cursor = 0
+  const parts: React.ReactNode[] = []
+  for (const [start, end] of [...(spans || [])].sort((a, b) => a[0] - b[0])) {
+    if (end <= cursor) continue
+    const from = Math.max(start, cursor)
+    parts.push(review.question.slice(cursor, from))
+    parts.push(<mark key={start}>{review.question.slice(from, end)}</mark>)
+    cursor = end
+  }
+  return (
+    <>
+      <p className="draft-question" id="source-question" ref={box}>
+        {parts}
+        {review.question.slice(cursor)}
+      </p>
+      <span className="sr-status" role="status">
+        {spans && 'Question wording is ' +
+          spans.map(([a, b]) => review.question.slice(a, b)).join(', ')}
+      </span>
+    </>
+  )
+}
+
 export function Builder({
   plan: p,
+  review,
   steps,
   change,
   run,
@@ -423,6 +464,7 @@ export function Builder({
   error,
 }: {
   plan: Query
+  review?: Review
   steps?: React.ReactNode
   change: (p: Query) => void
   run: () => void
@@ -431,6 +473,31 @@ export function Builder({
 }) {
   const total = (p.all?.length || 0) + (p.any?.length || 0)
   const [notice, announce] = useState('')
+  const [selected, select] = useState<string>()
+  // Object identity survives removal of a sibling. Editing or moving a rule
+  // breaks the link, so the original wording cannot vouch for the new filter.
+  const original = review?.original
+  function source(path: string, text: string) {
+    if (!review?.sources[path]) return null
+    return (
+      <button
+        type="button"
+        className="source-link"
+        aria-label={'Show wording for ' + text}
+        aria-controls="source-question"
+        aria-pressed={selected === path}
+        onClick={() => select(path)}
+      >
+        {text}
+      </button>
+    )
+  }
+  function origin(rule: Rule, group: 'anchor' | 'all' | 'any') {
+    if (!original) return
+    if (group === 'anchor')
+      return original.anchor === rule && source('anchor', label(rule))
+    return source(group + '.' + original[group]?.indexOf(rule), label(rule))
+  }
   function add(c: Concept, first: boolean) {
     remember(c)
     const rule: Rule = { [c.kind]: c.term }
@@ -456,35 +523,40 @@ export function Builder({
   }
   function age(k: 'min_age' | 'max_age') {
     return (
-      <label>
-        <input
-          type="number"
-          min={0}
-          max={150}
-          aria-label={k === 'min_age' ? 'Minimum age' : 'Maximum age'}
-          placeholder="Any"
-          value={p[k] ?? ''}
-          onChange={(e) =>
-            change({
-              ...p,
-              [k]: e.target.value ? Number(e.target.value) : undefined,
-            })
-          }
-        />{' '}
-        {p[k] != null
-          ? k === 'min_age'
-            ? 'or older'
-            : 'or younger'
-          : k === 'min_age'
-            ? 'Minimum age'
-            : 'Maximum age'}
-      </label>
+      <>
+        {original && original[k] === p[k] && original.anchor === p.anchor &&
+          source(k, k === 'min_age' ? 'Minimum age' : 'Maximum age')}
+        <label>
+          <input
+            type="number"
+            min={0}
+            max={150}
+            aria-label={k === 'min_age' ? 'Minimum age' : 'Maximum age'}
+            placeholder="Any"
+            value={p[k] ?? ''}
+            onChange={(e) =>
+              change({
+                ...p,
+                [k]: e.target.value ? Number(e.target.value) : undefined,
+              })
+            }
+          />{' '}
+          {p[k] != null
+            ? k === 'min_age'
+              ? 'or older'
+              : 'or younger'
+            : k === 'min_age'
+              ? 'Minimum age'
+              : 'Maximum age'}
+        </label>
+      </>
     )
   }
   const invalid =
     p.min_age != null && p.max_age != null && p.min_age > p.max_age
   return (
     <>
+      {review && <Question review={review} selected={selected} />}
       <h1>
         {p.anchor || p.sex || total ? 'Review your plan' : 'Build a plan'}
       </h1>
@@ -499,8 +571,16 @@ export function Builder({
           : 'Choose a medicine to set age and timing at first use.'}
       </p>
       {steps}
+      {review && Object.keys(review.sources).length > 0 && (
+        <small>Select an underlined filter to see the words it came from.</small>
+      )}
       <form
         className="panel builder"
+        onChange={() => select(undefined)}
+        onClick={(event) => {
+          if ((event.target as Element).closest('button:not(.source-link)'))
+            select(undefined)
+        }}
         onKeyDown={(e) => {
           if (
             e.key === 'Enter' &&
@@ -533,6 +613,7 @@ export function Builder({
           {p.anchor && (
             <Filter
               rule={p.anchor}
+              origin={origin(p.anchor, 'anchor')}
               first
               update={(anchor) => change({ ...p, anchor })}
               remove={() => resetDate('remove')}
@@ -540,7 +621,7 @@ export function Builder({
             >
               <div className="rule-row">
                 <span>{ageTitle(p.anchor)}</span>
-                {age('min_age')}
+                <div className="controls">{age('min_age')}</div>
               </div>
             </Filter>
           )}
@@ -567,6 +648,7 @@ export function Builder({
                   return (
                     <Filter
                       rule={r}
+                      origin={origin(r, k)}
                       key={label(r) + i}
                       relative={!!p.anchor}
                       alternative={k === 'any'}
@@ -621,6 +703,7 @@ export function Builder({
               <Plus size={16} />
             </summary>
             <div className="controls">
+              {original && original.sex === p.sex && source('sex','Sex')}
               <select
                 aria-label="Sex"
                 value={p.sex || ''}

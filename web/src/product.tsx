@@ -25,7 +25,7 @@ import {
   type Query,
   type Answer,
 } from './client'
-import { Planning, begin, Steps, fallback } from './Planning'
+import { Planning, begin, Steps, fallback, type Review } from './Planning'
 import { interpret } from './demo'
 import { Builder } from './Builder'
 import { Logbook } from './Logbook'
@@ -182,7 +182,7 @@ function Research({ route }: { route: string }) {
   const [starting, start] = useState(false)
   const [privacy, warn] = useState('')
   const [notice, explain] = useState('')
-  const [review, ready] = useState<{ id: string; steps: string[] }>()
+  const [review, ready] = useState<Review>()
   const id = /^draft\/([a-f0-9-]{36})$/.exec(route)?.[1]
   async function prepare() {
     if (starting) return
@@ -324,18 +324,21 @@ function Research({ route }: { route: string }) {
             id={id}
             onQuestion={write}
             manual={(reason) => edit({}, reason || fallback)}
-            finish={(query, steps) => {
-              revise(query)
-              explain('')
-              ready({ id, steps })
+            finish={(draft) => {
+              revise(draft.original)
+              explain(draft.partial
+                ? 'Incomplete plan. I kept the filters I could check. Compare them with your question and correct anything missing before running.'
+                : '')
+              ready(draft)
             }}
           />
         )}
         {page === 'plan' && (
           <>
-            {(notice || id) && text && <p className="draft-question">{text}</p>}
+            {notice && !id && text && <p className="draft-question">{text}</p>}
             {notice && <p role="status">{notice}</p>}
             <Builder
+              review={id ? review : undefined}
               steps={id && review ? <Steps steps={review.steps} /> : undefined}
               plan={plan}
               change={revise}

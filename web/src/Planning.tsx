@@ -2,6 +2,15 @@ import { useEffect, useState } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { api, remember, type Concept, type Query } from './client'
 
+export type Review = {
+  id: string
+  question: string
+  original: Query
+  steps: string[]
+  sources: Record<string, [number, number][]>
+  partial: boolean
+}
+
 type Draft = {
   state: 'thinking' | 'needs_answer' | 'ready' | 'gave_up'
   id?: string
@@ -12,7 +21,10 @@ type Draft = {
   steps: string[]
   labels?: Concept[]
   plan?: Query
-  reason?: 'screen' | 'offline' | 'name'
+  choices?: string[]
+  sources?: Review['sources']
+  partial?: Query
+  reason?: 'screen' | 'offline' | 'name' | 'unsupported'
 }
 
 export const fallback =
@@ -40,7 +52,7 @@ export function Planning({
   onQuestion,
 }: {
   id: string
-  finish: (plan: Query, steps: string[]) => void
+  finish: (review: Review) => void
   onQuestion: (question: string) => void
   manual: (message?: string) => void
 }) {
@@ -65,17 +77,27 @@ export function Planning({
         }
         if (cancelled) return
         if (current.question) onQuestion(current.question)
-        if (current.state === 'gave_up')
-          return manual(
-            current.id
-              ? fallback
-              : 'This draft is no longer available. Check Earlier questions before running again.',
-          )
-        if (current.state === 'ready' && current.plan) {
+        const plan = current.state === 'ready' ? current.plan : current.partial
+        if (plan && current.question) {
           current.labels?.forEach(remember)
-          finish(current.plan, current.steps)
+          finish({
+            id,
+            question: current.question,
+            original: plan,
+            steps: current.steps,
+            sources: current.sources || {},
+            partial: current.state === 'gave_up',
+          })
           return
         }
+        if (current.state === 'gave_up')
+          return manual(
+            current.reason === 'unsupported'
+              ? 'Only patient counts using the available filters are supported. Try a different question.'
+              : current.id
+                ? fallback
+                : 'This draft is no longer available. Check Earlier questions before running again.',
+          )
         submit(undefined)
         show(current)
       } catch {
@@ -112,6 +134,22 @@ export function Planning({
           }}
         >
           <label htmlFor="reply">{draft.prompt}</label>
+          {!!draft.choices?.length && (
+            <div className="reply-choices" role="group" aria-label="Suggested replies">
+              {draft.choices.map((choice) => (
+                <button
+                  key={choice}
+                  type="button"
+                  onClick={() => {
+                    write('')
+                    submit(choice)
+                  }}
+                >
+                  {choice}
+                </button>
+              ))}
+            </div>
+          )}
           <textarea
             id="reply"
             required
