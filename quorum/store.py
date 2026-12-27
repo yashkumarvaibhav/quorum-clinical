@@ -1,8 +1,8 @@
 """Local operator runtime. No raw source identifiers enter PostgreSQL."""
 
+import hmac
 import os
 import secrets
-import hmac
 from pathlib import Path
 from uuid import uuid4
 

@@ -1,6 +1,8 @@
-from uuid import uuid4
 import secrets
+from uuid import uuid4
+
 import pytest
+
 from quorum.store import connect, initialize, link, secret
 
 
