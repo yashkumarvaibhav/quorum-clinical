@@ -84,13 +84,23 @@ Researchers can use the same docs to run `GET /search?q=insulin`, `POST /questio
 
 ### Ask in plain language
 
-Use normal sign-in with an invited **Researcher**. For an existing installation with accounts, stop the API and run `uv run quorum-api --provision` once as the operator for each hospital. This installs the planning tables and grants without rerunning the brief. Fresh local loads already include them.
+Choose **Researcher** in the demo or sign in as an invited researcher. For an existing installation with accounts, stop the API and run `uv run quorum-api --provision` once as the operator for each hospital. This installs the planning tables and grants without rerunning the brief. Fresh local loads already include them.
 
-Set any of `OPENAI_API_KEY`, `META_MODEL_API_KEY` (Muse) and `GROQ_API_KEY` in the **server process environment** and start `uv run quorum-api`. Missing keys are skipped in that order. With no keys you can still use the examples and **Build a plan**. The shared reviewer demo stays offline for planning.
+Set any of `OPENAI_API_KEY`, `META_MODEL_API_KEY` (Muse) and `GROQ_API_KEY` in the **server process environment** and start `uv run quorum-api`. Missing keys are skipped in that order. With no keys you can still use the examples and **Build a plan**. Use `uv run quorum-api --demo` for reviewers. Each demo sign-in has its own draft access. Reviewers share the demo account’s daily allowance.
 
 Try “How many diabetics have a high HbA1c?” and select **Review plan**. Specify the definition you intend, for example “Type 2 diabetes and above 6 percent”. This is an example research filter. Check the diagnosis, test, comparison and unit before selecting **Run count**. A released answer can block similar questions across the hospital. Reloading the same draft link restores the last server state. Edits in the review form are local until Run.
 
-Use synthetic group questions only. Screened questions, including replies, and reviewed vocabulary matches may go to the configured providers. The server blocks unfamiliar wording conservatively. The manual form is always available. See [planning limits, privacy and tests](docs/reports/planner.md).
+Use synthetic group questions only. The server checks both questions and replies for personal details before sending them to a provider. If a word might be a name, rephrase the question without it. The model sees the screened question, replies, reviewed matches, previous tool calls and plan validation feedback for the current draft. The manual form remains available. See [planning limits and privacy](docs/reports/planner-repair.md).
+
+### Evaluate the planner with real services
+
+After a local synthetic load, set your provider keys in the environment and run this as the local operator.
+
+```sh
+uv run --locked python -m scripts.planner_eval --live
+```
+
+This **can spend money**. It provisions the existing local installation, runs 30 invented cases, and prints per-case timing and pass or failure. The default follows the application’s provider order. To isolate one provider, append `--provider openai`, `--provider muse` or `--provider groq`. For a named hospital append `--hospital UUID`. Evaluation has its own 30 starts per UTC day and shares the ordinary $1 daily and $5 total budget. Allow one full run a day. No question is run against the records. See [cases and scoring](scripts/planner_eval.py).
 
 ### External PostgreSQL
 

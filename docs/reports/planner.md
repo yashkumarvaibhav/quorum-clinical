@@ -1,5 +1,7 @@
 # Plain-language research plans
 
+This is the original implementation report. [Planner repairs and evaluation](planner-repair.md) supersedes the screening, context, timeout, demo and retention details below.
+
 ## Progress
 
 The four-tool planner feeds the existing editable form. The count engine and disclosure rules are unchanged. Verification uses invented records, scripted tool calls and fake HTTP responses. No deployment or live model requests.
