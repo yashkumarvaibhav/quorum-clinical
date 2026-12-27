@@ -1,0 +1,78 @@
+"""Simulated completions for the existing evaluation. No model or answer key in the product."""
+
+from copy import deepcopy
+
+from quorum.evidence import BY_ID, KINDS
+
+# In anchor, required, alternative order. Age and sex are separate excerpts.
+EXCERPTS = [
+    ["asthma"],
+    ["received albuterol"],
+    ["smoking status on file"],
+    ["smoke tobacco daily"],
+    ["anemia"],
+    ["hypertension", "asthma"],
+    ["insulin", "lisinopril"],
+    ["asthmatics", "never received albuterol"],
+    ["hemoglobin below 11 g/dL"],
+    ["hemoglobin A1c at least 7.2%"],
+    ["latest BMI exceeded 28"],
+    ["LDL above 130 mg/dL"],
+    ["at least three hemoglobin tests"],
+    ["insulin prescribed twice or more"],
+    ["first insulin prescription"],
+    ["first diagnosis of hypertension"],
+    ["first took metformin"],
+    ["first metformin use", "anemia"],
+    ["first insulin prescription", "asthma before their first insulin prescription"],
+    ["first metformin", "BMI test on the same day as first metformin"],
+    ["starting insulin", "hemoglobin below 12 within 14 days after starting insulin"],
+    ["starting metformin", "insulin on or after starting metformin"],
+    [
+        "first metformin use",
+        "at least two HbA1c readings above 7% within 60 days after starting metformin",
+    ],
+    ["hemoglobin below 12", "HbA1c above 6.8%"],
+    [["dangerously low hemoglobin", "Below 9 g/dL"]],
+    ["daily tobacco smoking"],
+    ["first lisinopril use"],
+]
+
+
+def plain(plan, excerpts, age=None, sex=None):
+    raw = deepcopy(plan)
+    events = (
+        ([raw["anchor"]] if "anchor" in raw else [])
+        + raw.get("all", [])
+        + raw.get("any", [])
+    )
+    for e, words in zip(events, excerpts, strict=True):
+        k = next(iter(KINDS & e.keys()))
+        e[k] = BY_ID[k, e[k]]["name"]
+        e.pop("unit", None)
+        e["words"] = words
+    if "sex" in raw:
+        raw["sex_words"] = sex
+    if "min_age" in raw or "max_age" in raw:
+        raw["age_words"] = age
+    return raw
+
+
+def example(case):
+    from scripts.planner_eval import CASES
+
+    i = CASES.index(case)
+    age = {
+        14: "under 40",
+        15: "aged 45 to 60",
+        16: "older than 65",
+        17: "adults",
+        22: "under 40",
+        26: "Age 70 or older",
+    }.get(i)
+    return plain(
+        case.expected,
+        EXCERPTS[i],
+        age,
+        "women" if case.expected.get("sex") == "F" else "men",
+    )

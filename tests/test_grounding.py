@@ -1,13 +1,12 @@
 """Change one fact at a time in a plan. Tests never need an AI service."""
 
-from copy import deepcopy
-
 import pytest
 
 from quorum import planner
-from quorum.grounding import validate
-from quorum.plan import BRIEF, Plan
+from quorum.evidence import check_draft
+from quorum.plan import BRIEF
 from scripts.planner_eval import CASES
+from tests.draft_examples import example, plain
 
 
 @pytest.mark.parametrize("case", CASES[:27], ids=range(1, 28))
@@ -15,7 +14,9 @@ def test_requested_plan_is_possible(case):
     assert planner.screen(case.question)
     if case.reply:
         assert planner.screen(case.reply, reply=True)
-    assert not validate(case.question + "\n" + case.reply, Plan.parse(case.expected))
+    result = check_draft(case.question + "\n" + case.reply, example(case))
+    assert not result.errors
+    assert result.plan == case.expected
 
 
 @pytest.mark.parametrize(
@@ -38,7 +39,7 @@ def test_requested_plan_is_possible(case):
 )
 def test_changed_or_dropped_filter(field, value):
     case = CASES[22]
-    plan = deepcopy(case.expected)
+    plan = example(case)
     event = plan if field in ("sex", "min_age", "max_age") else plan["all"][0]
     if value is None:
         del event[field]
@@ -99,14 +100,25 @@ def test_changed_or_dropped_filter(field, value):
 )
 def test_unfaithful_plan_never_ready(question, plan):
     data = {"question": question, "steps": [], "matches": planner.REVIEWED}
-    assert planner.check(data, plan) != "ready"
+    count = len(plan.get("all", [])) + int("anchor" in plan)
+    quoted = plain(plan, [question] * count, question, question)
+    assert planner.check(data, quoted) != "ready"
     assert "plan" not in data
 
 
 def test_brief_still_parses():
     q = "How many patients aged 18 or over when they started metformin, with type 2 diabetes, had at least one HbA1c above 5.7% after their first metformin date?"
     assert planner.screen(q)
-    assert not validate(q, Plan.parse(BRIEF))
+    raw = plain(
+        BRIEF,
+        [
+            "started metformin",
+            "type 2 diabetes",
+            "at least one HbA1c above 5.7% after their first metformin date",
+        ],
+        "aged 18 or over",
+    )
+    assert not check_draft(q, raw).errors
 
 
 @pytest.mark.parametrize(
@@ -127,10 +139,10 @@ def test_ordinary_words_need_no_dictionary(question):
 
 
 def test_unknown_condition_cannot_disappear_from_pair():
-    assert validate(
+    assert check_draft(
         "How many have asthma and anxiety?",
-        Plan.parse({"all": [{"diagnosis": "195967001"}]}),
-    )
+        {"all": [{"diagnosis": "asthma", "words": "asthma"}]},
+    ).errors
 
 
 def test_unit_mismatch_requires_clarification():
@@ -139,5 +151,93 @@ def test_unit_mismatch_requires_clarification():
         "steps": [],
         "matches": planner.REVIEWED,
     }
-    assert planner.check(data, CASES[8].expected) == "thinking"
-    assert "unit" in data["trace"][0][2]["errors"][0]
+    assert (
+        planner.check(data, plain(CASES[8].expected, ["hemoglobin below 11 mg/dL"]))
+        == "thinking"
+    )
+    assert "unit" in data["feedback"]["errors"][0]
+
+
+@pytest.mark.parametrize(
+    "words", ["metformin", "take insulin", "", None, "insul", ["insulin", "yesterday"]]
+)
+def test_exact_event_words_required(words):
+    result = check_draft(
+        "Count those taking insulin", {"all": [{"drug": "insulin", "words": words}]}
+    )
+    assert result.errors and not result.plan and not result.sources
+
+
+def test_repair_points_to_similar_reviewed_names():
+    data = {"question": "How many people have hypertension?", "steps": []}
+    assert (
+        planner.check(
+            data, {"all": [{"diagnosis": "hypertensoin", "words": "hypertension"}]}
+        )
+        == "thinking"
+    )
+    feedback = data["feedback"]
+    assert "all[0]: unknown diagnosis" in feedback["errors"][0]
+    assert "hypertension" in feedback["errors"][0].lower()
+    assert "hypertensoin" not in str(feedback)
+
+
+def test_spelled_window_and_repetition():
+    words = "two HbA1c tests above 6% within three weeks after insulin"
+    raw = {
+        "anchor": {"drug": "insulin", "words": "insulin"},
+        "all": [
+            {
+                "lab": "HbA1c",
+                "op": ">",
+                "value": 6,
+                "min_count": 2,
+                "within_days": 21,
+                "when": "after",
+                "words": words,
+            }
+        ],
+    }
+    result = check_draft("Count people with " + words, raw)
+    assert not result.errors and result.plan["all"][0]["unit"] == "%"
+    raw["all"][0]["within_days"] = 3
+    assert check_draft(words, raw).errors
+
+
+def test_lost_number_even_with_window_and_repeated_value():
+    case = CASES[20]
+    for extra in (" and 49", " and 12"):
+        assert check_draft(case.question + extra, example(case)).errors
+
+
+def test_reject_clipped_conflicting_unit_and_invented_group():
+    raw = {
+        "all": [
+            {
+                "lab": "hemoglobin",
+                "op": "<",
+                "value": "11",
+                "words": "hemoglobin below 11",
+            }
+        ]
+    }
+    assert check_draft("Count hemoglobin below 11 mg/dL", raw).errors
+    raw = {"any": [{"drug": d, "words": d} for d in ("insulin", "metformin")]}
+    assert check_draft("Count patients on insulin and metformin", raw).errors
+
+
+def test_no_suggested_limits_or_unscreened_choices():
+    for topic, (prompt, choices) in planner.PROMPTS.items():
+        data = {"question": "How many have asthma?"}
+        assert (
+            planner.interpret(
+                data,
+                '{"action":"ask","topic":"'
+                + topic
+                + '","question":"above 75?","choices":["above 75"]}',
+            )
+            == "needs_answer"
+        )
+        assert data["prompt"] == prompt and data["choices"] == choices
+        assert choices and all(planner.screen(c, reply=True) == c for c in choices)
+        assert not any(ch.isdigit() for ch in prompt + " ".join(choices))

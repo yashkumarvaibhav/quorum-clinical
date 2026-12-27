@@ -14,6 +14,7 @@ from quorum import load, planner
 from quorum.access import provision, reader, reader_url
 from quorum.accounts import bootstrap
 from quorum.store import connect
+from tests.draft_examples import example, plain
 from tests.test_accounts import Client, join, run
 from tests.test_questions import generate
 
@@ -26,24 +27,15 @@ PLAN = {
 }
 
 
-def tool(action, **args):
-    return {"function": {"name": action, "arguments": json.dumps(args)}}
-
-
-def response(*calls):
+def response(action, **args):
     return {
         "usage": {"prompt_tokens": 900, "completion_tokens": 100},
-        "choices": [
-            {"message": {"content": "untrusted text", "tool_calls": list(calls)}}
-        ],
+        "choices": [{"message": {"content": json.dumps(dict(action=action, **args))}}],
     }
 
 
-ASK = response(tool("ask_back", topic="threshold"))
-SEARCH = response(
-    tool("search_terms", name="diabetes"), tool("search_terms", name="HbA1c")
-)
-READY = response(tool("check_plan", plan=PLAN))
+ASK = response("ask", topic="threshold")
+READY = response("plan", plan=plain(PLAN, ["diabetics", ["HbA1c", "above 6 percent"]]))
 
 
 @pytest.fixture(scope="module")
@@ -133,7 +125,7 @@ def test_review_restart_and_run_once(site, user, fake):
     key, admin = site
     queue, sent = fake
     before = ledger(key)
-    queue.extend([ASK, SEARCH, READY])
+    queue.extend([ASK, READY])
     d = start(user)
     assert d["state"] == "thinking"
     path = "/drafts/" + d["id"]
@@ -162,22 +154,22 @@ def test_review_restart_and_run_once(site, user, fake):
                 )
             )
         assert len(sent) == 2
-        thinking = second.call(path)
-        assert "HbA1c" in " ".join(thinking["steps"])
-        ready = step(second, thinking)
+        ready = second.call(path)
+        assert "HbA1c" in " ".join(ready["steps"])
         assert ready["state"] == "ready" and ready["plan"] == PLAN
     assert user.call(path) == ready and user.call("/history")["items"] == []
     assert ledger(key) == before
-    assert len(sent) == 3
+    assert len(sent) == 2
     for _, body in sent:
         context = json.loads(body["messages"][1]["content"])
-        assert set(context) == {"question", "search_results"}
-        assert len(body["tools"]) == 4
-        assert "untrusted text" not in str(body)
-        assert all(
-            set(m) <= {"kind", "term", "name", "unit"}
-            for m in context["search_results"]
-        )
+        assert set(context) <= {"question", "clarifications"}
+        assert body["response_format"] == {"type": "json_object"}
+        assert "tools" not in body and "untrusted text" not in str(body)
+    assert context["clarifications"] == [waiting["prompt"]]
+    assert [ready["question"][a:b] for a, b in ready["sources"]["all.1"]] == [
+        "HbA1c",
+        "above 6 percent",
+    ]
     endpoint = "/questions?draft=" + d["id"]
     other.call(endpoint, PLAN, 409)
     user.call(endpoint, PLAN)
@@ -217,7 +209,7 @@ def test_screen_and_offline(site, user, fake, monkeypatch):
 
 def test_failures_and_limits(user, fake):
     queue, sent = fake
-    queue.extend([TimeoutError(), {}, response(tool("run"))])
+    queue.extend([TimeoutError(), {}, response("run")])
     d = start(user)
     for _ in range(3):
         d = step(user, d)
@@ -229,19 +221,34 @@ def test_failures_and_limits(user, fake):
         assert d["state"] == "needs_answer"
         d = step(user, d, "above 6%")
     assert d["state"] == "gave_up"
-    queue.extend([READY] * 6)  # valid shape, but no vocabulary search
-    d = start(user)
-    for _ in range(6):
+    queue.extend(
+        [
+            response(
+                "plan",
+                plan={
+                    "all": [
+                        {"drug": "insulin", "words": "insulin"},
+                        {"lab": "unknown", "words": "missing"},
+                    ]
+                },
+            )
+        ]
+        * 3
+    )
+    d = start(user, "How many took insulin and had a lab test?")
+    for _ in range(3):
         d = step(user, d)
-    assert d["state"] == "gave_up" and d["revision"] == 6
-    queue.append(response(tool("decline")))
-    assert step(user, start(user))["state"] == "gave_up"
+    assert d["state"] == "gave_up" and d["revision"] == 3
+    assert d["partial"] == {"all": [{"drug": "insulin"}]} and "plan" not in d
+    assert user.call("/drafts/" + d["id"]) == d
+    queue.append(response("decline"))
+    assert step(user, start(user))["reason"] == "unsupported"
     d = start(user)
     with connect() as db:
         db.execute(
             "UPDATE quorum_private.drafts SET deadline=now() WHERE id=%s", (d["id"],)
         )
-    assert step(user, d)["state"] == "gave_up" and len(sent) == 14
+    assert step(user, d)["state"] == "gave_up" and len(sent) == 11
     assert user.call("/history")["items"] == []
 
 
@@ -285,9 +292,8 @@ def test_deadline_interrupts_slow_service(monkeypatch):
 
 def test_fallback_recovers_without_replaying_service_messages(user, fake):
     queue, sent = fake
-    queue.extend([429, SEARCH, READY, READY])
+    queue.extend([429, READY, READY])
     d = step(user, start(user))
-    d = step(user, d)
     waiting = step(user, d)
     # Even a well-formed, correctly grounded plan cannot invent a cutoff.
     assert waiting["state"] == "needs_answer"
@@ -295,21 +301,30 @@ def test_fallback_recovers_without_replaying_service_messages(user, fake):
     assert ready["state"] == "ready"
     assert [item[0] for item in sent] == [planner.SERVICES[0].model] + [
         planner.SERVICES[1].model
-    ] * 3
+    ] * 2
     assert "unavailable" not in str(sent[-1][1])
     assert "untrusted text" not in str(sent[-1][1])
 
 
-def test_invalid_unit_and_tool_arguments():
+def test_invalid_unit_and_duplicate_arguments():
     data = {"question": "how many patients had hba1c above 6%", "steps": []}
-    planner.lookup(data, "HbA1c")
-    bad = {"all": [{**PLAN["all"][1], "unit": "kg"}]}
-    assert planner.apply_tools(data, [tool("check_plan", plan=bad)]) == "thinking"
-    assert "plan" not in data
-    duplicate = tool("check_plan")
-    duplicate["function"]["arguments"] = '{"plan":{},"plan":{}}'
-    with pytest.raises(ValueError):
-        planner.apply_tools(data, [duplicate])
+    bad = {
+        "all": [
+            {
+                "lab": "HbA1c",
+                "words": "hba1c above 6%",
+                "op": ">",
+                "value": "6",
+                "unit": "kg",
+            }
+        ]
+    }
+    assert planner.check(data, bad) == "thinking"
+    assert "plan" not in data and "unit" in data["feedback"]["errors"][0]
+    assert (
+        planner.interpret(data, '{"action":"plan","plan":{},"plan":{}}') == "thinking"
+    )
+    assert "duplicate" in data["feedback"]["errors"][0]
 
 
 def test_outbound_fields_are_checked_again(fake):
@@ -321,42 +336,38 @@ def test_outbound_fields_are_checked_again(fake):
     assert not fake[1]
 
 
-def test_tool_repair_context_is_per_question(user, fake):
+def test_repair_context_is_per_question(user, fake):
     queue, sent = fake
-    bad = {"anchor": {"drug": "insulin"}, "sex": "F", "min_age": 18, "max_age": 80}
+    bad = {
+        "anchor": {"drug": "insulin", "words": "insulin"},
+        "sex": "F",
+        "min_age": 18,
+        "max_age": 80,
+        "other": "untrusted text",
+    }
     queue.extend(
         [
-            response(tool("search_terms", name="insulin")),
-            response(tool("check_plan", plan=bad)),
-            response(tool("check_plan", plan={"all": [{"drug": "insulin"}]})),
+            response("plan", plan=bad),
+            response("plan", plan={"all": [{"drug": "insulin", "words": "insulin"}]}),
             ASK,
         ]
     )
-    d = start(user, "How many people took insulin?")
-    for _ in range(3):
-        d = step(user, d)
-    assert d["state"] == "ready"
-    messages = sent[2][1]["messages"]
-    assert [msg["role"] for msg in messages[2:]] == [
-        "assistant",
-        "tool",
-        "assistant",
-        "tool",
-    ]
-    assert json.loads(messages[4]["tool_calls"][0]["function"]["arguments"]) == {
-        "plan": bad
-    }
+    d = step(user, start(user, "How many people took insulin?"))
+    assert step(user, d)["state"] == "ready"
+    messages = sent[1][1]["messages"]
+    check = json.loads(messages[1]["content"])["check"]
+    assert check["attempt"] == {k: v for k, v in bad.items() if k != "other"}
     for key in ("sex", "min_age", "max_age", "anchor"):
-        assert key in messages[5]["content"]
+        assert key in str(check["errors"])
     assert "untrusted text" not in str(messages)
     step(user, start(user))
-    assert len(sent[-1][1]["messages"]) == 2
+    assert "check" not in json.loads(sent[-1][1]["messages"][1]["content"])
 
 
 def test_custom_question_and_ambiguous_names(user, fake):
     queue, sent = fake
     prompt = "Should I use daily tobacco use to define a smoker?"
-    queue.append(response(tool("ask_back", question=prompt)))
+    queue.append(response("ask", topic="smoking"))
     uncertain = start(user, "Count patients like Jordan taking aspirin")
     assert uncertain["state"] == "needs_answer" and "id" not in uncertain and not sent
     d = step(user, start(user, "How many smokers do we have?"))
@@ -402,26 +413,10 @@ def test_benchmark_uses_drafts_only(site, fake):
         if isinstance(case.expected, str):
             continue
         if case.reply:
-            queue.append(
-                response(tool("ask_back", question="Which definition should I use?"))
-            )
-        p = case.expected
-        events = (
-            p.get("all", [])
-            + p.get("any", [])
-            + ([p["anchor"]] if "anchor" in p else [])
-        )
-        terms = [
-            next(e[k] for k in ("lab", "diagnosis", "drug") if k in e) for e in events
-        ]
-        queue.extend(
-            [
-                response(*(tool("search_terms", name=term) for term in terms)),
-                response(tool("check_plan", plan=p)),
-            ]
-        )
+            queue.append(response("ask", topic="condition"))
+        queue.append(response("plan", plan=example(case)))
     assert asyncio.run(evaluate(site[0]))
-    assert len(sent) == 57 and not queue and ledger(site[0]) == before
+    assert len(sent) == 30 and not queue and ledger(site[0]) == before
 
     with connect() as db:
         assert db.execute(
@@ -432,7 +427,7 @@ def test_benchmark_uses_drafts_only(site, fake):
         ).fetchone() == (0,)
         assert db.execute(
             "SELECT count(*) FROM quorum_private.ai_spend s JOIN quorum_private.drafts d ON s.draft=d.id WHERE d.evaluation"
-        ).fetchone() == (57,)
+        ).fetchone() == (30,)
 
 
 def test_muse_deadline_reaches_transport(monkeypatch):
@@ -462,3 +457,41 @@ def test_muse_deadline_reaches_transport(monkeypatch):
                 )
             )
     assert received == [13, 4]
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "What is the average BMI?",
+        "What share have asthma?",
+        "What percentage of people have diabetes?",
+        "How many people died with asthma?",
+        "How many people live in this city?",
+        "How many stopped taking insulin?",
+    ],
+)
+def test_unsupported_question_declined(user, fake, question):
+    draft = step(user, start(user, question))
+    assert draft["state"] == "gave_up" and draft["reason"] == "unsupported"
+    assert "partial" not in draft and not fake[1]
+
+
+def test_partial_after_repairs_is_editable_and_single_use(user, fake):
+    queue, sent = fake
+    queue.extend(
+        [response("plan", plan={"all": [{"diagnosis": "asthma", "words": "asthma"}]})]
+        * 3
+    )
+    draft = start(user, "Count patients with asthma and hypertension")
+    for _ in range(3):
+        draft = step(user, draft)
+    assert len(sent) == 3 and draft["state"] == "gave_up"
+    assert "plan" not in draft and draft["partial"] == {
+        "all": [{"diagnosis": "195967001"}]
+    }
+    assert not user.call("/history")["items"]
+    endpoint = "/questions?draft=" + draft["id"]
+    corrected = {"all": [*draft["partial"]["all"], {"diagnosis": "59621000"}]}
+    user.call(endpoint, corrected)
+    user.call(endpoint, corrected, 409)
+    assert len(user.call("/history")["items"]) == 1

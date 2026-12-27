@@ -58,7 +58,7 @@ BEGIN
     IF NOT FOUND THEN RETURN NULL; END IF;
     IF d.state='thinking' AND d.deadline<=clock_timestamp() THEN
         UPDATE quorum_private.drafts SET state='gave_up',pending=false,revision=revision+1,
-          data=jsonb_build_object('steps',data->'steps','question',data->'question')
+          data=data - ARRAY['feedback','topics','choices','prompt','trace']
           WHERE id=which RETURNING * INTO d;
     END IF;
     RETURN jsonb_build_object('state',d.state,'revision',d.revision,'pending',d.pending,
@@ -85,7 +85,7 @@ BEGIN
             + CASE WHEN today=trial_day THEN trial_micros ELSE 0 END >1000000
         FROM quorum_private.ai_spend) THEN
         UPDATE quorum_private.drafts SET state='gave_up',revision=revision+1,
-            data=jsonb_build_object('steps',data->'steps','question',data->'question') WHERE id=which;
+            data=data - ARRAY['feedback','topics','choices','prompt','trace'] WHERE id=which;
         RETURN NULL;
     END IF;
     UPDATE quorum_private.drafts SET revision=revision+1,state='thinking',pending=true,
@@ -106,7 +106,7 @@ BEGIN
         UPDATE quorum_private.ai_spend SET micros=cost WHERE draft=which AND revision=expected;
         IF expected>=6 AND next_state<>'ready' THEN next_state := 'gave_up'; END IF;
         UPDATE quorum_private.drafts SET pending=false,state=next_state,
-            data=CASE WHEN next_state='gave_up' THEN jsonb_build_object('steps',body->'steps','question',body->'question') ELSE body END,
+            data=CASE WHEN next_state='gave_up' THEN body - ARRAY['feedback','topics','choices','prompt','trace'] ELSE body END,
             remaining=deadline-clock_timestamp(),
             deadline=CASE WHEN next_state='thinking' THEN deadline END
             WHERE id=which;
@@ -119,7 +119,8 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 DECLARE a quorum_private.accounts := quorum_private.authorize(token,'researcher');
 BEGIN
     UPDATE quorum_private.drafts SET used=true,data='{}'::jsonb
-        WHERE id=which AND hospital=a.hospital AND owner=a.id AND (NOT a.demo OR demo_session=token) AND state='ready' AND NOT used AND NOT evaluation;
+        WHERE id=which AND hospital=a.hospital AND owner=a.id AND (NOT a.demo OR demo_session=token) AND (state='ready' OR (state='gave_up' AND data ? 'partial'))
+          AND NOT used AND NOT evaluation;
     RETURN FOUND;
 END $$;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA quorum_api FROM PUBLIC;

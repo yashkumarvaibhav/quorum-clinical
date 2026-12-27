@@ -10,8 +10,9 @@ from uuid import uuid4
 from quorum import load, planner
 from quorum.accounts import bootstrap
 from quorum.plan import BRIEF
+from tests.draft_examples import plain
 from tests.test_accounts import run
-from tests.test_planner import ASK, READY, SEARCH, response, tool
+from tests.test_planner import ASK, READY, response
 from tests.test_questions import generate, save
 
 
@@ -19,20 +20,53 @@ async def fake_service(service, body):
     import json
 
     question = json.loads(body["messages"][1]["content"])
-    if "adults" in question["question"]:
-        if question["search_results"]:
-            return response(tool("check_plan", plan=BRIEF))
+    q = question["question"]
+    if "asthma" in q:
         return response(
-            *(
-                tool("search_terms", name=name)
-                for name in ("metformin", "diabetes", "HbA1c")
+            "plan",
+            plan={
+                "all": [
+                    {"diagnosis": "asthma", "words": "asthma"},
+                    {"drug": "absent", "words": "other"},
+                ]
+            },
+        )
+    if "women" in q:
+        if "\n" not in q:
+            return response(
+                "ask",
+                topic="timing",
+                choices=["above 123"],
+                question="Use a threshold of 123?",
             )
+        return response(
+            "plan",
+            plan={
+                "sex": "F",
+                "sex_words": "women",
+                "all": [
+                    {"lab": "HbA1c", "latest": True, "words": ["HbA1c", "Latest only"]}
+                ],
+            },
+        )
+    if "adults" in question["question"]:
+        return response(
+            "plan",
+            plan=plain(
+                BRIEF,
+                [
+                    "starting metformin",
+                    "type 2 diabetes",
+                    "HbA1c above 5.7% after starting metformin",
+                ],
+                "adults",
+            ),
         )
     if "insulin" in question["question"]:
         raise TimeoutError
     if "\n" not in question["question"]:
         return ASK
-    return READY if question["search_results"] else SEARCH
+    return READY
 
 
 def check(folder):

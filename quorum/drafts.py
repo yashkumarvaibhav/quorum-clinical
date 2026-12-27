@@ -40,9 +40,16 @@ def view(which, row):
     if data.get("question"):
         result.update(question=data["question"])
     if row["state"] == "needs_answer":
-        result.update(prompt=data["prompt"])
-    if row["state"] == "ready":
-        result.update(plan=data["plan"], labels=data.get("matches", []))
+        result.update(prompt=data["prompt"], choices=data.get("choices", []))
+    if row["state"] == "gave_up" and "reason" in data:
+        result["reason"] = data["reason"]
+    if row["state"] == "ready" or (row["state"] == "gave_up" and "partial" in data):
+        key = "plan" if row["state"] == "ready" else "partial"
+        result.update(
+            {key: data[key]},
+            labels=data.get("matches", []),
+            sources=data.get("sources", {}),
+        )
     return result
 
 
@@ -81,7 +88,7 @@ def install_drafts(app):
             if problem == "name":
                 current = read(which, request)
                 if current["state"] == "needs_answer":
-                    current.update(prompt=REPHRASE)
+                    current.update(prompt=REPHRASE, choices=[])
                 return current
             if problem:
                 reply = ""
