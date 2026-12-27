@@ -44,7 +44,7 @@ def request(port, name, gate=None):
             "POST",
             "/questions",
             json.dumps(cases[name]),
-            {"Content-Type": "application/json"},
+            {"Content-Type": "application/json", "Cookie": cookie},
         )
         response = conn.getresponse()
         answer = json.loads(response.read())
@@ -94,10 +94,19 @@ if __name__ == "__main__":
         raise SystemExit(
             "Set QUORUM_HOME to an isolated, loaded synthetic database and unset external database URLs."
         )
-    with Server(UUID(int=0), 0) as app:
+    with Server(UUID(int=0), 0, demo=True) as app:
         thread = Thread(target=app.serve_forever)
         thread.start()
         try:
+            conn = HTTPConnection("127.0.0.1", app.server_port)
+            conn.request(
+                "POST",
+                "/demo",
+                json.dumps({"role": "researcher"}),
+                {"Content-Type": "application/json"},
+            )
+            cookie = conn.getresponse().getheader("Set-Cookie").split(";")[0]
+            conn.close()
             measure(app.server_port)
         finally:
             app.shutdown()

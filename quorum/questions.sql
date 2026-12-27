@@ -29,6 +29,9 @@ CREATE TABLE IF NOT EXISTS quorum_private.decisions (
     difference integer
 );
 
+ALTER TABLE quorum_private.decisions ADD COLUMN IF NOT EXISTS actor uuid;
+ALTER TABLE quorum_private.decisions ADD COLUMN IF NOT EXISTS seq bigint GENERATED ALWAYS AS IDENTITY;
+
 -- Only site-level coverage flags may accompany released counts.
 CREATE TABLE IF NOT EXISTS quorum_private.gaps (
     hospital uuid REFERENCES quorum_private.sites,
@@ -69,7 +72,9 @@ SELECT coalesce(jsonb_agg(notice ORDER BY notice),'[]') FROM notices
 $$;
 
 -- Hold the shared publication lock for both reads. Serialize only the decision.
-CREATE OR REPLACE FUNCTION quorum_private.decide(site uuid,p jsonb,origin text,expected uuid[] DEFAULT NULL)
+DROP FUNCTION IF EXISTS quorum_api.ask(jsonb);
+DROP FUNCTION IF EXISTS quorum_private.decide(uuid,jsonb,text,uuid[]);
+CREATE OR REPLACE FUNCTION quorum_private.decide(site uuid,p jsonb,origin text,expected uuid[] DEFAULT NULL,requester uuid DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql AS $$
 DECLARE
     ids uuid[] := quorum_private.cohort(site,p);
@@ -114,26 +119,14 @@ BEGIN
             INSERT INTO quorum_private.releases(hospital,members) VALUES(site,ids) RETURNING id INTO reference_id;
         END IF;
     END IF;
-    INSERT INTO quorum_private.decisions(hospital,snapshot,source,plan,reason,release_id,difference)
-      SELECT site,snapshot_digest,origin,p,outcome,reference_id,changed FROM quorum_private.sites WHERE hospital=site;
+    INSERT INTO quorum_private.decisions(hospital,snapshot,source,plan,reason,release_id,difference,actor)
+      SELECT site,snapshot_digest,origin,p,outcome,reference_id,changed,requester FROM quorum_private.sites WHERE hospital=site;
     IF outcome='membership_mismatch' THEN RETURN '{"status":"unavailable"}'; END IF;
     IF outcome<>'released' THEN RETURN '{"status":"refused","reason":"Privacy rules prevent release."}'; END IF;
     RETURN jsonb_build_object('status','released','count',n,'verified',true,
         'limitations',quorum_private.coverage(site,p));
 END $$;
 
-CREATE OR REPLACE FUNCTION quorum_api.ask(p jsonb) RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
-DECLARE site uuid;
-BEGIN
-    IF current_setting('transaction_isolation') <> 'read committed' THEN
-        RAISE EXCEPTION 'Require read committed';
-    END IF;
-    -- A shared publication lock keeps DDL and snapshot swaps out of a query.
-    PERFORM pg_advisory_xact_lock_shared(hashtext('quorum.publish'));
-    SELECT hospital INTO STRICT site FROM quorum_private.readers WHERE login=session_user;
-    RETURN quorum_private.decide(site,p,'api');
-END $$;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA quorum_private FROM PUBLIC;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA quorum_api FROM PUBLIC;
 REVOKE ALL ON ALL TABLES IN SCHEMA quorum_private FROM PUBLIC;

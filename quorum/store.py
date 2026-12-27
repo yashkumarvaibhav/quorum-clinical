@@ -49,7 +49,7 @@ def initialize(db, hospital, key):
     db.execute("SET LOCAL DateStyle = 'ISO, YMD'")
     db.execute("SELECT pg_advisory_xact_lock(hashtext('quorum.publish'))")
     db.execute(Path(__file__).with_name("schema.sql").read_text())
-    for name in ("indexes.sql", "count.sql", "questions.sql"):
+    for name in ("indexes.sql", "count.sql", "questions.sql", "accounts.sql"):
         db.execute(Path(__file__).with_name(name).read_text())
     tag = fingerprint(key, hospital, b"key-check", "")
     db.execute(

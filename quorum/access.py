@@ -1,4 +1,4 @@
-"""Separate operator provisioning from the connection used to answer questions."""
+"""Provision separate, hospital-bound logins for each trust boundary."""
 
 import os
 from contextlib import contextmanager
@@ -9,9 +9,21 @@ from psycopg.types.json import Jsonb
 
 from .store import connect, home
 
+COMMON = (
+    "identity(bytea,text)",
+    "logout(bytea)",
+    "ask(bytea,jsonb)",
+    "logbook(bytea,boolean,bigint)",
+)
+GRANTS = {
+    "reader": COMMON + ("invite(bytea,text,text,bytea)", "block(bytea,text,boolean)"),
+    "auth": ("attempt(text)", "complete(text,bytea,bytea)", "accept(bytea,bytea)"),
+    "demo": COMMON + ("demo(text,bytea)",),
+}
 
-def login(site):
-    return "quorum_reader_" + site.hex
+
+def login(site, mode="reader"):
+    return f"quorum_{mode}_{site.hex}"
 
 
 def provision(site):
@@ -20,30 +32,50 @@ def provision(site):
 
 
 def grant_reader(db, site):
-    role = login(site)
     db.execute("SET LOCAL search_path=pg_catalog,pg_temp")
     db.execute("SELECT pg_advisory_xact_lock(hashtext('quorum.publish'))")
     if not db.execute(
-        "SELECT FROM quorum_private.sites WHERE hospital=%s AND snapshot_digest IS NOT NULL",
+        "SELECT 1 FROM quorum_private.sites WHERE hospital=%s AND snapshot_digest IS NOT NULL",
         (site,),
-    ).fetchall():
+    ).fetchone():
         raise ValueError("load the hospital first")
-    saved = db.execute(
-        "SELECT hospital FROM quorum_private.readers WHERE login=%s", (role,)
-    ).fetchone()
-    if saved is None:
-        # Refuse a name collision with an unrelated, potentially privileged role.
+    for mode, grants in GRANTS.items():
+        # Demo login exists only in the local synthetic installation.
+        if mode == "demo" and os.getenv("DATABASE_URL"):
+            continue
+        role = login(site, mode)
+        saved = db.execute(
+            "SELECT hospital FROM quorum_private.readers WHERE login=%s", (role,)
+        ).fetchone()
+        if saved is None:
+            db.execute(
+                sql.SQL("CREATE ROLE {} LOGIN NOINHERIT").format(sql.Identifier(role))
+            )
+            db.execute(
+                "INSERT INTO quorum_private.readers VALUES (%s,%s)", (role, site)
+            )
+        elif saved != (site,):
+            raise ValueError("wrong site")
         db.execute(
-            sql.SQL("CREATE ROLE {} LOGIN NOINHERIT").format(sql.Identifier(role))
+            sql.SQL("GRANT USAGE ON SCHEMA quorum_api TO {}").format(
+                sql.Identifier(role)
+            )
         )
-        db.execute("INSERT INTO quorum_private.readers VALUES (%s,%s)", (role, site))
-    elif saved != (site,):
-        raise ValueError("wrong site")
-    for grant in (
-        "GRANT USAGE ON SCHEMA quorum_api TO {}",
-        "GRANT EXECUTE ON FUNCTION quorum_api.ask(jsonb) TO {}",
-    ):
-        db.execute(sql.SQL(grant).format(sql.Identifier(role)))
+        for signature in grants:
+            db.execute(
+                sql.SQL("GRANT EXECUTE ON FUNCTION quorum_api.{} TO {}").format(
+                    sql.SQL(signature), sql.Identifier(role)
+                )
+            )
+        if mode == "demo":
+            db.execute(
+                """
+                INSERT INTO quorum_private.accounts(hospital,role,email,demo)
+                SELECT %s,r,'Demo '||r,true FROM unnest(ARRAY['researcher','manager','officer','admin']) r
+                ON CONFLICT DO NOTHING
+            """,
+                (site,),
+            )
 
 
 def reader_url():
@@ -58,9 +90,10 @@ def reader_url():
 
 
 @contextmanager
-def reader(url, site):
-    # A new backend login, never SET ROLE from the operator connection.
-    with psycopg.connect(url, user=login(site), connect_timeout=5) as db:
+def reader(url, site, mode="reader"):
+    if mode == "auth":
+        url = os.getenv("QUORUM_AUTH_DATABASE_URL") or url
+    with psycopg.connect(url, user=login(site, mode), connect_timeout=5) as db:
         db.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
         db.execute("SET LOCAL search_path=pg_catalog,pg_temp")
         db.execute("SET LOCAL statement_timeout='30s'")
@@ -70,18 +103,17 @@ def reader(url, site):
             AND current_user=session_user AND NOT (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication)
             AND NOT EXISTS(SELECT FROM pg_auth_members WHERE member=r.oid)
             AND NOT has_schema_privilege('quorum_private','USAGE')
-            AND has_function_privilege('quorum_api.ask(jsonb)','EXECUTE')
+            AND has_function_privilege(%s,'EXECUTE')
         """,
-            (login(site),),
+            (login(site, mode), "quorum_api." + GRANTS[mode][0]),
         ).fetchone():
             raise PermissionError("unsafe database role")
         yield db
 
 
-def ask(url, site, plan):
-    with reader(url, site) as db:
+def ask(url, site, plan, token, mode):
+    with reader(url, site, mode) as db:
         answer = db.execute(
-            "SELECT quorum_api.ask(%s)", (Jsonb(plan.payload()),)
+            "SELECT quorum_api.ask(%s,%s)", (token, Jsonb(plan.payload()))
         ).fetchone()[0]
-    # No response until the decision and any new release have committed.
     return answer

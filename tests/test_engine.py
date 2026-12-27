@@ -13,7 +13,7 @@ from quorum.clean import product
 from quorum.plan import Plan
 from quorum.store import connect
 from tests.generate import generate
-from tests.test_questions import post, save, serving
+from tests.test_questions import demo_cookie, post, save, serving
 
 
 @pytest.fixture(scope="module")
@@ -148,7 +148,7 @@ def test_docs_search_and_guardrails(group):
 
         def get(path):
             with closing(HTTPConnection("127.0.0.1", port)) as c:
-                c.request("GET", path)
+                c.request("GET", path, headers={"Cookie": demo_cookie(port)})
                 response = c.getresponse()
                 assert response.status == 200
                 assert response.getheader("Cache-Control") == "no-store"

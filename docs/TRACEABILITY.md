@@ -10,7 +10,7 @@
 | Direct file recount and row checks | check.py, load.py | test_swapped_before_copy, test_replacement_is_atomic | Built |
 | Operator answer and suppression | cli.py, load.py | test_cli_privacy_and_sites, test_load | Built |
 | Invented adversarial inputs | tests/generate.py | tests/test_data.py, CI synthetic-data | Built |
-| End-user sign-in and officer approval workflow | Future work | None | Outside this step |
+| Officer approval workflow | Future work | None | Outside this step |
 | Field-level validity, sex and new clinical codes | clean.py, schema.sql | test_recount, test_code_and_sex, test_brand, test_code_only_products | Built |
 | Measurement limits, conversions and coverage | measure.py, cli.py | test_ifcc_boundary, test_bounds_for_every_test, test_range_and_conversion, test_held | Built |
 | Independent membership and replay integrity | check.py, load.py | test_same_count_wrong_members, test_unchanged_replay_still_verifies | Built |
@@ -27,3 +27,5 @@
 | FastAPI, exact JSON, offline docs, local provisioning, safe search | api.py, access.py, load.py | test_docs_search_and_guardrails, test_isolation | Built |
 | End-to-end timing under concurrency | scripts/benchmark.py | docs/reports/engine.md | Local operator measurement |
 | Known denominators before first decision and on replay | load.py, questions.sql | test_first_exclusion_and_known_groups, test_brief_too_close_to_population | Built |
+| First administrator, invitations, scrypt, throttling, revocation, role gates and demo isolation | accounts.py, access.py, accounts.sql, api.py | test_accounts, test_demo_boundaries | Built |
+| Own history and redacted officer log | api.py, accounts.sql, questions.sql | test_accounts | Built |

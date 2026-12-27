@@ -98,7 +98,7 @@ def create_site(tmp_path, with_sex=False):
 
 @contextmanager
 def serving(site):
-    with Server(site, 0) as server:
+    with Server(site, 0, demo=True) as server:
         thread = Thread(target=server.serve_forever, args=(0.02,))
         thread.start()
         try:
@@ -108,6 +108,22 @@ def serving(site):
             thread.join()
 
 
+def demo_cookie(port):
+    conn = HTTPConnection("127.0.0.1", port, timeout=15)
+    try:
+        conn.request(
+            "POST",
+            "/demo",
+            json.dumps({"role": "researcher"}),
+            {"Content-Type": "application/json"},
+        )
+        response = conn.getresponse()
+        assert response.status == 200
+        return response.getheader("Set-Cookie").split(";")[0]
+    finally:
+        conn.close()
+
+
 def post(port, body, status=200):
     conn = HTTPConnection("127.0.0.1", port, timeout=15)
     try:
@@ -115,7 +131,7 @@ def post(port, body, status=200):
             "POST",
             "/questions",
             body if type(body) is bytes else json.dumps(body),
-            {"Content-Type": "application/json"},
+            {"Content-Type": "application/json", "Cookie": demo_cookie(port)},
         )
         response = conn.getresponse()
         assert response.status == status
@@ -165,6 +181,8 @@ def new_process(site):
             sys.executable,
             "-c",
             "from quorum.api import main; raise SystemExit(main())",
+            "--demo",
+            "--no-browser",
             "--port",
             "0",
             "--hospital",

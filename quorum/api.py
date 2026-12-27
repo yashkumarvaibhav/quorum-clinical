@@ -2,8 +2,10 @@
 
 import argparse
 import json
+import os
 import socket
 import sys
+import webbrowser
 from decimal import InvalidOperation
 from importlib.resources import files
 from threading import BoundedSemaphore
@@ -20,7 +22,8 @@ from fastapi.routing import APIRoute
 from pydantic import BaseModel, ConfigDict
 
 from .access import ask, provision, reader, reader_url
-from .catalog import search
+from .accounts import Role, authenticated, first_admin, install, session
+from .catalog import entries, search
 from .plan import Plan, parse_json
 
 UNAVAILABLE = {
@@ -74,7 +77,44 @@ class ExactRoute(APIRoute):
         return exact
 
 
-def application(site, url, port):
+def public_plan(payload, audit):
+    # Only reconstruct the typed language. Never forward arbitrary text or
+    # ingredient expansions from the database to a history viewer.
+    catalog = {(item["kind"], item["term"]) for item in entries()}
+
+    def clause(e):
+        term = e["term"]
+        if audit and (e["kind"], term) not in catalog:
+            term = "unlisted"
+        event = {e["kind"]: term}
+        for key, default in (
+            ("op", None),
+            ("unit", None),
+            ("value", None),
+            ("when", "any"),
+            ("within_days", None),
+            ("exclude", False),
+            ("latest", False),
+            ("min_count", 1),
+        ):
+            if e.get(key, default) != default:
+                event[key] = e[key]
+        return event
+
+    plan = {
+        key: payload[key]
+        for key in ("min_age", "max_age", "sex")
+        if payload.get(key) is not None
+    }
+    if payload.get("anchor"):
+        plan["anchor"] = clause(payload["anchor"])
+    for key in ("all", "any"):
+        if payload.get(key):
+            plan[key] = [clause(e) for e in payload[key]]
+    return plan
+
+
+def application(site, url, port, demo=False):
     app = FastAPI(
         title="Quorum · synthetic research counts",
         version="1.0",
@@ -84,6 +124,49 @@ def application(site, url, port):
     )
     app.router.route_class = ExactRoute
     slots = BoundedSemaphore(8)
+    install(app, url, site, demo)
+
+    @app.exception_handler(psycopg.errors.InsufficientPrivilege)
+    async def denied(request, exc):
+        return JSONResponse({"detail": "Access denied."}, 403)
+
+    @app.exception_handler(psycopg.Error)
+    @app.exception_handler(OSError)
+    async def offline(request, exc):
+        return JSONResponse(UNAVAILABLE, 503)
+
+    @app.get("/workspace/{role}")
+    def workspace(role: Role, request: Request):
+        return authenticated(request, role)
+
+    def logbook(request, audit, before):
+        authenticated(request, "officer" if audit else "researcher")
+        with reader(*app.state.connection) as db:
+            rows = db.execute(
+                "SELECT * FROM quorum_api.logbook(%s,%s,%s)",
+                (session(request), audit, before),
+            ).fetchall()
+        result = []
+        for seq, stamp, who, payload, outcome, total in rows:
+            entry = {
+                "time": stamp,
+                "plan": public_plan(payload, audit),
+                "status": outcome,
+            }
+            if audit:
+                entry["who"] = who
+            elif outcome == "released":
+                entry["count"] = total
+            result.append(entry)
+        return {"items": result, "next": rows[-1][0] if len(rows) == 50 else None}
+
+    @app.get("/history")
+    def history(request: Request, before: int | None = None):
+        return logbook(request, False, before)
+
+    @app.get("/decisions")
+    def decisions(request: Request, before: int | None = None):
+        return logbook(request, True, before)
 
     @app.middleware("http")
     async def protect(request: Request, call_next):
@@ -121,7 +204,12 @@ def application(site, url, port):
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request, exc):
-        return JSONResponse(INVALID, 422)
+        return JSONResponse(
+            INVALID
+            if request.url.path == "/questions"
+            else {"detail": "Check the supplied fields."},
+            422,
+        )
 
     @app.get("/docs", include_in_schema=False)
     def docs():
@@ -140,10 +228,12 @@ def application(site, url, port):
 
     @app.get("/search", response_model=list[Concept], response_model_exclude_none=True)
     def vocabulary(
+        request: Request,
         q: str = Query(min_length=1, max_length=80),
         kind: Literal["diagnosis", "drug", "product", "lab"] | None = None,
     ):
         """Search reviewed names and codes. Use kind and term as the selector key and value. No live frequencies."""
+        authenticated(request, "researcher")
         return search(q, kind)
 
     @app.post(
@@ -151,12 +241,13 @@ def application(site, url, port):
         response_model=Released | Refused,
         responses={503: {"description": "No verified count"}},
     )
-    def questions(plan: Plan):
+    def questions(plan: Plan, request: Request):
         """Count patients. Require every all clause plus at least one any clause when supplied."""
+        authenticated(request, "researcher")
         if not slots.acquire(blocking=False):
             return JSONResponse(UNAVAILABLE, 503)
         try:
-            result = ask(url, site, plan)
+            result = ask(url, site, plan, session(request), app.state.connection[2])
             if result.get("status") == "unavailable":
                 return JSONResponse(UNAVAILABLE, 503)
             return result
@@ -171,13 +262,15 @@ def application(site, url, port):
 class Server:
     """Pre-bind the socket so tests and operators can request a free port."""
 
-    def __init__(self, site, port):
+    def __init__(self, site, port, demo=False):
         url = reader_url()
-        with reader(url, site):
+        if demo and os.getenv("DATABASE_URL"):
+            raise ValueError("local demo only")
+        with reader(url, site, "demo" if demo else "reader"):
             pass
         self.socket = socket.create_server(("127.0.0.1", port))
         self.server_port = self.socket.getsockname()[1]
-        self.app = application(site, url, self.server_port)
+        self.app = application(site, url, self.server_port, demo)
         self.server = uvicorn.Server(
             uvicorn.Config(
                 self.app,
@@ -209,22 +302,50 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--hospital", type=UUID, default=UUID(int=0))
     parser.add_argument("--port", type=int, default=8080)
-    parser.add_argument(
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument(
+        "--demo", action="store_true", help="local synthetic reviewer accounts"
+    )
+    group.add_argument(
+        "--bootstrap",
+        action="store_true",
+        help="create the first administrator at a private terminal",
+    )
+    parser.add_argument("--no-browser", action="store_true")
+    group.add_argument(
         "--provision",
         action="store_true",
         help="operator only: create the hospital reader and exit",
     )
     args = parser.parse_args()
     try:
-        if args.provision:
+        if args.bootstrap:
+            try:
+                first_admin(args.hospital)
+            except (ValueError, EOFError):
+                print(
+                    "Bootstrap refused. Check terminal, address, password and existing accounts.",
+                    file=sys.stderr,
+                )
+                return 1
+            print("Administrator created.")
+        elif args.provision:
             provision(args.hospital)
             print("Hospital reader provisioned.")
         else:
-            with Server(args.hospital, args.port) as server:
+            with Server(args.hospital, args.port, args.demo) as server:
                 print(
                     f"Local synthetic question API on port {server.server_port}",
                     flush=True,
                 )
+                if not args.no_browser:
+                    from threading import Thread
+
+                    Thread(
+                        target=webbrowser.open,
+                        args=(f"http://127.0.0.1:{server.server_port}/",),
+                        daemon=True,
+                    ).start()
                 server.serve_forever()
     except KeyboardInterrupt:
         pass

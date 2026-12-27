@@ -1,0 +1,171 @@
+-- Separate trust domains for password verification, normal requests and demos.
+CREATE TABLE IF NOT EXISTS quorum_private.accounts (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    hospital uuid NOT NULL REFERENCES quorum_private.sites,
+    email text NOT NULL,
+    role text NOT NULL CHECK(role IN ('researcher','manager','officer','admin')),
+    demo boolean NOT NULL DEFAULT false,
+    blocked boolean NOT NULL DEFAULT false,
+    verifier bytea,
+    invitation bytea UNIQUE,
+    deadline timestamptz,
+    UNIQUE(hospital,email)
+);
+CREATE TABLE IF NOT EXISTS quorum_private.sessions (
+    digest bytea PRIMARY KEY,
+    account uuid NOT NULL REFERENCES quorum_private.accounts,
+    expires timestamptz NOT NULL
+);
+CREATE TABLE IF NOT EXISTS quorum_private.attempts (
+    hospital uuid NOT NULL REFERENCES quorum_private.sites,
+    address bytea NOT NULL,
+    attempts int NOT NULL,
+    until_at timestamptz NOT NULL,
+    PRIMARY KEY(hospital,address)
+);
+CREATE INDEX IF NOT EXISTS recent_decisions ON quorum_private.decisions(hospital,seq DESC);
+
+CREATE OR REPLACE FUNCTION quorum_private.site() RETURNS uuid
+LANGUAGE sql STABLE AS $$
+    SELECT hospital FROM quorum_private.readers WHERE login=session_user
+$$;
+
+CREATE OR REPLACE FUNCTION quorum_private.authorize(token bytea,required text DEFAULT NULL)
+RETURNS quorum_private.accounts LANGUAGE plpgsql AS $$
+DECLARE a quorum_private.accounts;
+BEGIN
+    IF current_setting('transaction_isolation') <> 'read committed' THEN
+        RAISE insufficient_privilege;
+    END IF;
+    SELECT u.* INTO a FROM quorum_private.sessions s JOIN quorum_private.accounts u ON u.id=s.account
+      WHERE s.digest=token AND u.hospital=quorum_private.site()
+        AND u.demo=(session_user::text LIKE 'quorum_demo_%')
+        AND NOT u.blocked AND s.expires>clock_timestamp()
+      FOR SHARE OF u,s;
+    IF NOT FOUND OR (required IS NOT NULL AND a.role<>required) THEN
+        RAISE insufficient_privilege;
+    END IF;
+    RETURN a;
+END $$;
+
+CREATE OR REPLACE FUNCTION quorum_api.identity(token bytea,required text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE a quorum_private.accounts := quorum_private.authorize(token,required);
+BEGIN
+    RETURN jsonb_build_object('role',a.role,'email',a.email);
+END $$;
+
+CREATE OR REPLACE FUNCTION quorum_api.logout(token bytea) RETURNS void
+LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+    DELETE FROM quorum_private.sessions s USING quorum_private.accounts a
+    WHERE digest=token AND a.id=s.account AND a.hospital=quorum_private.site()
+$$;
+
+-- Reserve attempts in a separate committed transaction before password hashing.
+CREATE OR REPLACE FUNCTION quorum_api.attempt(address_text text) RETURNS TABLE(allowed boolean, verifier bytea)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE site uuid := quorum_private.site();
+    tries int;
+BEGIN
+    DELETE FROM quorum_private.attempts WHERE hospital=site AND until_at<=clock_timestamp();
+    INSERT INTO quorum_private.attempts VALUES(site,sha256(convert_to(address_text,'UTF8')),1,clock_timestamp()+interval '15 minutes')
+    ON CONFLICT(hospital,address) DO UPDATE SET attempts=least(6,quorum_private.attempts.attempts+1)
+    RETURNING attempts INTO tries;
+    RETURN QUERY SELECT tries<=5, (SELECT a.verifier FROM quorum_private.accounts a
+        WHERE a.hospital=site AND a.email=address_text AND NOT a.blocked AND NOT a.demo AND tries<=5);
+END $$;
+
+CREATE OR REPLACE FUNCTION quorum_private.issue(person uuid,token bytea) RETURNS void
+LANGUAGE plpgsql AS $$
+BEGIN
+    DELETE FROM quorum_private.sessions WHERE expires<=clock_timestamp();
+    INSERT INTO quorum_private.sessions VALUES(token,person,clock_timestamp()+interval '8 hours');
+END $$;
+
+-- Only the password-verifying service login can complete a password login.
+CREATE OR REPLACE FUNCTION quorum_api.complete(address_text text,checked bytea,token bytea) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE site uuid := quorum_private.site();
+    person uuid;
+BEGIN
+    SELECT id INTO person FROM quorum_private.accounts WHERE hospital=site AND email=address_text
+        AND NOT blocked AND NOT demo AND verifier=checked FOR SHARE;
+    IF NOT FOUND THEN RETURN false; END IF;
+    DELETE FROM quorum_private.attempts WHERE hospital=site AND address=sha256(convert_to(address_text,'UTF8'));
+    PERFORM quorum_private.issue(person,token);
+    RETURN true;
+END $$;
+
+CREATE OR REPLACE FUNCTION quorum_api.demo(chosen text, token bytea) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE person uuid;
+BEGIN
+    SELECT id INTO STRICT person FROM quorum_private.accounts WHERE hospital=quorum_private.site()
+        AND demo AND role=chosen AND NOT blocked FOR SHARE;
+    PERFORM quorum_private.issue(person,token);
+END $$;
+
+CREATE OR REPLACE FUNCTION quorum_api.invite(token bytea,address_text text,chosen text,ticket bytea)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE a quorum_private.accounts := quorum_private.authorize(token,'admin');
+BEGIN
+    IF a.demo THEN RAISE insufficient_privilege; END IF;
+    INSERT INTO quorum_private.accounts(hospital,email,role,invitation,deadline)
+      VALUES(a.hospital,address_text,chosen,ticket,clock_timestamp()+interval '24 hours')
+      ON CONFLICT(hospital,email) DO UPDATE SET invitation=ticket,role=chosen,deadline=excluded.deadline
+        WHERE accounts.verifier IS NULL AND NOT accounts.blocked AND NOT accounts.demo;
+    RETURN FOUND;
+END $$;
+
+CREATE OR REPLACE FUNCTION quorum_api.accept(ticket bytea,checked bytea) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+BEGIN
+    UPDATE quorum_private.accounts SET verifier=checked,invitation=NULL,deadline=NULL
+      WHERE hospital=quorum_private.site() AND invitation=ticket AND NOT blocked AND NOT demo
+        AND deadline>clock_timestamp() AND verifier IS NULL;
+    RETURN FOUND;
+END $$;
+
+CREATE OR REPLACE FUNCTION quorum_api.block(token bytea,address_text text,disabled boolean)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE a quorum_private.accounts := quorum_private.authorize(token,'admin');
+    target uuid;
+BEGIN
+    IF a.demo THEN RAISE insufficient_privilege; END IF;
+    UPDATE quorum_private.accounts SET blocked=disabled,invitation=NULL,deadline=NULL
+      WHERE hospital=a.hospital AND email=address_text AND id<>a.id AND NOT demo RETURNING id INTO target;
+    IF NOT FOUND THEN RETURN false; END IF;
+    DELETE FROM quorum_private.sessions WHERE account=target;
+    RETURN true;
+END $$;
+
+CREATE OR REPLACE FUNCTION quorum_api.ask(token bytea,p jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE a quorum_private.accounts;
+BEGIN
+    PERFORM pg_advisory_xact_lock_shared(hashtext('quorum.publish'));
+    a := quorum_private.authorize(token,'researcher');
+    RETURN quorum_private.decide(a.hospital,p,'api',NULL,a.id);
+END $$;
+
+-- Return structured selectors only. Never expose a refusal's size, delta,
+-- linked release, membership, snapshot, source row or submitted free text.
+CREATE OR REPLACE FUNCTION quorum_api.logbook(token bytea,audit boolean,before_id bigint)
+RETURNS TABLE(cursor_id bigint,stamp timestamptz,who text,criteria jsonb,outcome text,total integer)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE a quorum_private.accounts := quorum_private.authorize(token,CASE WHEN audit THEN 'officer' ELSE 'researcher' END);
+BEGIN
+    RETURN QUERY
+    SELECT d.seq,d.decided_at,coalesce(u.email,CASE d.source WHEN 'load' THEN 'Publication' ELSE 'Legacy API' END),
+        d.plan, CASE WHEN audit OR d.reason='released' THEN d.reason ELSE 'refused' END,
+        CASE WHEN d.reason='released' AND NOT audit THEN cardinality(r.members) END
+    FROM quorum_private.decisions d
+    LEFT JOIN quorum_private.accounts u ON u.id=d.actor AND u.hospital=a.hospital
+    LEFT JOIN quorum_private.releases r ON r.id=d.release_id AND r.hospital=a.hospital
+    WHERE d.hospital=a.hospital AND (d.seq<before_id OR before_id IS NULL)
+      AND (CASE WHEN audit THEN NOT a.demo OR u.demo OR d.source='load' ELSE d.actor=a.id END)
+    ORDER BY d.seq DESC LIMIT 50;
+END $$;
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA quorum_private FROM PUBLIC;
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA quorum_api FROM PUBLIC;
+REVOKE ALL ON ALL TABLES IN SCHEMA quorum_private FROM PUBLIC;
