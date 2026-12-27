@@ -221,3 +221,55 @@ def test_expired_invitations_and_sessions(hospitals):
                 (manager.token(),),
             )
         manager.call("/session", status=401)
+
+
+def test_officer_comparison_is_earlier_visible_and_redacted(tmp_path, monkeypatch):
+    from tests.test_questions import save
+
+    monkeypatch.setenv("QUORUM_HOME", str(tmp_path / "home"))
+    for key in (
+        "DATABASE_URL",
+        "QUORUM_KEY_FILE",
+        "QUORUM_API_DATABASE_URL",
+        "QUORUM_AUTH_DATABASE_URL",
+    ):
+        monkeypatch.delenv(key, raising=False)
+    data = generate(tmp_path, 40)
+    for i in range(21):
+        for code, n in [("9999901", 20), ("9999902", 21), ("9999903", 1)]:
+            if i < n:
+                data["conditions"].append(dict(data["conditions"][i], CODE=code))
+    save(tmp_path, data)
+    site = uuid4()
+    load.load(tmp_path, site)
+    password = secrets.token_urlsafe(24)
+    bootstrap(site, "owner@example.test", password)
+    with run(site) as port, run(site, True) as demo:
+        admin = Client(port)
+        admin.call("/login", {"email": "owner@example.test", "password": password})
+        researcher = join(admin, "one@example.test", "researcher")
+        officer = join(admin, "two@example.test", "officer")
+        earlier = {"all": [{"diagnosis": "9999901"}]}
+        later = {"all": [{"diagnosis": "9999902"}]}
+        answer = researcher.call("/questions", earlier)
+        assert answer["recount"] == answer["count"] == 20
+        visitor = Client(demo)
+        visitor.call("/demo", {"role": "researcher"})
+        assert visitor.call("/questions", later)["status"] == "refused"
+        assert set(visitor.call("/history")["items"][0]) == {"time", "plan", "status"}
+        audit = Client(demo)
+        audit.call("/demo", {"role": "officer"})
+        assert "previous" not in audit.call("/decisions")["items"][0]
+        visitor.call("/questions", earlier)
+        entries = officer.call("/decisions")["items"]
+        comparison = entries[1]["previous"]
+        assert comparison["time"] == entries[2]["time"]
+        assert comparison["plan"] == {"all": [{"diagnosis": "unlisted"}]}
+        assert set(comparison) == {"plan", "time"}
+        assert set(entries[1]) == {"plan", "time", "status", "who", "previous"}
+        assert "999990" not in str(entries)
+        assert "previous" not in audit.call("/decisions")["items"][1]
+        visitor.call("/questions", {"all": [{"diagnosis": "9999903", "exclude": True}]})
+        known = audit.call("/decisions")["items"][0]
+        assert known["group"] == "All patients"
+        assert set(known) == {"plan", "time", "status", "who", "group"}

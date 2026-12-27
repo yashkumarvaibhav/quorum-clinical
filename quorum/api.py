@@ -41,6 +41,8 @@ class Released(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     status: Literal["released"]
     count: int
+    recount: int
+    held_tests: list[str]
     verified: Literal[True]
     limitations: list[str]
 
@@ -78,14 +80,19 @@ class ExactRoute(APIRoute):
         return exact
 
 
-def public_plan(payload, audit):
+CATALOG = {(item["kind"], item["term"]): item for item in entries()}
+
+
+def public_plan(payload, audit, labels):
     # Only reconstruct the typed language. Never forward arbitrary text or
     # ingredient expansions from the database to a history viewer.
-    catalog = {(item["kind"], item["term"]) for item in entries()}
 
     def clause(e):
         term = e["term"]
-        if audit and (e["kind"], term) not in catalog:
+        key = (e["kind"], term)
+        if key in CATALOG:
+            labels[key] = CATALOG[key]
+        elif audit:
             term = "unlisted"
         event = {e["kind"]: term}
         for key, default in (
@@ -148,18 +155,30 @@ def application(site, url, port, demo=False):
                 (session(request), audit, before),
             ).fetchall()
         result = []
+        labels = {}
         for seq, stamp, who, payload, outcome, total in rows:
             entry = {
                 "time": stamp,
-                "plan": public_plan(payload, audit),
+                "plan": public_plan(payload["question"], audit, labels),
                 "status": outcome,
             }
             if audit:
                 entry["who"] = who
+                if payload.get("previous"):
+                    entry["previous"] = {
+                        "plan": public_plan(payload["previous"], True, labels),
+                        "time": payload["time"],
+                    }
+                elif payload.get("group"):
+                    entry["group"] = payload["group"]
             elif outcome == "released":
                 entry["count"] = total
             result.append(entry)
-        return {"items": result, "next": rows[-1][0] if len(rows) == 50 else None}
+        return {
+            "items": result,
+            "labels": list(labels.values()),
+            "next": rows[-1][0] if len(rows) == 50 else None,
+        }
 
     @app.get("/history")
     def history(request: Request, before: int | None = None):

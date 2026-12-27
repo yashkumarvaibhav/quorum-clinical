@@ -31,22 +31,30 @@ def seed(db, site, expected):
     db.execute(
         """
         WITH groups AS (
-            SELECT array_agg(patient ORDER BY patient) members FROM (
+            SELECT array_agg(patient ORDER BY patient) members,
+                CASE source WHEN 'patients' THEN 'All patients'
+                  WHEN 'conditions' THEN 'Patients with a diagnosis record'
+                  WHEN 'medications' THEN 'Patients with a prescription record'
+                  ELSE 'Patients with a test record' END description FROM (
                 SELECT DISTINCT source,patient FROM pg_temp.stage WHERE patient IS NOT NULL
             ) linked GROUP BY source
             UNION
-            SELECT array_agg(patient ORDER BY patient) FROM pg_temp.stage
+            SELECT array_agg(patient ORDER BY patient),
+                'Patients grouped by recorded sex' FROM pg_temp.stage
               WHERE source='patients' AND patient IS NOT NULL GROUP BY sex
             UNION
-            SELECT array_agg(DISTINCT patient ORDER BY patient) FROM quorum_private.events
+            SELECT array_agg(DISTINCT patient ORDER BY patient),
+                CASE kind WHEN 'drug' THEN 'Patients prescribed metformin'
+                  WHEN 'diagnosis' THEN 'Patients with type 2 diabetes'
+                  ELSE 'Patients with an HbA1c test' END FROM quorum_private.events
               WHERE hospital=%s AND (kind,term) IN
                 (('diagnosis','44054006'),('drug','metformin'),('lab','4548-4'))
               GROUP BY kind,term
         )
-        INSERT INTO quorum_private.background
-        SELECT %s,g.members FROM groups g WHERE NOT EXISTS (
+        INSERT INTO quorum_private.background(hospital,members,description)
+        SELECT DISTINCT ON (g.members) %s,g.members,g.description FROM groups g WHERE NOT EXISTS (
             SELECT FROM quorum_private.background b WHERE b.hospital=%s AND b.members=g.members
-        )
+        ) ORDER BY g.members,(g.description='All patients') DESC,g.description
     """,
         (site, site, site),
     )

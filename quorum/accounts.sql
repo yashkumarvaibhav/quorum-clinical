@@ -149,19 +149,34 @@ BEGIN
 END $$;
 
 -- Return structured selectors only. Never expose a refusal's size, delta,
--- linked release, membership, snapshot, source row or submitted free text.
+-- internal reference, membership, snapshot, source row or submitted free text.
+-- Resolve an earlier visible answer here, before pagination. Keep the same
+-- return signature so installing this function preserves other sites' grants.
 CREATE OR REPLACE FUNCTION quorum_api.logbook(token bytea,audit boolean,before_id bigint)
 RETURNS TABLE(cursor_id bigint,stamp timestamptz,who text,criteria jsonb,outcome text,total integer)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 DECLARE a quorum_private.accounts := quorum_private.authorize(token,CASE WHEN audit THEN 'officer' ELSE 'researcher' END);
 BEGIN
     RETURN QUERY
-    SELECT d.seq,d.decided_at,coalesce(u.email,CASE d.source WHEN 'load' THEN 'Publication' ELSE 'Legacy API' END),
-        d.plan, CASE WHEN audit OR d.reason='released' THEN d.reason ELSE 'refused' END,
+    SELECT d.seq,d.decided_at,coalesce(u.email,CASE d.source WHEN 'load' THEN 'Data import' ELSE 'Earlier request' END),
+        CASE WHEN audit AND d.reason='small_difference' THEN
+            jsonb_build_object('question',d.plan,'previous',prior.plan,'time',prior.decided_at,
+                'group',d.known_group)
+            ELSE jsonb_build_object('question',d.plan) END,
+        CASE WHEN audit OR d.reason='released' THEN d.reason ELSE 'refused' END,
         CASE WHEN d.reason='released' AND NOT audit THEN cardinality(r.members) END
     FROM quorum_private.decisions d
     LEFT JOIN quorum_private.accounts u ON u.id=d.actor AND u.hospital=a.hospital
     LEFT JOIN quorum_private.releases r ON r.id=d.release_id AND r.hospital=a.hospital
+    LEFT JOIN LATERAL (
+        SELECT earlier.plan, earlier.decided_at
+        FROM quorum_private.decisions earlier
+        LEFT JOIN quorum_private.accounts owner ON owner.id=earlier.actor AND owner.hospital=a.hospital
+        WHERE audit AND d.reason='small_difference' AND earlier.hospital=a.hospital
+          AND earlier.release_id=d.release_id AND earlier.reason='released' AND earlier.seq<d.seq
+          AND (NOT a.demo OR owner.demo OR earlier.source='load')
+        ORDER BY earlier.seq DESC LIMIT 1
+    ) prior ON true
     WHERE d.hospital=a.hospital AND (d.seq<before_id OR before_id IS NULL)
       AND (CASE WHEN audit THEN NOT a.demo OR u.demo OR d.source='load' ELSE d.actor=a.id END)
     ORDER BY d.seq DESC LIMIT 50;

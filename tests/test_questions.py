@@ -254,6 +254,7 @@ def test_coverage_and_novel_plan(tmp_path):
         }
         answer = post(port, novel)
         assert answer["count"] == 10 and answer["verified"]
+        assert answer["held_tests"] == ["4548-4"]
         assert "units" in str(answer["limitations"])
         assert post(port, {"sex": "M"})["count"] == 30
         assert (
