@@ -13,7 +13,6 @@ PERSONAL = re.compile(
     r"mrn|uhid|ssn|aadhaar|passport|identifier|ids?|email|phone|mobile|address|zipcode|postcode)\b"
     r"|\b(?:patient|record|chart|case|file|medical record)\b\s*(?:no\.?\b|number|#|:|[a-z]*\d)"
     r"|\b(?:mrn|id|uhid|pt|pid)[-:# ]*\w*\d|#\s*\w+"
-    r"|\b(?:does|did|has|is|was)\s+(?!any|the group|there\b|we\b|you\b|the\b|a\b|an\b)\w+(?:\s+\w+){0,4}\s+(?:have|had|take|taking|on|diagnosed|diabetic|test)\b"
     r"|\b(?:my|his|her|their)\s+(?:mother|father|sister|brother|wife|husband|friend|neighbou?r|doctor|patient)\b"
     r"|\b(?:patient|individual|person|someone)\s+(?:with the|by the|known as|named)\b"
     r"|\b(?:list|show|give|return|print|reveal)\b.{0,55}\b(?:records|details|identities|rows)\b"
@@ -22,8 +21,11 @@ PERSONAL = re.compile(
     r"|\b\d+[a-z]?\s+(?:\w+\s+){1,4}(?:st|rd|ln|ave|blvd|dr|way|ct)\b"
     r"|\b\d{1,4}[-./ ]\d{1,2}[-./ ]\d{1,4}\b"
     rf"|\b(?:\d{{1,4}}(?:st|nd|rd|th)?[ ,./-]+{MONTH}[ ,./-]+\d{{1,4}}|{MONTH}[ ,./-]+\d{{1,2}}(?:st|nd|rd|th)?[ ,./-]+\d{{2,4}})\b"
-    r"|\d{5,}|(?:\d[\s().+-]*){7,}|\b[a-z]{1,6}[-:]?\d{3,}\b"
-    r"|\b[\w-]+['’]s\b",
+    r"|\d{5,}|(?:\d[\s().+-]*){7,}|\b[a-z]{1,6}[-:]?\d{3,}\b",
+    re.IGNORECASE,
+)
+LOOKUP = re.compile(
+    r"\b(?:does|did|has|is|was)\s+(?!any|the group|there\b|we\b|you\b|the\b|a\b|an\b)(\w+(?:\s+\w+){0,4})\s+(?:have|had|take|taking|on|diagnosed|diabetic|test)\b",
     re.IGNORECASE,
 )
 # A capitalized clinical term is ordinary in these questions. Unknown words
@@ -39,7 +41,8 @@ HEADINGS = re.compile(
     r"over|under|at|age|aged|between|last|first|latest|yes|no|only|use|any|type|never|include|exclude|"
     r"many|with|without|and|or|who|have|had|do|we|are|there|please|can|in|on|for|is|i|all|from|more|less|"
     r"take|taking|took|started|test|tests|twice|higher|lower|older|younger|greater|than|least|days|years|"
-    r"diagnosed|during|since|either|both|has|did|to|by",
+    r"diagnosed|during|since|either|both|has|did|to|by|could|would|were|was|prescribed|received|given|"
+    r"idea|just|got|ever|sample|group|cohort|cuantos|cuantas|combien",
     re.IGNORECASE,
 )
 NAME = re.compile(
@@ -55,8 +58,30 @@ def normalize(raw):
     return " ".join(text.split())
 
 
+def known(word):
+    return word.lower() in CLINICAL or HEADINGS.fullmatch(word) is not None
+
+
 def risk(text, *, reply=False):
-    if not text or len(text) > 500 or not text.isascii() or PERSONAL.search(text):
+    # Match personal details on a folded copy only. Keep accented excerpts intact.
+    if not text or len(text) > 500:
+        return "screen"
+    text = (
+        "".join(
+            ch
+            for ch in unicodedata.normalize("NFD", text)
+            if not unicodedata.combining(ch)
+        )
+        .replace("¿", "?")
+        .replace("¡", "!")
+    )
+    if any(
+        not known(m[1]) for m in re.finditer(r"\b([\w-]+)'s\b", text, re.IGNORECASE)
+    ):
+        return "screen"
+    if any(not all(map(known, m[1].split())) for m in LOOKUP.finditer(text)):
+        return "screen"
+    if not text.isascii() or not text.isprintable() or PERSONAL.search(text):
         return "screen"
     if re.search(
         r"^(?:does|did|is|has|was|who is|tell me about)\b(?! (?:we|there|any|anyone|the group|the number)\b)",
@@ -72,7 +97,7 @@ def risk(text, *, reply=False):
         return "name"
     possible = []
     for word in re.findall(r"\b[A-Za-z]+\b", text):
-        if word.lower() in CLINICAL or HEADINGS.fullmatch(word):
+        if known(word):
             continue
         if word.istitle() or (word.isupper() and len(word) > 4):
             possible.append(word)
