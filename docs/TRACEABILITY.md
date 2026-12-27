@@ -38,3 +38,6 @@
 | Load history, file reconciliation, bounded logical positions and sample failures | load.py, probes.py, operations.sql, Manager.tsx | test_reports_and_replacement, product.mjs | Built from upgrade onwards |
 | Directory, activation, role changes, block and restore, last administrator and password pacing | accounts.sql, accounts.py, Admin.tsx | test_accounts, test_directory_and_competing_admins, product.mjs | Built |
 | Reviewed everyday aliases, compressed public files and landing startup | catalog.py, api.py, product.tsx, Cloud.tsx | test_everyday_names, test_compression_only_for_public_files, product.mjs, Lighthouse | Built |
+| Four planning tools, screened questions and replies, reviewed selectors and server-side threshold checks | planner.py, drafts.py | test_planner.py including fake HTTP transport and invalid tools | Built |
+| Account and hospital isolation, durable drafts, versioned steps, active time and spending limits | drafts.sql, access.py | test_review_restart_and_run_once, test_limits_are_atomic, test_budget, test_failures_and_limits | Built |
+| Live steps, clarification, editable review, single-use draft Run and form fallback | Planning.tsx, product.tsx, Builder.tsx, api.py | tests/browser.py, product.mjs, test_planner.py | Built for normal researcher sign-in |

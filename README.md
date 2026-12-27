@@ -82,6 +82,16 @@ The [API docs](http://127.0.0.1:8080/docs) also support these actions on the sam
 
 Researchers can use the same docs to run `GET /search?q=insulin`, `POST /questions` or `GET /history`. The default example in the question endpoint runs the brief. Officers use `GET /decisions`. See [the engine guide](docs/reports/engine.md) for the plan language, [the product report](docs/reports/product.md) for verification and security limits, and [the disclosure policy](docs/decisions.md#known-populations) for known groups across loads.
 
+### Ask in plain language
+
+Use normal sign-in with an invited **Researcher**. For an existing installation with accounts, stop the API and run `uv run quorum-api --provision` once as the operator for each hospital. This installs the planning tables and grants without rerunning the brief. Fresh local loads already include them.
+
+Set any of `OPENAI_API_KEY`, `META_MODEL_API_KEY` (Muse) and `GROQ_API_KEY` in the **server process environment** and start `uv run quorum-api`. Missing keys are skipped in that order. With no keys you can still use the examples and **Build a plan**. The shared reviewer demo stays offline for planning.
+
+Try “How many diabetics have a high HbA1c?” and select **Review plan**. Specify the definition you intend, for example “Type 2 diabetes and above 6 percent”. This is an example research filter. Check the diagnosis, test, comparison and unit before selecting **Run count**. A released answer can block similar questions across the hospital. Reloading the same draft link restores the last server state. Edits in the review form are local until Run.
+
+Use synthetic group questions only. Screened questions, including replies, and reviewed vocabulary matches may go to the configured providers. The server blocks unfamiliar wording conservatively. The manual form is always available. See [planning limits, privacy and tests](docs/reports/planner.md).
+
 ### External PostgreSQL
 
 Use an isolated trusted cluster. Run the loader, `uv run quorum-api --provision` and first administrator bootstrap with the operator's DATABASE_URL and the same hospital. Arrange authentication separately for `quorum_reader_` and `quorum_auth_` followed by the hospital UUID in lowercase without hyphens. Give the API process QUORUM_API_DATABASE_URL and QUORUM_AUTH_DATABASE_URL for these respective logins on the same database. Keep operator credentials, key and database socket away from end users. External provisioning omits the demo login. The HTTP server is for loopback synthetic use only.
