@@ -388,7 +388,7 @@ figure {
 .finale h2 {
   width: 90%;
   margin-inline: auto;
-  font-size: clamp(44px, 6vw, 86px);
+  font-size: clamp(44px, 6vw, 72px);
   margin-bottom: 36px;
 }
 .finale span {

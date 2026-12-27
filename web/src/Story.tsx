@@ -12,6 +12,7 @@ import { published, requestCount } from './sample'
 import { DemoLink } from './shared'
 import { People } from './RoleScreen'
 import './story.css'
+import { protein } from './operations/sample'
 
 function DoubleCheck() {
   const [state, setState] = useState<
@@ -87,7 +88,7 @@ const stages = [
   [
     'File',
     'Mira Example',
-    '  7 Sample Lane  ',
+    '7 Sample Lane',
     'demo-07',
     'Remove the name and address.',
   ],
@@ -178,10 +179,12 @@ function Finding() {
         <div>
           <small>Supplied synthetic data · MITRE · CC BY 4.0</small>
           <h2>
-            <strong>25,546</strong> lab results set aside.
+            <strong>{(protein.panels * 2).toLocaleString('en-US')}</strong> lab
+            results set aside.
           </h2>
           <p>
-            Total protein should roughly equal albumin plus globulin. In 12,773
+            Total protein should roughly equal albumin plus globulin. In{' '}
+            {protein.panels.toLocaleString('en-US')}{' '}
             panels the numbers were far apart. The units on two tests looked
             swapped.
           </p>
@@ -189,16 +192,16 @@ function Finding() {
         <figure>
           <figcaption>Median absolute gap · g/dL</figcaption>
           <div>
-            As labelled <strong>65.28</strong>
+            As labelled <strong>{protein.originalGap}</strong>
           </div>
           <i />
           <div>
-            With a possible swap <strong>0.67</strong>
+            With a possible swap <strong>{protein.proposedGap}</strong>
           </div>
           <i />
           <p>
-            The smaller gap is a clue. Both results stay out of counts until the
-            source confirms the units.
+            The smaller gap supports a swap. A data manager can review the
+            evidence and approve the correction.
           </p>
         </figure>
       </div>

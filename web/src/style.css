@@ -889,7 +889,7 @@ footer > a {
   }
 }
 @media (max-width: 370px) {
-  .marketing > div > a:first-child {
+  .marketing .button svg {
     display: none;
   }
   .actions {

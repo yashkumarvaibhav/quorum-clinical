@@ -149,3 +149,35 @@ export function describe(plan: Plan): string {
   if (!action) return examples[3]
   return 'How many ' + people + diagnosis + ' ' + action + '?'
 }
+
+// Give a specific refusal for common individual lookups. Unsupported text
+// still fails closed in interpret(), and question text never goes to the API.
+export function asksAboutPerson(question: string) {
+  const text = question.trim().replace(/\s+/g, ' ')
+  if (
+    /\b(?:named|patient name|full name|name of|mr\.? |mrs\.? |ms\.? |dr\.? )/i.test(
+      text,
+    )
+  )
+    return true
+  if (/\p{L}['’]s\b/iu.test(text)) return true
+  const subject = text.match(
+    /^(?:does|did|has|is|was|can) ([\p{L}'’-]+) (?:[\p{L}'’-]+ )?(?:have|had|take|start|use|on|diagnosed|prescribed|taking|diabetic)\b/iu,
+  )
+  if (
+    subject &&
+    !/^(anyone|any|each|a|an|the|someone|everyone|who|every|one|this|that|metformin|insulin)$/i.test(
+      subject[1],
+    )
+  )
+    return true
+  if (
+    /\b(?:for|about|patient|of|called) (?!HbA1c|Type |Diabetes|Insulin|Metformin)\p{Lu}[\p{Ll}'’-]+(?: \p{Lu}[\p{Ll}'’-]+)?[?.!]*$/u.test(
+      text,
+    )
+  )
+    return true
+  return /(?:^|\b(?:for|about|patient|of|called|does|did|has|is|was) )\p{Lu}[\p{Ll}'’-]+ \p{Lu}[\p{Ll}'’-]+\b/u.test(
+    text.replace(/^(How Many|Count Patients|Type II)\b/, ''),
+  )
+}
