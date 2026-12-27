@@ -12,7 +12,7 @@ On Linux with uv and Python 3.11, use a normal user account. The project declare
 uv run quorum --data /path/to/folder
 ```
 
-The folder must contain patients.csv, conditions.csv, medications.csv and observations.csv with the supplied headers. Keep the folder unchanged during a run. The private operator report gives counts by source, outcome and rule, then the research answer if at least ten people qualify. The answer includes the number of HbA1c rows held across the input. During the load, stderr shows the current phase, periodic progress and a first example of each correction or review issue with physical file location. No input value is printed. A nonzero exit means publication was not confirmed. See [alternate-folder validation](docs/reports/portability.md) for the supported units, ranges and evidence rules.
+The folder must contain patients.csv, conditions.csv, medications.csv and observations.csv with the supplied headers. Keep the folder unchanged during a run. The private operator report starts with the verified answer if at least ten people qualify. If disclosure would put a small group at risk, the report explains why researchers cannot see that answer. Counts by file, outcome and rule follow. The answer includes the number of HbA1c rows held across the input. During the load, stderr shows the current phase, periodic progress and a first example of each correction or review issue with physical file location. No input value is printed. A nonzero exit means publication was not confirmed. See [alternate-folder validation](docs/reports/portability.md) for the supported units, ranges and evidence rules.
 
 The embedded server uses a Unix socket and stops after use. Data persists under ~/.local/share/quorum/pg. Set QUORUM_HOME to a private directory to isolate a run. Set DATABASE_URL in the environment to use an existing PostgreSQL database instead. Use a dedicated, trusted database and a loader role able to create a schema, tables, views and temporary tables. The loader owns the private schema. Do not give that role to researchers. No .env file is read automatically.
 
@@ -48,7 +48,13 @@ After a load or upgrade, run one command to start PostgreSQL, the loopback API a
 uv run quorum-api --demo
 ```
 
-Choose **Researcher**, pick the first example, select **Review plan** and **Run count**. Edit the threshold to 5.8 and run again. Check **Earlier questions**, sign out, then choose **Privacy officer** to see the requester and the reason. The officer receives no refused total or exact difference. **Build a plan** finds reviewed names or codes and lets you combine filters, exclusions, alternatives, an anchor, age, timing, repetition and latest results. Only structured criteria go to the engine. The question box recognizes a small set of local patterns.
+The home page has its own fictional sample. Move the HbA1c slider one step to 5.8% and try changing the second count. Neither action sends a research question. Select **Try the demo**, then **Researcher** to use the loaded files.
+
+To build the question from scratch, choose **Build a plan**. Search for **metformin** and select the first result for all matching products. Enter **18** for age at first use. Add **type 2 diabetes** and **HbA1c**, select **above**, enter **5.7** and choose **On a later calendar day**. Select **Run count**. You can also pick the first example and choose **Review plan**. The question box recognizes a limited set of phrases locally.
+
+Use the arrow keys and Enter to select search results. Open **More options** for exclusions, alternatives, repeat events, time limits or the latest test. The first medicine sets the date for age and timing. Choose **Any date** under its options to include undated prescriptions. For a diagnosis or test as the starting date, select it before adding a medicine and open its options.
+
+Edit the HbA1c threshold to 5.8 and run again. Check **Earlier questions**, sign out and choose **Privacy officer**. For a close comparison the officer can see the earlier visible question or a known group. Refused totals and exact differences stay hidden. See [the walkthrough and checks](docs/reports/product-pages.md).
 
 Use an isolated private home for reviewer sessions. The four demo identities are shared across reviewers in the same home. They use the hospital release ledger and write real decisions against synthetic data. The data manager and admin workspaces are labelled simulations and their edits never change accounts or clinical data.
 

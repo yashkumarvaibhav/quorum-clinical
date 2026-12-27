@@ -31,3 +31,7 @@
 | Own history and redacted officer log | api.py, accounts.sql, questions.sql | test_accounts | Built |
 | Connected plan builder, personal history, officer view, sample operations and packaged launch | web/src/product.tsx, Builder.tsx, Logbook.tsx, client.ts, quorum/static, api.py | tests/browser.py, web/tests/product.mjs, CI connected-browser | Built |
 | Historical background protection and expired credentials | load.py, questions.sql, accounts.sql | test_old_population_survives_replacement, test_expired_invitations_and_sessions | Built |
+| Independent packaged landing sample, slider and simulated count disagreement | web/server/sample.ts, vite.config.ts, Landing.tsx, product.tsx | demo.test.mjs, product.mjs | Built |
+| Ranked clinical search, plain questions, distinct product scope, independently verified counts and lab holds | catalog.py, questions.sql, api.py, Builder.tsx, client.ts, product.tsx | test_common_names_before_single_products, test_coverage_and_novel_plan, product.mjs | Built |
+| Earlier visible question or known group for the officer only | load.py, questions.sql, accounts.sql, api.py, Logbook.tsx | test_officer_comparison_is_earlier_visible_and_redacted, product.mjs | Built |
+| Private load summary before file detail | cli.py | test_reload_and_cli, test_cli_privacy_and_sites | Built |
