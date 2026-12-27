@@ -208,3 +208,27 @@ def test_birthday_and_rules(sample, monkeypatch):
         assert db.execute(
             "select recorded_gap>proposed_gap from quorum_private.protein_evidence"
         ).fetchone() == (True,)
+
+
+def test_panel_after_death_keeps_evidence(sample):
+    import csv
+
+    from quorum.clean import HEADERS
+
+    folder, site, data = sample
+    patients = data["patients"]
+    patients[0]["DEATHDATE"] = "2024-02-29"
+    with (folder / "patients.csv").open("w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=HEADERS["patients"].split())
+        writer.writeheader()
+        writer.writerows(patients)
+    report, answer = load.load(folder, site)
+    assert answer == 11
+    assert sum(r[-1] for r in report if r[2] == "protein_chronology") == 2
+    with connect() as db:
+        assert db.execute(
+            "select count(*) from quorum_private.protein_evidence"
+        ).fetchone() == (1,)
+        assert db.execute(
+            "select count(*) from quorum_private.records where panel is not null and disposition='kept'"
+        ).fetchone() == (0,)

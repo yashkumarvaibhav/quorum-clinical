@@ -46,7 +46,7 @@ WITH panels AS (
     WHERE panel IS NOT NULL
     GROUP BY hospital, patient, panel
     HAVING count(*)=3 AND count(DISTINCT code)=3
-       AND count(*) FILTER (WHERE rule='protein')=2
+       AND count(*) FILTER (WHERE rule IN ('protein','protein_chronology'))=2
 )
 SELECT *, abs(protein-albumin-globulin/10) AS recorded_gap,
           abs(protein/10-albumin-globulin) AS proposed_gap

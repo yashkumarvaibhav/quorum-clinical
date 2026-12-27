@@ -194,19 +194,34 @@ def events(folder, source, people, site, key):
         except (ValueError, OverflowError):
             yield i, ("aside", "date", "invalid event date", patient)
             continue
-        if (end and end < start) or day < birth or (death and day > death):
-            yield (
-                i,
-                (
-                    "aside",
-                    "chronology",
-                    "reversed interval or outside lifespan",
-                    patient,
-                ),
-            )
-            continue
         age = day.year - birth.year - ((day.month, day.day) < (birth.month, birth.day))
-        fields = (patient, shifted, shifted_stop, age)
+        fields = (patient, shifted, shifted_stop, age if age >= 0 else None)
+        if (end and end < start) or day < birth or (death and day > death):
+            # Preserve safe panel evidence even if another rule also excludes it.
+            detail = lab(row, site, key) if observation and row[3] in PANELS else ()
+            if detail and detail[1] == "protein":
+                yield (
+                    i,
+                    (
+                        "aside",
+                        "protein_chronology",
+                        "suspect scale and outside lifespan",
+                        *fields,
+                        *detail[3:],
+                    ),
+                )
+            else:
+                yield (
+                    i,
+                    (
+                        "aside",
+                        "chronology",
+                        "reversed interval or outside lifespan",
+                        *fields,
+                        *detail[3:],
+                    ),
+                )
+            continue
         if observation:
             result = lab(row, site, key)
         elif source == "conditions":
