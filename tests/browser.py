@@ -31,6 +31,20 @@ async def fake_service(service, body):
                 ]
             },
         )
+    if "weighed" in q:
+        return response(
+            "plan",
+            plan={
+                "all": [
+                    {
+                        "lab": "weight",
+                        "words": "weighed over 80 kg",
+                        "op": ">",
+                        "value": 80,
+                    }
+                ]
+            },
+        )
     if "women" in q:
         if "\n" not in q:
             return response(

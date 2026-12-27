@@ -48,6 +48,7 @@ def view(which, row):
         result.update(
             {key: data[key]},
             labels=data.get("matches", []),
+            hints=data.get("hints", []),
             sources=data.get("sources", {}),
         )
     return result

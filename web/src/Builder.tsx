@@ -571,6 +571,14 @@ export function Builder({
           : 'Choose a medicine to set age and timing at first use.'}
       </p>
       {steps}
+      {!!review?.hints.length && (
+        <aside aria-label="Review hints">
+          <strong>Check the draft before running</strong>
+          <ul>
+            {review.hints.map((hint) => <li key={hint}>{hint}</li>)}
+          </ul>
+        </aside>
+      )}
       {review && Object.keys(review.sources).length > 0 && (
         <small>Select an underlined filter to see the words it came from.</small>
       )}

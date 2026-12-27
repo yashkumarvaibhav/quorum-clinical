@@ -9,6 +9,7 @@ export type Review = {
   steps: string[]
   sources: Record<string, [number, number][]>
   partial: boolean
+  hints: string[]
 }
 
 type Draft = {
@@ -24,6 +25,7 @@ type Draft = {
   choices?: string[]
   sources?: Review['sources']
   partial?: Query
+  hints?: string[]
   reason?: 'screen' | 'offline' | 'name' | 'unsupported'
 }
 
@@ -86,6 +88,7 @@ export function Planning({
             original: plan,
             steps: current.steps,
             sources: current.sources || {},
+            hints: current.hints || [],
             partial: current.state === 'gave_up',
           })
           return
