@@ -185,7 +185,7 @@ SMALL = dict(
         range(1, 11),
     )
 ) | {"once": 1, "twice": 2, "thrice": 3}
-NUMBER = re.compile(r"(?<![a-z\d.])(?:-?\d+(?:\.\d+)?|" + "|".join(SMALL) + r"\b)")
+NUMBER = re.compile(r"(?<![a-z\d.])(?:-?\d+(?:\.\d+)?|(?:" + "|".join(SMALL) + r")\b)")
 DAYS = {"day": 1, "week": 7, "month": 30, "year": 365}
 
 
@@ -231,12 +231,12 @@ def age_number(field, age, words, source, spans):
             if field == "min_age" and age == n + 1:
                 return n
         elif re.search(r"(?:at least|>=)\s*$", prefix) or re.match(
-            r"\s+or (?:older|over|more)\b", source[match.end() :]
+            r"\s+(?:years? )?or (?:older|over|more)\b", source[match.end() :]
         ):
             if field == "min_age" and age == n:
                 return n
         elif re.search(r"(?:no older than|at most|<=)\s*$", prefix) or re.match(
-            r"\s+or (?:younger|under|less)\b", source[match.end() :]
+            r"\s+(?:years? )?or (?:younger|under|less)\b", source[match.end() :]
         ):
             if field == "max_age" and age == n:
                 return n
@@ -289,7 +289,9 @@ def window(text):
             yield count * DAYS[m[2]]
 
 
-def check_limit(event, text, question, spans, claimed_unit, used, hints, unit_reply):
+def check_limit(
+    event, text, question, spans, claimed_unit, used, hints, unit_reply, proposal
+):
     source = question.lower()
     value = Decimal(event.value)
     occurrences = [
@@ -323,7 +325,7 @@ def check_limit(event, text, question, spans, claimed_unit, used, hints, unit_re
         )
         if not op and tail:
             op = ">=" if tail[1].lower() in ("more", "higher", "above") else "<="
-        if op and event.op != op:
+        if op and event.op != op and not proposal:
             raise ValueError(f"comparison should be {op}")
         if not op:
             hints.append("Comparison interpreted from the original wording.")
@@ -350,7 +352,7 @@ def logic(text):
 
 
 def check_event(
-    event, text, row, question, spans, hints, claimed_unit, used, unit_reply
+    event, text, row, question, spans, hints, claimed_unit, used, unit_reply, proposal
 ):
     """Look for direct contradictions in this filter's own excerpts."""
     source = question.lower()
@@ -365,7 +367,9 @@ def check_event(
     if len(mentioned) > 1:
         # A broad quote must not borrow a number from another named clause.
         relevant = []
-        for part in re.split(r"\s+(?:and|or)\s+", text):
+        for part in re.split(
+            r"\s+(?:and|or)\s+(?!(?:more|less|higher|lower|below|above)\b)", text
+        ):
             terms = {NAMES[m[0]] for m in MENTION.finditer(part)}
             if not terms or row["term"] in terms:
                 relevant.append(part)
@@ -373,7 +377,17 @@ def check_event(
     nums = list(numbers(text))
     if event.op:
         original = Decimal(event.value)
-        check_limit(event, text, question, spans, claimed_unit, used, hints, unit_reply)
+        check_limit(
+            event,
+            text,
+            question,
+            spans,
+            claimed_unit,
+            used,
+            hints,
+            unit_reply,
+            proposal,
+        )
         nums.remove(original)
     if (
         event.min_count > 1
@@ -398,6 +412,8 @@ def check_event(
             ) and event.within_days in window(m[0]):
                 used.append(m.start())
                 break
+    if proposal:
+        return
     for enabled, cue, name in (
         (event.exclude, NEGATIVE, "exclusion"),
         (event.latest, LATEST, "latest result"),
@@ -445,6 +461,7 @@ def bind(source, spans, value, used, repetition=False):
 
 @dataclass
 class Checked:
+    proposal: bool = False
     unit_reply: str | None = None
     used: list[int] = field(default_factory=list)
     plan: dict = field(default_factory=dict)
@@ -491,6 +508,18 @@ class Checked:
             ):
                 raise
             text, spans = quotes(question, matches[0][0])
+        # Some answers quote just a shared verb. Resolve its unique named
+        # object without allowing the verb to supply numbers or scope.
+        if set(e) == {kind} and re.fullmatch(
+            r"(?:received|got|took|prescribed|diagnosed|taking)", text
+        ):
+            matches = [
+                m
+                for m in MENTION.finditer(question)
+                if NAMES[m[0].lower()] == row["term"]
+            ]
+            if len(matches) == 1:
+                text, spans = quotes(question, matches[0][0])
         e[kind] = row["term"]
         claimed_unit = e.pop("source_unit", None)
         if "interval" in e:
@@ -517,8 +546,17 @@ class Checked:
                     continue
                 preceding = any(
                     m.end() < a
-                    and question[m.end() : a].isspace()
-                    and (matched := MENTION.match(question, a))
+                    and re.fullmatch(
+                        r"\s+(?:or more )?(?:(?:record[s]?|diagnos(?:is|es)|cases?|prescriptions?|tests?|readings?|episodes?) (?:of |for |de |d')?)?",
+                        question[m.end() : a],
+                        re.IGNORECASE,
+                    )
+                    and (
+                        matched := MENTION.match(
+                            question,
+                            a + 2 if question[a : a + 2].lower() == "d'" else a,
+                        )
+                    )
                     and NAMES[matched[0].lower()] == row["term"]
                     for a, _ in spans
                 )
@@ -589,6 +627,7 @@ class Checked:
             claimed_unit,
             used,
             self.unit_reply,
+            self.proposal,
         )
         self.used.extend(used)
         if (
@@ -609,8 +648,10 @@ class Checked:
         return event.model_dump(mode="json", exclude_unset=True)
 
 
-def check_draft(question, raw, unit_reply=None):
-    result = Checked(unit_reply=unit_reply)
+def check_draft(question, raw, unit_reply=None, *, proposal=False):
+    # A proposal is never ready. All factual checks still apply, including
+    # independent number binding, catalog coverage and exact unit conversion.
+    result = Checked(unit_reply=unit_reply, proposal=proposal)
     p, errors = result.plan, result.errors
     if not isinstance(raw, dict):
         errors.append("plan must be an object")
@@ -669,14 +710,20 @@ def check_draft(question, raw, unit_reply=None):
             if k == "sex":
                 if (
                     raw[k] not in ("M", "F")
-                    or sex(words) != raw[k]
-                    or sex(text) != raw[k]
+                    or not sex(text)
+                    or not sex(words)
+                    or (not proposal and (sex(words) != raw[k] or sex(text) != raw[k]))
                 ):
                     raise ValueError("sex must match the quoted words")
             else:
                 if "anchor" not in p:
                     raise ValueError("age needs a dated anchor")
-                number = age_number(k, raw[k], words, text, spans)
+                try:
+                    number = age_number(k, raw[k], words, text, spans)
+                except ValueError:
+                    if not proposal or raw[k] not in numbers(words):
+                        raise
+                    number = raw[k]
                 if k == "max_age" and raw[k] < p.get("min_age", 0):
                     raise ValueError("maximum age below minimum")
                 if number is not None:
@@ -697,7 +744,27 @@ def check_draft(question, raw, unit_reply=None):
     events = (
         ([p["anchor"]] if "anchor" in p else []) + p.get("all", []) + p.get("any", [])
     )
-    errors.extend(omissions(text, p, events, result.labels, result.hints))
+    for issue in omissions(text, p, events, result.labels, result.hints):
+        if proposal and issue.startswith(
+            (
+                "check timing",
+                "check anchor",
+                "check starting",
+                "check exclusion",
+                "check exclude",
+                "check latest",
+                "check which filters",
+                "check alternatives",
+                "check lab limit",
+                "missing exclusion",
+                "missing latest",
+                "alternatives need support",
+            )
+        ):
+            continue
+        if proposal and "sex" in p and issue == "missing or incorrect sex filter":
+            continue
+        errors.append(issue)
     check_numbers(text, p, result)
     result.hints = list(dict.fromkeys(result.hints))
     return result
@@ -718,6 +785,14 @@ def check_numbers(text, p, result):
         return
     for n, m in quantities(text):
         if m.start() not in used:
+            if n == 1 and (
+                re.search(r"\b(?:quick|this|that) $", text[: m.start()])
+                or (
+                    re.search(r"\bat least $", text[: m.start()])
+                    and MENTION.match(text, m.end() + 1)
+                )
+            ):
+                continue
             if n == 1 and re.match(
                 r"\s+(?:of|or|time|record|test|result|reading|prescription|measurement|dose|[a-z0-9]+\s+(?:test|above|below))\b",
                 text[m.end() :],
@@ -782,6 +857,14 @@ def omissions(text, p, events, labels, hints):
     yield from relationships(text, p, events, labels, matches)
     for left, right in itertools.pairwise(matches):
         connector = text[left.end() : right.start()].strip()
+        if re.fullmatch(r"nor(?: an?)?", connector) and not all(
+            any(
+                ev.get("exclude") and row["term"] == NAMES[m[0]]
+                for ev, row in zip(events, labels)
+            )
+            for m in (left, right)
+        ):
+            yield "check exclusion for neither alternative"
         if connector == "or" and not all(
             any(
                 ev.get("exclude") and row["term"] == NAMES[m[0]]
@@ -794,7 +877,11 @@ def omissions(text, p, events, labels, hints):
             }
             if not {NAMES[left[0]], NAMES[right[0]]} <= alternatives:
                 yield "check which filters are alternatives"
-        if connector in ("following", "prior to", "after", "before"):
+        if connector in ("following", "prior to", "after", "before") and not (
+            "anchor" in p
+            and labels[0]["term"] == NAMES[left[0]]
+            and re.search(r"\bfirst\b", text[: left.start()])
+        ):
             direction = "after" if connector in ("following", "after") else "before"
             if not any(
                 e.get("when") == direction and row["term"] == NAMES[left[0]]
@@ -838,6 +925,7 @@ def omissions(text, p, events, labels, hints):
             r"\s+(?:after|before)\s+", text[matches[0].end() : matches[1].start()]
         )
         and labels[0]["term"] == NAMES[matches[0][0]]
+        and not re.search(r"\bfirst\b", text[: matches[0].start()])
     ):
         yield "check anchor and event order"
 
@@ -855,7 +943,7 @@ def relationships(text, plan, events, labels, matches):
                 if m.start() < signal.end():
                     continue
                 if previous and not re.fullmatch(
-                    r"\s*(?:,|and|or|nor|y|et|e|und|aur)\s*",
+                    r"\s*(?:,|and|or|nor|y|et|e|und|aur)\s*(?:(?:a|an|the|either)\s+)?",
                     text[previous.end() : m.start()],
                 ):
                     break
@@ -901,6 +989,16 @@ def relationships(text, plan, events, labels, matches):
                 "earlier": "before",
                 "same day": "same",
             }.get(cues[0], cues[0].replace(" ", "_"))
+            if (
+                first
+                and len(matches) == 2
+                and first.start() < matches[0].start()
+                and re.search(
+                    r"\b(?:before|after)\b", text[matches[0].end() : matches[1].start()]
+                )
+                and direction in ("before", "after")
+            ):
+                direction = "after" if direction == "before" else "before"
             if rel[0]["when"] != direction:
                 yield "check timing direction and inclusivity"
     # A quoted number must belong to the named measurement in its clause.

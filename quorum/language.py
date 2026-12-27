@@ -1,59 +1,117 @@
 """Closed outbound vocabulary. No open-ended strings, unknown tokens or repair history."""
 
 import re
-from difflib import get_close_matches
 
 from .evidence import MENTION, NAMES, REVIEWED
+from .phrases import render
 from .quantities import UNIT
 
 # Function words, ordinary count vocabulary and explicit qualifiers. A clinical
 # name is authorized as a whole phrase, never as its individual component words.
 VOCABULARY = """
-how naïve ferritin arthritis aktuel aktuell actualmente atualmente actuellement abhi you what
-which manner beta blocker antibiotics rescue inhaler among anyone everyone anybody everybody
-roughly out across of the count counts counting tally give show find number total patients
-patient people person individuals subjects folks population group cohort sample study in this
-our we do know please could would can tell me just any idea there are is who with without
-whose have had has did were was an a for by and or but either both also all each one on to
-from than that these those their they them it as well only ever at when during earlier later
-since prior following followed after before same then subsequently post within day days week
-weeks month months year years fortnight time times once twice thrice two three four five six
-seven eight nine ten first last most recent latest newest final starting start started initial
-initially use used users using take takes taking took taken given prescribed received got get
-treated prescription prescriptions medicine medicines medication medications drug drugs dose
-doses record records recorded result results reading readings test tests measured measurements
-measurement checked file history diagnosis diagnoses diagnosed condition conditions other lab
-labs treatment daily smoking smokers smoker status above below over under equal equals less
-more least exactly reached exceeded higher lower greater heavier weighed weighing taller
-shorter tall stand weight height high low elevated abnormal dangerously very limit cutoff
-level levels old age ages aged older younger turned turning already adults adult men women
-males females male female boys girls no not never none neither nor free excluding exclude
-absence include including except still currently right now current active together
-simultaneously concurrently overlapping while every always consistently consecutive different
-distinct separate visits visit ongoing common many often frequency frequently does yes
-relation between range drop change decreased increased down up single new onset another again
-repeated multiple per maximum minimum effective past today present normal whom where average
-mean share percentage died live city stopped overall date dates second interval directly us
-what's aren't didn't don't isn't hasn't haven't about regardless through subsequent until
-beforehand afterwards been alongside otherwise having check ingest required value values
-threshold units majority previously case reports entire detail cuántos cuántas cuantos cuantas
-pacientes personas hombres mujeres tienen tuvieron tomaron toman han tomado con sin y o de la
-el los las que fueron después antes más menos mayor menor años reciben recibieron diagnóstico
-diagnosticados varones usaron combien personnes femmes hommes ont pris prennent des un une l d
-le les et ou sans avec avant après plus moins ans eu reçu sont ayant sous wie viele männer
-frauen patienten menschen haben hatten nehmen nahmen und oder mit ohne vor nach mehr als älter
-jünger jahren bei der ersten einnahme wurden quantos quantas homens mulheres pessoas têm tem
-tiveram tomaram tomam receberam com sem e da depois mais anos foram kitne kitni log logon ko
-ne hai hain tha thi li liya lete leti rahe mein se aur ya mahila mahilaon purush purushon
-aadmi mahilayein logo jinhe mila mili baad pehle ke ki ka saal zyada kam par dawa alone
-possible interested looking size saw being occurred suffered seen back came showing few
-identical same-day if point apart fewer much starts long compare reported stood around
-actually versus raised receiving family suspected remission nombre atteintes déjà homme femme
-leur première prise traitement depuis est chez pour étaient été dans mujer hombre hay tenido
-medicación vez alguna al del por número tenían son tras primera anzahl personen war
-verschrieben ein einer ab dem im von hat unter über schon jemals gegen leiden já usam está
-estão fizeram alguma não medicamento jinko hua thii gaya kabhi bhi jinhen aadmiyon auraton
-aurat dawai di pahle bina kitna kya wale liye
+please wondering just trying could tell us give provide show need want looking search tally
+head headcount how many patients people individuals got received folks someone anyone times
+total count number person patient group listed booking overall population quick curious what's
+how's me stats pull exactly find calculate determine know has found charts records notes
+reports file data database system register log lists history been recorded registered entry
+reported track occurrences separate occurrence documented diagnosed diagnosis diagnoses dx
+instances noted confirmed suffered encountered counted experiencing ever any positive affected
+presented had complaints issued taking prescribed use using used given started meds medication
+drug drugs treatments therapy prescriptions prescription script scripts rx courses doses
+regularly treated fill fills dispensed start begun receiving tablets took currently still only
+once twice events taken known recurring case lab labs measurements readings test levels level
+last latest recent most check results result tests measured value values reached reading hit
+higher threshold above exceed larger smaller heavier weigh weight weights tall taller over
+surpassing repeated least more inclusive strictly upward upwards plus fewer exceeded ago
+initial starting date initiation began after before then following subsequent later prior past
+days period within weeks months years time second afterwards earlier since first baseline
+previously old turned birthday aged ages younger older including also as well long along
+additionally but never neither nor without either lacking anytime exclude except both
+separately multiple different combined possible is there you would here's question do we i'm
+i'd we'd they've who've haven't hasn't didn't don't see counts get can quantify record set
+match meet criteria frequency anybody adults male female women men males females ladies guys
+historia tienen están antes primer registrado registros recibieron recetó quienes consta
+recetas prescrito historial alguna vez al menos dos tres ningún ninguna entre tomaron su sus
+tras durante uso tratamiento elevada elevado recuento valor diagnostico tuvo registrados
+pacientes personnes nombre ayant été reçu bénéficié fait eu prise prennent dont on lors
+première moins moment depuis durant déjà diagnostic diagnostics taux élevé anzahl patienten
+personen wie viele wurde bei denen eine ein einer eines des im hatten innerhalb seit haben
+sich auf die dem einnahme verschreibung verordnet homens mulheres receberam recebem
+diagnóstico diagnosticados com tomam tomaram em tratamento kabhi koi baar dafa hua gaya diye
+di lekar li rahe the hai hain kitne kitni kab some sometime point lifetime historical previous
+back those we've who's there's let's i like interested persons participants subjects pts much
+gets seen finding run return list if kindly roughly around approximately our dataset study
+cohort sample chart files distinct unique appear appears appearing shows showing shown
+documentation min max minimum maximum no greater exceeding exceeds reaches weighs weighed
+kilograms pounds lbs suffer suffering experienced incidence cases episodes entries Rx
+medications medicine takes users treatment beginning initiated earliest subsequently final
+recently one all none each did does versus nothing than regardless at numbers proportion ratio
+per counting repeatedly recurrent additional now actively right during concurrent same ongoing
+overlap often every whose which their when turning age decade year reach by have was were day
+preceding span end under below cutoff equal lower exact across for throughout or less from
+include mention excluding charted alone resultado registrada mediciones pruebas resultados
+valores reciente tuvieron tiene algún cuales cuál registro primera varios cuando por con sobre
+un una otra otro paciente personas persona habían se les ha tomado recetaron usan tomando está
+usando cualquier nunca han parte solo sólo y de del las los ya último este momento en bajo
+dentro siguientes días veces medicamento tener si tú número conteo gustaría saber edad hombres
+mujeres diagnósticos âgés âgé âgées quand quando quel quelle avaient avez présence prendre
+prend traitement avec sous patientes combien une du pour dans au premier et le la par leurs
+ont chez étaient a jamais quelques fois après avant ce que qui ou à sur sans supérieur
+inférieure vielen sind mit einen der das von für auch sowohl als oder nach vor beim ersten
+behandelt nehmen einnahmen erhielten bekamen bekommen davon jemals mindestens mehr oft
+messwert gemessen erfasst sie am zum mal schon sexo da algum tinham teve têm estão usa usam
+prescrição qual é apresentam alguma vezes sem especificar um limite qualquer primeira na e o
+foram dias tem ao para tomou foi kin wali wale unko unmein kya pehli waqt raha ho aise unka
+dono kisi liye bhi pehle bar gayi kitno kitnon logon logo mahilayen mahilao purusho aadmiyon
+liya rahi tak din andar kam zyada adhik upar neeche tha thi mili diya dekha jinhe jinmein jin
+inme ki ka ko ke mein aur kiya pichle baad bimari dawa chalu shuru hui mila unki umar naïve
+ferritin arthritis aktuel aktuell actualmente atualmente actuellement abhi what manner beta
+blocker antibiotics rescue inhaler among everyone everybody out of in this idea are who with
+an and to that these they them it followed post week month fortnight thrice two three four
+five six seven eight nine ten newest initially take medicines dose measurement checked
+condition conditions other daily smoking smokers smoker status equals weighing shorter stand
+height high low elevated abnormal dangerously very limit already adult boys girls not free
+absence current active together simultaneously concurrently overlapping while always
+consistently consecutive visits visit common frequently yes relation between range drop change
+decreased increased down up single new onset another again effective today present normal whom
+where average mean share percentage died live city stopped dates interval directly aren't
+isn't about through until beforehand alongside otherwise having ingest required units majority
+entire detail cuántos cuántas cuantos cuantas toman sin el fueron después más mayor menor años
+reciben varones usaron femmes hommes pris l d ans sont männer frauen menschen nahmen und ohne
+älter jünger jahren wurden quantos quantas pessoas tiveram depois mais anos ne lete leti
+mahila mahilaon purush purushon aadmi mahilayein saal size saw being occurred came few
+identical same-day apart starts compare stood actually raised family suspected remission
+atteintes homme femme leur est mujer hombre hay tenido medicación tenían son war verschrieben
+ab hat unter über gegen leiden já fizeram não jinko thii jinhen auraton aurat dawai pahle bina
+kitna identified developed develops developing identify encounter encounters incident episode
+newly sick specified specifying unspecified specify defined define undefined clearly explicit
+stated provided numerical cut off cutoffs defining considered meaning specific laboratory
+written pls plz hey hi hello thanks help possibly report typical usual here w gender included
+sex generally selection besides simple hx h/o term presentan tanto como ambas ambos
+enfermedades afecciones casos solamente acumulan cuentan diagnósticados muestra fue clínico
+clínica diagnosticadas prueba alta baja tomó recibió cada última desde presentar dieron
+recibir además cuánta cantidad favor siguiente umbral especificado anteriormente sufrido
+padecen dada coucou vite salut rapide svp yo hé bonjour bonsoir merci noté quelque part
+dossier dossiers enregistrements prescrit prescrite antécédents chaque demandé cas reçoivent
+mesure analyses bilan prises élevée maladie tant jours pendant cours dernière valeur résultat
+résultats demande aussi deux trois seuil précisé précisée préciser égale égal waren alt gabe
+welchen dessen gibt es stehen festgestellt ermittelt diagnose finden wieviel patientenzahl
+zahl insgesamt deren verzeichnet tabletten verabreichung beginn erste erster erkrankung
+erhalten messung messungen erstmaligen letzten letzter datum bzw grenzwert angabe terem
+medicação atual tomada medicamentos usou preciso exame exames dosagem dados seja após marizon
+mareezon mareez ja mile darj beech dino star jyada maheene pata state random ask hii heyya
+heya hiya lol u ur q thx tysm btw fast available answer asking appreciate mind checking
+summarize info breakdown altogether approximate pt amount cluster occur occurring especially
+registraron acumularon presentaron registran registró constan figuran diagnosticó tomaban toma
+presentaban recuentos diagnosticada prescritas corte definido alto referencia cumplidos
+superior inferior igual iguala primeros mostraron cuenta hasta salud alguno incluse non
+spécifié spécifiée alors ils elles n qu stp petite j aimerais savoir présentent compris inclus
+soit malades numération mesuré mesurée au-dessus inférieur suivant ordonnance médicament âge
+âgée aucun reçoit entweder inklusiv überschneidend weisen zeigen liegen welcher beide leute
+aufgenommen diagnostiziert bereits vorliegen einem eintrag dokumentiert aufgetreten jahre hoch
+wert werte hoher konkreten angegebenen oi olá gente aí são registraram apresentaram também
+caso idade dia primeiro receita mas indicaram usaram contagem quantidade kul wala maine batao
+bataiye likha aaya paaye paya gaye mil chuka paas nahi iska laga
 """
 WORDS = frozenset(VOCABULARY.split())
 
@@ -65,7 +123,7 @@ BEFORE_NUMBER = re.compile(
     re.IGNORECASE,
 )
 AFTER_NUMBER = re.compile(
-    r"\s*(?:\+|(?:or (?:older|younger|more|less|over|under|higher|lower)|days?|weeks?|years?|months?|times?|tests?|prescriptions?|results?|readings?|occasions?|ans|años|anos|saal|jahre)\b)",
+    r"\s*(?:\+|(?:or (?:older|younger|more|less|over|under|higher|lower)|days?|weeks?|years?|months?|times?|tests?|prescriptions?|results?|readings?|occasions?|records?|diagnoses|strokes?|ans|años|anos|saal|jahre)\b)",
     re.IGNORECASE,
 )
 
@@ -81,7 +139,7 @@ def quantitative(text, start, end):
 
 
 TOKEN = re.compile(
-    r"\d{1,4}(?:\.\d{1,4})?(?!\w)|[^\W\d_]+(?:'(?:s|t))?\b|[¿¡?!,.;:()<>%=+/'-]",
+    r"\d{1,4}(?:\.\d{1,4})?(?!\w)|[^\W\d_]+(?:'(?:s|t))?\b|[¿¡?!,.;:()<>%=+/&'-]",
     re.UNICODE,
 )
 
@@ -118,28 +176,57 @@ def tokens(text):
         i = m.end()
 
 
+def unknown_spans(text):
+    surface = render(text)
+    i = 0
+    for word, ok in tokens(surface.text):
+        if not ok:
+            yield surface.source(i, i + len(word))
+        i += len(word)
+
+
 def unknown(text):
-    return [word for word, ok in tokens(text) if not ok]
+    return [text[a:b] for a, b in unknown_spans(text)]
+
+
+def one_edit(left, right):
+    """Allow a single insertion, deletion, substitution or adjacent swap."""
+    if len(left) > len(right):
+        left, right = right, left
+    if len(right) - len(left) > 1:
+        return False
+    i = next((i for i, (a, b) in enumerate(zip(left, right)) if a != b), len(left))
+    if len(left) < len(right):
+        return left[i:] == right[i + 1 :]
+    return left[i + 1 :] == right[i + 1 :] or (
+        left[i : i + 2] == right[i : i + 2][::-1] and left[i + 2 :] == right[i + 2 :]
+    )
 
 
 def suggestion(text):
-    missing = unknown(text)
-    if len(missing) != 1 or not missing[0].isalpha():
+    spans = list(unknown_spans(text))
+    if len(spans) != 1:
         return None
-    name = get_close_matches(missing[0].lower(), NAMES, n=1, cutoff=0.74)
-    if name:
-        term = NAMES[name[0]]
-        label = next(
-            (r["name"].lower() for r in REVIEWED if r["term"] == term), name[0]
-        )
-        return label, re.sub(
-            r"\b" + re.escape(missing[0]) + r"\b", lambda _: label, text, count=1
-        )
+    start, end = spans[0]
+    word = text[start:end].lower()
+    if len(word) < 4 or not word.isalpha():
+        return None
+    terms = {
+        term
+        for name, term in NAMES.items()
+        if len(name) >= 4 and name.isalpha() and one_edit(word, name)
+    }
+    if len(terms) != 1:
+        return None
+    term = terms.pop()
+    label = next((r["name"].lower() for r in REVIEWED if r["term"] == term), None)
+    if label:
+        return label, text[:start] + label + text[end:]
 
 
 def outbound(question):
     lines = []
-    for line in question.split("\n"):
+    for line in render(question).text.split("\n"):
         parts = []
         for word, ok in tokens(line):
             if not ok:

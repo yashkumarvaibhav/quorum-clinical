@@ -5,6 +5,7 @@ import unicodedata
 
 from .catalog import entries
 from .language import MENTION, WORDS, unknown
+from .phrases import render
 from .quantities import UNIT
 
 REPHRASE = "Could that be a person’s name? Please rephrase using only group criteria."
@@ -56,7 +57,13 @@ NAME = re.compile(
 
 def normalize(raw):
     text = unicodedata.normalize("NFKC", raw).replace("≥", ">=").replace("≤", "<=")
-    text = text.replace("’", "'").replace("–", "-").replace("—", "-")
+    text = (
+        text.replace("’", "'")
+        .replace("‐", "-")
+        .replace("‑", "-")
+        .replace("–", "-")
+        .replace("—", "-")
+    )
     return " ".join(text.split())
 
 
@@ -70,6 +77,34 @@ def risk(text, *, reply=False):
         return "screen"
     if reply and UNIT.fullmatch(text):
         return None
+    # The same reviewed substitutions apply to the title-case check
+    # and to outbound tokens. Keep all personal markers in the original.
+    original = re.sub(
+        r"\bamerican house dust mite\b", "mite", text, flags=re.IGNORECASE
+    )
+
+    original = re.sub(
+        r"^# (?=(?:of )?(?:pts|patients)\b)", "number ", original, flags=re.IGNORECASE
+    )
+
+    def clinical_initial(match):
+        following = original[match.end() :]
+        return (
+            "first "
+            if MENTION.match(following)
+            or re.match(
+                r"(?:use|diagnosis|prescription|dose|test|measurement)\b",
+                following,
+                re.IGNORECASE,
+            )
+            else match[0]
+        )
+
+    if PERSONAL.search(
+        re.sub(r"\binitial ", clinical_initial, original, flags=re.IGNORECASE)
+    ):
+        return "screen"
+    text = render(text).text
     # Match complete, approved units only, after a number. Do this before
     # accent folding so that °F and µmol/L retain their spelling for review.
     text = re.sub(r"(?<=\d)\s*(?:" + UNIT.pattern + r")", " ", text)
@@ -124,6 +159,7 @@ def risk(text, *, reply=False):
         reply and possible and re.match(r"^[A-Z][a-z]+ [A-Z][a-z]+", text)
     ):
         return "screen"
+    text = re.sub(r"\bpatient (?:hai|hain)\b", "patients", text, flags=re.IGNORECASE)
     if possible or re.search(
         r"\b(?:patient|person|individual|like|except|excluding)\s+(?!with\b|who\b|has\b|had\b|on\b|taking\b|aged?\b|under\b|over\b|count\b)[a-z]+\b",
         text,
@@ -132,7 +168,12 @@ def risk(text, *, reply=False):
         return "name"
     if not reply and re.search(
         r"\b(?:me|my|myself|him|her|he|she)\b",
-        re.sub(r"\b(?:give|show|tell|find|get) me\b", "", text, flags=re.IGNORECASE),
+        re.sub(
+            r"\b(?:give|show|tell|find|get) me\b|\bpatients? me\b",
+            "",
+            text,
+            flags=re.IGNORECASE,
+        ),
         re.IGNORECASE,
     ):
         return "screen"
