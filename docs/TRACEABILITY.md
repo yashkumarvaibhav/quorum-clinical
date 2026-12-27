@@ -29,3 +29,5 @@
 | Known denominators before first decision and on replay | load.py, questions.sql | test_first_exclusion_and_known_groups, test_brief_too_close_to_population | Built |
 | First administrator, invitations, scrypt, throttling, revocation, role gates and demo isolation | accounts.py, access.py, accounts.sql, api.py | test_accounts, test_demo_boundaries | Built |
 | Own history and redacted officer log | api.py, accounts.sql, questions.sql | test_accounts | Built |
+| Connected plan builder, personal history, officer view, sample operations and packaged launch | web/src/product.tsx, Builder.tsx, Logbook.tsx, client.ts, quorum/static, api.py | tests/browser.py, web/tests/product.mjs, CI connected-browser | Built |
+| Historical background protection and expired credentials | load.py, questions.sql, accounts.sql | test_old_population_survives_replacement, test_expired_invitations_and_sessions | Built |

@@ -453,3 +453,28 @@ def test_brief_too_close_to_population(tmp_path):
     base_records(tmp_path, 40)
     report, count = load.load(tmp_path, hospital)
     assert count == 40 and not report.released
+
+
+def test_old_population_survives_replacement(tmp_path):
+    hospital = uuid4()
+    data = generate(tmp_path, 40)
+    # Keep all the published event groups far away from both populations.
+    for i in range(30):
+        data["patients"].append(dict(data["patients"][0], Id=f"WithoutEvents-{i}"))
+    save(tmp_path, data)
+    load.load(tmp_path, hospital)
+    # A replacement brings in a new group. The next candidate is far from
+    # today's population but one person away from the earlier population.
+    data["conditions"].append(dict(data["conditions"][0], CODE="999"))
+    for i in range(15):
+        key = f"Arrival-{i}"
+        data["patients"].append(dict(data["patients"][0], Id=key))
+        data["conditions"].append(dict(data["conditions"][0], PATIENT=key, CODE="999"))
+    save(tmp_path, data)
+    load.load(tmp_path, hospital)
+    with serving(hospital) as port:
+        assert (
+            post(port, {"all": [{"diagnosis": "999", "exclude": True}]})["status"]
+            == "refused"
+        )
+        assert history(hospital)[-1] == ("api", "small_difference", 1)

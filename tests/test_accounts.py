@@ -195,3 +195,29 @@ def test_demo_boundaries(hospitals):
             user.call("/decisions", status=200 if role == "officer" else 403)
             user.port = normal
             user.call("/session", status=401)
+
+
+def test_expired_invitations_and_sessions(hospitals):
+    site = hospitals[1]
+    password = secrets.token_urlsafe(24)
+    bootstrap(site, "root@example.test", password)
+    email = "expiry@example.test"
+    with run(site) as port:
+        admin = Client(port)
+        admin.call("/login", {"email": "root@example.test", "password": password})
+        invite = admin.call("/admin/invite", {"email": email, "role": "manager"})
+        with connect() as db:
+            db.execute(
+                "UPDATE quorum_private.accounts SET deadline=now() WHERE hospital=%s AND email=%s",
+                (site, email),
+            )
+        Client(port).call("/accept", dict(invite, password=password), 400)
+        manager = join(admin, email, "manager")
+        manager.call("/workspace/manager")
+        manager.call("/questions", BRIEF, 403)
+        with connect() as db:
+            db.execute(
+                "UPDATE quorum_private.sessions SET expires=now() WHERE digest=%s",
+                (manager.token(),),
+            )
+        manager.call("/session", status=401)

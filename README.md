@@ -1,8 +1,10 @@
 # Quorum
 
-A PostgreSQL loader and local count API for the supplied data. The synthetic records are credited to MITRE under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The loader also runs independently of the optional API and sample page.
+A PostgreSQL loader, browser workspace and authenticated count API for the supplied data. The synthetic records are credited to MITRE under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The loader also runs independently of the browser and API.
 
 ## Run
+
+For a review, load the folder below and run `uv run quorum-api --demo`. For invitation-only access see [normal startup](#normal-startup).
 
 On Linux with uv and Python 3.11, use a normal user account. The project declares its dependencies and uv installs them on first use.
 
@@ -14,7 +16,7 @@ The folder must contain patients.csv, conditions.csv, medications.csv and observ
 
 The embedded server uses a Unix socket and stops after use. Data persists under ~/.local/share/quorum/pg. Set QUORUM_HOME to a private directory to isolate a run. Set DATABASE_URL in the environment to use an existing PostgreSQL database instead. Use a dedicated, trusted database and a loader role able to create a schema, tables, views and temporary tables. The loader owns the private schema. Do not give that role to researchers. No .env file is read automatically.
 
-Use `--hospital UUID` with a different operator-assigned UUID for each hospital. Omitting it uses one local demonstration namespace. Each successful load replaces that hospital's current rows, including its exception ledger. Never reuse a namespace for unrelated sources. An operator can load any hospital. End-user access control is outside this step.
+Use `--hospital UUID` with a different operator-assigned UUID for each hospital. Omitting it uses one local demonstration namespace. Each successful load replaces that hospital's current rows, including its exception ledger. Never reuse a namespace for unrelated sources. An operator can load any hospital. Application accounts and sessions belong to one hospital.
 
 A local 32-byte secret is created in QUORUM_HOME/identity.key with owner-only permissions. QUORUM_KEY_FILE can instead point to a pre-provisioned private file containing exactly 32 random bytes. Keep it separate from the database and its backups. All loaders for one hospital must use the same key. Losing the key or private identity map breaks continuity. A different key fails closed for an existing hospital.
 
@@ -38,29 +40,40 @@ The generator writes four CSVs into the requested fixture directory. Use an empt
 
 ## Local count API
 
-After a local load, one command starts PostgreSQL, the restricted FastAPI service, search and interactive API documentation.
+After a load or upgrade, run one command to start PostgreSQL, the loopback API and the browser interface. The Python package includes the built interface and offline API docs. No Node installation is needed to run it. Reload the original folder once when upgrading an older database, keeping its private home and key.
+
+### Reviewer demo
 
 ```sh
+uv run quorum-api --demo
+```
+
+Choose **Researcher**, pick the first example, select **Review plan** and **Run count**. Edit the threshold to 5.8 and run again. Check **Earlier questions**, sign out, then choose **Privacy officer** to see the requester and the reason. The officer receives no refused total or exact difference. **Build a plan** finds reviewed names or codes and lets you combine filters, exclusions, alternatives, an anchor, age, timing, repetition and latest results. Only structured criteria go to the engine. The question box recognizes a small set of local patterns.
+
+Use an isolated private home for reviewer sessions. The four demo identities are shared across reviewers in the same home. They use the hospital release ledger and write real decisions against synthetic data. The data manager and admin workspaces are labelled simulations and their edits never change accounts or clinical data.
+
+### Normal startup
+
+On a fresh installation, after loading, the trusted operator runs the first command once with the designated administrator present. Use a fictional address and a unique password of at least 15 characters for this synthetic project. Enter it at the private terminal prompts. There is no public registration, default administrator or reset through bootstrap.
+
+```sh
+uv run quorum-api --bootstrap
 uv run quorum-api
 ```
 
-Open [the local docs](http://127.0.0.1:8080/docs) and expand **POST /questions**. Select **Try it out** and **Execute** to run the brief. [Find insulin](http://127.0.0.1:8080/search?q=insulin) or [find HbA1c](http://127.0.0.1:8080/search?q=HbA1c) by name. Search returns reviewed selectors and units without counts. Use a result's `kind` as the key and `term` as its value, such as `{"drug":"insulin"}`.
+Thereafter only the second command is needed. It opens [Quorum](http://127.0.0.1:8080/) without the demo route. Pass `--no-browser` on a headless machine or `--port` to change the port. Use the same `--hospital UUID` as the loader for a named hospital.
 
-On upgrade reload the original folder once with `uv run quorum --data /path/to/folder`. The local loader provisions the reader in the publication transaction. For a named hospital supply the same `--hospital UUID` to the loader and API. The API accepts `--port` and binds only to loopback. Sign-in and integration with the separate sample page are future work. External operators still provision a separate database login with `uv run quorum-api --provision` as described in [database setup](docs/reports/questions.md).
+After signing in as the administrator, open [the API docs](http://127.0.0.1:8080/docs) on the same host in the same browser. The admin page is still a simulation. Use **Try it out** on these real operations.
 
-From another terminal, submit the brief as an ordinary plan.
+- `POST /admin/invite` takes an email and one role from `researcher`, `manager`, `officer` or `admin`. For example, use `{"email":"analyst@example.test","role":"researcher"}`. Hand the one-time code privately to the verified recipient. They choose **Use an invitation**, set a password, then sign in. Invitations expire in 24 hours. A new invitation replaces a pending one. There is no automatic email.
+- `POST /admin/block` takes `{"email":"analyst@example.test","blocked":true}`. Blocking revokes active sessions and pending invitations. Use false to restore access. Old sessions stay invalid. Administrators cannot block themselves.
 
-```sh
-curl -sS http://127.0.0.1:8080/questions -H 'Content-Type: application/json' -d '{
-  "anchor": {"drug":"metformin"},
-  "min_age": 18,
-  "all": [
-    {"diagnosis":"44054006"},
-    {"lab":"4548-4","unit":"%","op":">","value":"5.7","when":"after"}
-  ]
-}'
-```
+Researchers can use the same docs to run `GET /search?q=insulin`, `POST /questions` or `GET /history`. The default example in the question endpoint runs the brief. Officers use `GET /decisions`. See [the engine guide](docs/reports/engine.md) for the plan language, [the product report](docs/reports/product.md) for verification and security limits, and [the disclosure policy](docs/decisions.md#known-populations) for known groups across loads.
 
-A second question can instead use `{"anchor":{"diagnosis":"44054006"},"sex":"F","all":[{"drug":"metformin","when":"before"}]}`. The server accepts a typed plan only. See [the extended question guide](docs/reports/engine.md) for examples of exclusion, alternatives, date windows, repeated events and latest labs. The [original guide](docs/reports/questions.md) covers the base filters and external setup.
+### External PostgreSQL
 
-Each accepted load checks the brief against the hospital's earlier releases. Operators see a close result marked as unreleased. The API withholds it. Both hide results below ten. Keep the private database and key together across reloads. See [release decisions and limits](docs/decisions.md#research-releases-across-loads) and the [updated measurement rules](docs/reports/loading-review.md).
+Use an isolated trusted cluster. Run the loader, `uv run quorum-api --provision` and first administrator bootstrap with the operator's DATABASE_URL and the same hospital. Arrange authentication separately for `quorum_reader_` and `quorum_auth_` followed by the hospital UUID in lowercase without hyphens. Give the API process QUORUM_API_DATABASE_URL and QUORUM_AUTH_DATABASE_URL for these respective logins on the same database. Keep operator credentials, key and database socket away from end users. External provisioning omits the demo login. The HTTP server is for loopback synthetic use only.
+
+### Frontend development
+
+Use Node 24 in web/ for development. Run `npm ci`, `npm test` and `npm run product` to rebuild the packaged assets in quorum/static/. From the repository root run `uv run --locked python -m tests.browser` with Chrome installed for the connected browser checks. The separate Vite design preview and its tests still use simulated data.
