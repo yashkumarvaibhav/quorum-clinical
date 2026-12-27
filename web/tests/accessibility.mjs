@@ -55,6 +55,19 @@ try {
   await check('Refusal', '.answer .refusal')
   await click('nav a[href="#history"]')
   await check('History', '.entries')
+  for (const [index, screens] of [
+    [2, ['loads', 'units', 'inputs']],
+    [3, ['decisions']],
+    [4, ['members', 'permissions']],
+  ]) {
+    await click('.identity a')
+    await click('.roles button:nth-of-type(' + index + ')')
+    for (const screen of screens) {
+      const selector = 'nav a[href="#' + screen + '"]'
+      await click(selector)
+      await check(screen, selector + '[aria-current]')
+    }
+  }
 } finally {
   await browser.close()
 }

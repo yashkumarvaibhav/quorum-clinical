@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test:browser": "node tests/browser.mjs && node tests/motion.mjs",
+    "test:browser": "node tests/browser.mjs && node tests/motion.mjs && node tests/operations.mjs",
     "capture": "node tests/browser.mjs --capture",
     "audit:workspace": "node tests/accessibility.mjs"
   },

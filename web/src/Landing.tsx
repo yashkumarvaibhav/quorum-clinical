@@ -18,11 +18,6 @@ import { Threshold } from './Threshold'
 import { Story, Finale } from './Story'
 import { PlanFields } from './PlanFields'
 
-const questions = [
-  'Adults with type 2 diabetes and HbA1c above 5.7% after starting metformin?',
-  'How many adults started insulin?',
-  'Adults with HbA1c above 9% after starting metformin?',
-]
 function Population() {
   const [cycle, setCycle] = useState(0)
   const index = ((cycle % 3) + 3) % 3
@@ -49,7 +44,7 @@ function Population() {
       <div className="switcher">
         <div>
           <small>Sample data</small>
-          <div aria-live="polite">{questions[index]}</div>
+          <div aria-live="polite">{examples[index]}</div>
         </div>
         <button
           aria-label="Previous sample question"
@@ -155,6 +150,38 @@ const faq = [
   ],
 ]
 export default function Landing() {
+  const [ready, finish] = useState(false)
+  const fixture = new URLSearchParams(location.search).get('simulate')
+  const phase = ['loading', 'empty', 'error'].find(
+    (mode) => fixture === 'landing-' + mode,
+  )
+  if (phase && !ready)
+    return (
+      <div className="ops">
+        <main className="op-width">
+          <div
+            className="op-empty"
+            role={phase === 'error' ? 'alert' : 'status'}
+          >
+            <h1>
+              {phase === 'loading'
+                ? 'Loading Quorum…'
+                : phase === 'empty'
+                  ? 'No sample questions yet'
+                  : 'Couldn’t open the demo'}
+            </h1>
+            <p>
+              {phase === 'loading'
+                ? 'Preparing the sample questions.'
+                : 'Load the sample again to explore Quorum.'}
+            </p>
+            <button className="button" onClick={() => finish(true)}>
+              {phase === 'error' ? 'Try again' : 'Continue demo'}
+            </button>
+          </div>
+        </main>
+      </div>
+    )
   return (
     <>
       <div className="sky">

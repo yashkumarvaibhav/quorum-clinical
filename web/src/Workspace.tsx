@@ -19,6 +19,7 @@ import { Cloud } from './Cloud'
 import {
   examples,
   interpret,
+  asksAboutPerson,
   ambiguous,
   needsLimit,
   why,
@@ -30,7 +31,8 @@ import {
 } from './demo'
 import './workspace.css'
 import { published, requestCount } from './sample'
-import { RoleScreen, roles, type Role } from './RoleScreen'
+import { roles, type Role } from './operations/sample'
+import { Operations, home } from './operations/Operations'
 
 type Entry = { question: string; plan: Plan; answer: Answer }
 const titles = {
@@ -148,6 +150,10 @@ function Ask({
           const p = interpret(question)
           if (!question.trim())
             setIssue('Enter a question or choose an example below.')
+          else if (!p && asksAboutPerson(question))
+            setIssue(
+              'Request refused. Quorum cannot answer questions about a named person. Ask about a group without names.',
+            )
           else if (needsLimit(question)) {
             setClarify(true)
             requestAnimationFrame(() =>
@@ -311,9 +317,7 @@ export default function Workspace({ route }: { route: string }) {
       queue(null)
       setFailed(false)
     }
-    const delay = phase || page === 'signin' || page === 'result' ? 0 : 390
-    const timer = setTimeout(() => finish(key), delay)
-    return () => clearTimeout(timer)
+    finish(key)
   }, [key, page, route, phase])
   useEffect(() => {
     if (page !== 'result' || phase || !pending || failed) return
@@ -332,9 +336,8 @@ export default function Workspace({ route }: { route: string }) {
     return () => controller.abort()
   }, [page, pending, phase, failed])
   useEffect(() => {
-    document.title =
-      (role && role !== 'researcher' ? roles[role][0] : titles[page]) +
-      ' · Quorum demo'
+    if (role && role !== 'researcher') return
+    document.title = titles[page] + ' · Quorum demo'
     if (!busy)
       document
         .querySelector<HTMLElement>('main')
@@ -354,10 +357,11 @@ export default function Workspace({ route }: { route: string }) {
   }
   function choose(r: Role) {
     setRole(r)
-    go(r === 'researcher' ? 'ask' : 'role')
+    go(r === 'researcher' ? 'ask' : home[r])
   }
-  const other = role && role !== 'researcher' && route !== 'signin'
-  if (page === 'signin' && !other && !phase) return <SignIn choose={choose} />
+  if (role && role !== 'researcher' && route !== 'signin')
+    return <Operations key={role} role={role} route={route} />
+  if (page === 'signin' && !phase) return <SignIn choose={choose} />
   const back = (
     <button className="text" onClick={fresh}>
       <Plus size={18} />
@@ -365,16 +369,6 @@ export default function Workspace({ route }: { route: string }) {
     </button>
   )
   function content() {
-    if (other)
-      return (
-        <div className="notice">
-          <h1>{roles[role][0]}</h1>
-          <RoleScreen role={role} />
-          <a className="button" href="#signin">
-            Switch role <ArrowRight />
-          </a>
-        </div>
-      )
     if (busy)
       return (
         <div className="notice" role="status">

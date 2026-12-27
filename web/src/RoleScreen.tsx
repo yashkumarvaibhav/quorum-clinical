@@ -2,13 +2,7 @@ import { useState } from 'react'
 import { ArrowRight, Check, LockKeyhole } from 'lucide-react'
 import { published } from './sample'
 
-export const roles = {
-  researcher: ['Researcher', 'Ask questions and count patients.'],
-  manager: ['Data manager', 'Check imports and data quality.'],
-  officer: ['Privacy officer', 'Review requests for counts.'],
-  admin: ['Admin', 'Manage roles and access.'],
-}
-export type Role = keyof typeof roles
+import { roles, type Role } from './operations/sample'
 
 export function RoleScreen({ role }: { role: Role }) {
   const sample = published[0]

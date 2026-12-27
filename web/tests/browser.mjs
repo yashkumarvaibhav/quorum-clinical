@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { examples, ambiguous, refusal, standard } from '../src/demo.ts'
 const origin = process.env.DEMO_URL || 'http://localhost:4198/'
-const capture = process.argv.includes('--capture')
+const capture =
+  process.argv.includes('--capture') || process.env.CAPTURE_SCREENS === '1'
 const browser = await chromium.launch({ channel: 'chrome' })
 const errors = []
 async function check(width) {
@@ -16,8 +17,17 @@ async function check(width) {
   page.on('pageerror', (e) => errors.push(e.message))
   const dir = '../docs/design/screens'
   const selected = {
+    360: {},
     390: { privacy: '.privacy', clarification: '.ask', proof: 'main.result' },
-    1280: { landing: '.sky', disagreement: '.verify', row: '.strip' },
+    1280: {
+      landing: '.sky',
+      disagreement: '.verify',
+      row: '.strip',
+      'data-manager': '.ops',
+      'privacy-officer': '.ops',
+      admin: '.ops',
+      units: '.ops',
+    },
     1920: { finding: '.finding' },
   }[width]
   if (capture) await mkdir(dir, { recursive: true })
@@ -62,6 +72,34 @@ async function check(width) {
     () => document.querySelector('canvas').width !== 300,
   )
   await shot('landing')
+  assert.equal(
+    await page.locator('.switcher [aria-live]').innerText(),
+    examples[0],
+  )
+  assert.ok(
+    await page
+      .locator('.finale h2')
+      .evaluate((el) => parseFloat(getComputedStyle(el).fontSize) <= 72),
+  )
+  assert.match(
+    await page.locator('.finding').innerText(),
+    /data manager.*approve/s,
+  )
+  assert.ok(
+    await page
+      .locator('.paper dd')
+      .nth(1)
+      .evaluate((el) => {
+        const range = new Range()
+        range.selectNodeContents(el)
+        return (
+          Math.abs(
+            range.getBoundingClientRect().left -
+              el.previousElementSibling.getBoundingClientRect().left,
+          ) < 1
+        )
+      }),
+  )
   const plot = page.locator('canvas').first()
   const bytes = await plot.evaluate((c) => c.toDataURL())
   const box = await canvas.boundingBox()
@@ -145,6 +183,7 @@ async function check(width) {
     .filter({ hasText: /Copied|manually/ })
     .waitFor()
   await shot('finding')
+  assert.match(await page.locator('.finding').innerText(), /12,773 panels/)
   for (const role of [
     'Data manager',
     'Privacy officer',
@@ -164,9 +203,14 @@ async function check(width) {
   for (const role of ['Data manager', 'Privacy officer', 'Admin']) {
     await page.getByRole('button', { name: new RegExp(role) }).click()
     await see(role)
-    await wait('.notice')
+    await wait('.ops .op-heading')
     await shot(role.toLowerCase().replace(' ', '-'))
-    await link('Switch role').click()
+    if (role === 'Data manager') {
+      await link('Unit review').click()
+      await wait('.op-evidence')
+      await shot('units')
+    }
+    await link('Sign out').click()
   }
   await ask()
   await shot('ask')
@@ -176,10 +220,16 @@ async function check(width) {
   await button('New question').click()
   await button('Review plan').click()
   await shot('ask-required')
+  const beforeNamed = requests.length
+  await page.fill('textarea', 'Does Mira Example have diabetes?')
+  await button('Review plan').press('Enter')
+  await page.getByRole('alert').filter({ hasText: 'named person' }).waitFor()
+  assert.equal(requests.length, beforeNamed)
   await page.fill('textarea', 'How many people took aspirin?')
   await button('Review plan').click()
   await wait('.issue')
   await shot('ask-unsupported')
+  assert.match(await page.locator('.issue').innerText(), /interpret/)
   await page.fill('textarea', ambiguous)
   await page.locator('textarea').press('Enter')
   await wait('.choices')
@@ -295,7 +345,7 @@ async function check(width) {
   console.log(width, 'passed')
 }
 try {
-  await Promise.all([390, 1280, 1920].map(check))
+  await Promise.all([360, 390, 1280, 1920].map(check))
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()
