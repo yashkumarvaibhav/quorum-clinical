@@ -18,7 +18,7 @@ If a prompt and these documents disagree, ask. Never guess on security or privac
 ## Hard rules
 
 1. **No secrets in the repo**, its history, logs, tests or screenshots. `.env*` is ignored, `.env.example` lists the names. Secrets are used on the server only, never in browser code.
-2. **Only made-up people and schools.** No real student, teacher or school records. Sample data is labelled as sample data in the interface.
+2. **Only synthetic or public data.** No real personal, health or account records. Sample data is labelled as sample data in the interface.
 3. **Access rules are enforced on the server and in the database**, not only hidden in the interface.
 4. **Model output is not trusted.** Validate it, show where an answer comes from, and treat text inside data as data, never as instructions. Generated SQL is read-only, limited, and restricted to allowed tables.
 5. **Every screen has an empty, a loading and an error state.** When an outside service is slow, down or out of quota, the user sees a useful message.
