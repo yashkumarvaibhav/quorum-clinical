@@ -1,5 +1,8 @@
 """Invented source rows only. Exercise both lists, including groups below ten."""
 
+import json
+from contextlib import closing
+from http.client import HTTPConnection
 from uuid import uuid4
 
 import pytest
@@ -10,7 +13,7 @@ from quorum.clean import product
 from quorum.plan import Plan
 from quorum.store import connect
 from tests.generate import generate
-from tests.test_questions import save
+from tests.test_questions import post, save, serving
 
 
 @pytest.fixture(scope="module")
@@ -137,3 +140,56 @@ def test_day_count_and_latest(group):
 def test_invalid_extensions(event):
     with pytest.raises(ValueError):
         Plan.parse({"anchor": MET, "all": [event]})
+
+
+def test_docs_search_and_guardrails(group):
+    # No separate provision command in this fixture.
+    with serving(group) as port:
+
+        def get(path):
+            with closing(HTTPConnection("127.0.0.1", port)) as c:
+                c.request("GET", path)
+                response = c.getresponse()
+                assert response.status == 200
+                assert response.getheader("Cache-Control") == "no-store"
+                return response.read()
+
+        assert b"swagger-ui-bundle.js" in get("/docs")
+        assert b"SwaggerUIBundle" in get("/docs/swagger-ui-bundle.js")
+        assert b"swagger-ui" in get("/docs/swagger-ui.css")
+        schema = json.loads(get("/openapi.json"))
+        assert "Plan" in schema["components"]["schemas"]
+        assert "within_days" in schema["components"]["schemas"]["Event"]["properties"]
+        assert json.loads(get("/search?q=PrivateCanary")) == []
+        for term in ("diabetes", "insulin", "4548-4", "HbA1c", "860975"):
+            output = get("/search?q=" + term)
+            assert json.loads(output) and b"PrivateCanary" not in output
+        assert post(port, {"all": [INS]})["count"] == 30
+        assert "no matching event" in str(
+            post(port, {"all": [dict(INS, exclude=True)]})["limitations"]
+        )
+        # The HTTP parser must retain the exact decimal rather than rounding to 150.
+        body = b'{"all":[{"lab":"2339-0","op":"=","unit":"mg/dL","value":150.00000000000000000001}]}'
+        assert post(port, body)["status"] == "refused"
+        assert (
+            post(port, body.replace(b"150.00000000000000000001", b"150"))["count"] == 30
+        )
+        for body in [
+            b'{"sex":"F","sex":"M"}',
+            b'{"all":[{"drug":"PrivateCanary"}]}',
+            b'{"sex":null}',
+            b'{"sex":NaN}',
+        ]:
+            assert "PrivateCanary" not in str(post(port, body, 422))
+        with closing(HTTPConnection("127.0.0.1", port)) as c:
+            c.request(
+                "POST",
+                "/questions",
+                b'{"sex":"F"}',
+                {
+                    "Content-Type": "application/json",
+                    "Origin": "https://outside.invalid",
+                },
+            )
+            assert c.getresponse().status == 400
+        assert post(port, b" " * 8193, 400)["status"] == "invalid request"
