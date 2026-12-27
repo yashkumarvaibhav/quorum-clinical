@@ -9,8 +9,9 @@ from uuid import uuid4
 
 from quorum import load, planner
 from quorum.accounts import bootstrap
+from quorum.plan import BRIEF
 from tests.test_accounts import run
-from tests.test_planner import ASK, READY, SEARCH
+from tests.test_planner import ASK, READY, SEARCH, response, tool
 from tests.test_questions import generate, save
 
 
@@ -18,6 +19,15 @@ async def fake_service(service, body):
     import json
 
     question = json.loads(body["messages"][1]["content"])
+    if "adults" in question["question"]:
+        if question["search_results"]:
+            return response(tool("check_plan", plan=BRIEF))
+        return response(
+            *(
+                tool("search_terms", name=name)
+                for name in ("metformin", "diabetes", "HbA1c")
+            )
+        )
     if "insulin" in question["question"]:
         raise TimeoutError
     if "\n" not in question["question"]:

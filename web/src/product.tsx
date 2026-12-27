@@ -172,7 +172,7 @@ function SignIn({ demo, done }: { demo: boolean; done: () => Promise<void> }) {
   )
 }
 
-function Research({ route, demo }: { route: string; demo: boolean }) {
+function Research({ route }: { route: string }) {
   const [text, write] = useState('')
   const [plan, set] = useState<Query>({})
   const [answer, show] = useState<Answer>()
@@ -180,16 +180,28 @@ function Research({ route, demo }: { route: string; demo: boolean }) {
   const [error, fail] = useState('')
   const revision = useRef(0)
   const [starting, start] = useState(false)
+  const [privacy, warn] = useState('')
   const [notice, explain] = useState('')
   const [review, ready] = useState<{ id: string; steps: string[] }>()
   const id = /^draft\/([a-f0-9-]{36})$/.exec(route)?.[1]
   async function prepare() {
     if (starting) return
     const origin = location.hash
+    warn('')
     start(true)
     try {
       const draft = await begin(text)
       if (location.hash !== origin) return
+      if (draft.reason === 'name' && draft.prompt) {
+        warn(draft.prompt)
+        return
+      }
+      if (draft.reason === 'screen') {
+        warn(
+          'This looks personal. Please ask about a group without names or identifying details.',
+        )
+        return
+      }
       if (draft.state === 'thinking' && draft.id) {
         ready(undefined)
         explain('')
@@ -201,11 +213,9 @@ function Research({ route, demo }: { route: string; demo: boolean }) {
       else
         edit(
           {},
-          draft.reason === 'screen'
-            ? 'Use group criteria only. Unrecognized wording or possible personal details stopped this question before it reached an AI service.'
-            : draft.reason === 'offline'
-              ? 'AI planning is off. Choose your filters below.'
-              : fallback,
+          draft.reason === 'offline'
+            ? 'AI planning is off. Choose your filters below.'
+            : fallback,
         )
     } catch {
       if (location.hash === origin) edit({}, fallback)
@@ -297,8 +307,12 @@ function Research({ route, demo }: { route: string; demo: boolean }) {
         {page === 'ask' && !starting && (
           <Ask
             question={text}
-            prepare={demo ? undefined : prepare}
-            write={write}
+            prepare={prepare}
+            privacy={privacy}
+            write={(value) => {
+              warn('')
+              write(value)
+            }}
             review={(p) => edit(fromExample(p))}
             manual={() => edit({})}
           />
@@ -308,6 +322,7 @@ function Research({ route, demo }: { route: string; demo: boolean }) {
           <Planning
             key={id}
             id={id}
+            onQuestion={write}
             manual={(reason) => edit({}, reason || fallback)}
             finish={(query, steps) => {
               revise(query)
@@ -318,6 +333,7 @@ function Research({ route, demo }: { route: string; demo: boolean }) {
         )}
         {page === 'plan' && (
           <>
+            {(notice || id) && text && <p className="draft-question">{text}</p>}
             {notice && <p role="status">{notice}</p>}
             <Builder
               steps={id && review ? <Steps steps={review.steps} /> : undefined}
@@ -540,7 +556,7 @@ function Product() {
     )
   if (!user) return <SignIn demo={demo} done={refresh} />
   if (user.role === 'researcher')
-    return <Research key={user.email} route={route} demo={demo} />
+    return <Research key={user.email} route={route} />
   return (
     <Operations connected demo={demo} role={user.role} route={route}>
       {user.role === 'officer' ? <Logbook /> : null}

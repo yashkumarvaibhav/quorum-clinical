@@ -125,12 +125,14 @@ export function Ask({
   review,
   manual,
   prepare,
+  privacy,
 }: {
   question: string
   write: (s: string) => void
   review: (p: Plan) => void
   manual: () => void
   prepare?: () => void
+  privacy?: string
 }) {
   const [clarify, setClarify] = useState(false)
   const [issue, setIssue] = useState('')
@@ -207,9 +209,9 @@ export function Ask({
             <small>Sample limits. You can change the value in your plan.</small>
           </fieldset>
         )}
-        {issue && (
+        {(privacy || issue) && (
           <p className="issue" role="alert">
-            {issue}
+            {privacy || issue}
           </p>
         )}
         <div className="end">

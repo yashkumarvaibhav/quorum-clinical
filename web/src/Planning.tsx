@@ -12,7 +12,7 @@ type Draft = {
   steps: string[]
   labels?: Concept[]
   plan?: Query
-  reason?: 'screen' | 'offline'
+  reason?: 'screen' | 'offline' | 'name'
 }
 
 export const fallback =
@@ -37,9 +37,11 @@ export function Planning({
   id,
   finish,
   manual,
+  onQuestion,
 }: {
   id: string
   finish: (plan: Query, steps: string[]) => void
+  onQuestion: (question: string) => void
   manual: (message?: string) => void
 }) {
   const [draft, show] = useState<Draft>()
@@ -62,6 +64,7 @@ export function Planning({
           })
         }
         if (cancelled) return
+        if (current.question) onQuestion(current.question)
         if (current.state === 'gave_up')
           return manual(
             current.id
@@ -84,7 +87,7 @@ export function Planning({
       cancelled = true
       clearTimeout(timer)
     }
-  }, [id, draft, answer, waiting, manual, finish])
+  }, [id, draft, answer, waiting, manual, finish, onQuestion])
 
   return (
     <>
@@ -92,9 +95,7 @@ export function Planning({
         {waiting ? 'One detail before review' : 'Thinking…'}
       </h1>
       <p>
-        {waiting
-          ? draft.question
-          : 'Checking the reviewed vocabulary and plan. Review them before running.'}
+        {draft?.question || 'Checking the reviewed vocabulary and filters.'}
       </p>
       <div role="status">
         <Steps steps={draft?.steps || []} />

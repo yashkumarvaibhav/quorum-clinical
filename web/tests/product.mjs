@@ -90,6 +90,9 @@ try {
     await ask.fill('How many patients took insulin?')
     await reviewPlan.click()
     await invited.getByLabel('Find by name or code').waitFor()
+    await invited
+      .getByText('How many patients took insulin?', { exact: true })
+      .waitFor()
     assert.equal(counts.length, 1)
     console.log(
       'Clarification, reload, review, explicit Run and offline fallback passed',
@@ -181,6 +184,17 @@ try {
     assert.deepEqual(calls, [])
     await page.locator('.marketing .button').click()
     await button(/Researcher/).click()
+    if (width === 360) {
+      const demoAsk = page.getByLabel('Research question')
+      await demoAsk.fill('How many people like Jordan took insulin?')
+      await button('Review plan').click()
+      await page.getByText(/Could that be a person/).waitFor()
+      await demoAsk.fill('How many diabetics have a high HbA1c?')
+      await button('Review plan').click()
+      await page.getByLabel(/Which test/).waitFor()
+      await page.getByRole('link', { name: 'Ask', exact: true }).click()
+      await demoAsk.waitFor()
+    }
     if (width === 360 || width === 1440) {
       await button('Build a plan').press('Enter')
       const find = page.getByLabel('Find by name or code')
