@@ -54,6 +54,46 @@ try {
       (await invited.request.get(normal + 'decisions')).status(),
       403,
     )
+    const ask = invited.getByLabel('Research question')
+    const reviewPlan = invited.getByRole('button', { name: 'Review plan' })
+    const runCount = invited.getByRole('button', { name: 'Run count' })
+    const history = async () =>
+      (await (await invited.request.get(normal + 'history')).json()).items
+    const counts = []
+    invited.on('request', (request) => {
+      if (new URL(request.url()).pathname === '/questions') counts.push(request)
+    })
+    await ask.fill('How many diabetics have a high HbA1c?')
+    await reviewPlan.click()
+    await invited.getByLabel(/Which test/).waitFor()
+    await invited.reload()
+    await invited
+      .getByLabel(/Which test/)
+      .fill('Type 2 diabetes and above 6 percent')
+    await invited.getByRole('button', { name: 'Continue' }).click()
+    await invited.getByText(/diabetes → Type 2 diabetes/i).waitFor()
+    await runCount.waitFor()
+    await invited.reload()
+    await runCount.waitFor()
+    const cutoff = invited.getByLabel('HbA1c threshold')
+    assert.equal(await cutoff.inputValue(), '6')
+    await cutoff.press('Enter')
+    assert.deepEqual(await history(), [])
+    assert.equal(counts.length, 0)
+    await runCount.click()
+    await invited
+      .getByRole('heading', { name: /Your count|Count withheld/ })
+      .waitFor()
+    assert.equal(counts.length, 1)
+    assert.equal((await history()).length, 1)
+    await invited.getByRole('link', { name: 'New question' }).click()
+    await ask.fill('How many patients took insulin?')
+    await reviewPlan.click()
+    await invited.getByLabel('Find by name or code').waitFor()
+    assert.equal(counts.length, 1)
+    console.log(
+      'Clarification, reload, review, explicit Run and offline fallback passed',
+    )
     const manage = () => adminButton('Manage ' + email).click()
     await manage()
     await admin

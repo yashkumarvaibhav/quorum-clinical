@@ -7,10 +7,22 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
-from quorum import load
+from quorum import load, planner
 from quorum.accounts import bootstrap
 from tests.test_accounts import run
+from tests.test_planner import ASK, READY, SEARCH
 from tests.test_questions import generate, save
+
+
+async def fake_service(service, body):
+    import json
+
+    question = json.loads(body["messages"][1]["content"])
+    if "insulin" in question["question"]:
+        raise TimeoutError
+    if "\n" not in question["question"]:
+        return ASK
+    return READY if question["search_results"] else SEARCH
 
 
 def check(folder):
@@ -21,6 +33,10 @@ def check(folder):
         "QUORUM_AUTH_DATABASE_URL",
     ):
         os.environ.pop(name, None)
+    for service in planner.SERVICES:
+        os.environ.pop(service.key, None)
+    os.environ["OPENAI_API_KEY"] = "fake"
+    planner.send = fake_service
     os.environ["QUORUM_HOME"] = str(folder / "private")
     site = uuid4()
     data = generate(folder, 40)

@@ -25,6 +25,8 @@ import {
   type Query,
   type Answer,
 } from './client'
+import { Planning, begin, Steps, fallback } from './Planning'
+import { interpret } from './demo'
 import { Builder } from './Builder'
 import { Logbook } from './Logbook'
 import './product.css'
@@ -170,20 +172,56 @@ function SignIn({ demo, done }: { demo: boolean; done: () => Promise<void> }) {
   )
 }
 
-function Research({ route }: { route: string }) {
+function Research({ route, demo }: { route: string; demo: boolean }) {
   const [text, write] = useState('')
   const [plan, set] = useState<Query>({})
   const [answer, show] = useState<Answer>()
   const [busy, wait] = useState(false)
   const [error, fail] = useState('')
   const revision = useRef(0)
+  const [starting, start] = useState(false)
+  const [notice, explain] = useState('')
+  const [review, ready] = useState<{ id: string; steps: string[] }>()
+  const id = /^draft\/([a-f0-9-]{36})$/.exec(route)?.[1]
+  async function prepare() {
+    if (starting) return
+    const origin = location.hash
+    start(true)
+    try {
+      const draft = await begin(text)
+      if (location.hash !== origin) return
+      if (draft.state === 'thinking' && draft.id) {
+        ready(undefined)
+        explain('')
+        go('draft/' + draft.id)
+        return
+      }
+      const example = draft.reason === 'offline' && interpret(text)
+      if (example) edit(fromExample(example))
+      else
+        edit(
+          {},
+          draft.reason === 'screen'
+            ? 'Use group criteria only. Unrecognized wording or possible personal details stopped this question before it reached an AI service.'
+            : draft.reason === 'offline'
+              ? 'AI planning is off. Choose your filters below.'
+              : fallback,
+        )
+    } catch {
+      if (location.hash === origin) edit({}, fallback)
+    } finally {
+      start(false)
+    }
+  }
   function revise(query: Query) {
     revision.current++
     set(query)
     show(undefined)
     fail('')
   }
-  function edit(query: Query) {
+  function edit(query: Query, reason = '') {
+    ready(undefined)
+    explain(reason)
     revise(query)
     go('plan')
   }
@@ -192,7 +230,10 @@ function Research({ route }: { route: string }) {
     wait(true)
     fail('')
     try {
-      const result = await api<Answer>('/questions', plan)
+      const result = await api<Answer>(
+        id ? '/questions?draft=' + id : '/questions',
+        plan,
+      )
       if (
         result.status === 'released' &&
         (!result.verified ||
@@ -201,7 +242,8 @@ function Research({ route }: { route: string }) {
           result.count < 10)
       )
         throw new Error('We could not verify this count. Please try again.')
-      if (location.hash === '#plan' && submitted === revision.current) {
+      if (location.hash === '#' + route && submitted === revision.current) {
+        ready(undefined)
         show(result)
         go('result')
       }
@@ -216,9 +258,11 @@ function Research({ route }: { route: string }) {
       ? 'history'
       : route === 'result' && answer
         ? 'result'
-        : route === 'plan'
-          ? 'plan'
-          : 'ask'
+        : id && id !== review?.id
+          ? 'draft'
+          : route === 'plan' || id
+            ? 'plan'
+            : 'ask'
   return (
     <div className="workspace">
       <header>
@@ -249,23 +293,41 @@ function Research({ route }: { route: string }) {
       </header>
       <main className={page}>
         <Ribbon />
-        {page === 'ask' && (
+        {page === 'ask' && starting && <h1 role="status">Thinking…</h1>}
+        {page === 'ask' && !starting && (
           <Ask
             question={text}
+            prepare={demo ? undefined : prepare}
             write={write}
             review={(p) => edit(fromExample(p))}
             manual={() => edit({})}
           />
         )}
         {page === 'history' && <Logbook open={edit} />}
-        {page === 'plan' && (
-          <Builder
-            plan={plan}
-            change={revise}
-            busy={busy}
-            error={error}
-            run={run}
+        {page === 'draft' && id && (
+          <Planning
+            key={id}
+            id={id}
+            manual={(reason) => edit({}, reason || fallback)}
+            finish={(query, steps) => {
+              revise(query)
+              explain('')
+              ready({ id, steps })
+            }}
           />
+        )}
+        {page === 'plan' && (
+          <>
+            {notice && <p role="status">{notice}</p>}
+            <Builder
+              steps={id && review ? <Steps steps={review.steps} /> : undefined}
+              plan={plan}
+              change={revise}
+              busy={busy}
+              error={error}
+              run={run}
+            />
+          </>
         )}
         {page === 'result' && answer && (
           <>
@@ -477,7 +539,8 @@ function Product() {
       </main>
     )
   if (!user) return <SignIn demo={demo} done={refresh} />
-  if (user.role === 'researcher') return <Research route={route} />
+  if (user.role === 'researcher')
+    return <Research key={user.email} route={route} demo={demo} />
   return (
     <Operations connected demo={demo} role={user.role} route={route}>
       {user.role === 'officer' ? <Logbook /> : null}

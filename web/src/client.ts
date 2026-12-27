@@ -11,6 +11,10 @@ export async function api<T>(path: string, body?: unknown): Promise<T> {
     if (path != '/session') window.dispatchEvent(new Event('expired'))
     throw new Error('Sign in again.')
   }
+  if (res.status === 409 && path.startsWith('/questions?draft='))
+    throw new Error(
+      'This plan is no longer available. Check Earlier questions before trying again.',
+    )
   if (!res.ok)
     throw new Error(
       res.status === 429

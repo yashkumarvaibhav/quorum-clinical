@@ -416,12 +416,14 @@ function Filter({
 
 export function Builder({
   plan: p,
+  steps,
   change,
   run,
   busy,
   error,
 }: {
   plan: Query
+  steps?: React.ReactNode
   change: (p: Query) => void
   run: () => void
   busy: boolean
@@ -496,11 +498,21 @@ export function Builder({
             '.'
           : 'Choose a medicine to set age and timing at first use.'}
       </p>
+      {steps}
       <form
         className="panel builder"
         onKeyDown={(e) => {
           if (
             e.key === 'Enter' &&
+            e.target instanceof HTMLInputElement &&
+            (steps || (!e.ctrlKey && !e.metaKey))
+          ) {
+            e.preventDefault()
+            return
+          }
+          if (
+            e.key === 'Enter' &&
+            !steps &&
             (e.ctrlKey || e.metaKey) &&
             !e.defaultPrevented
           ) {
@@ -627,14 +639,18 @@ export function Builder({
               {invalid ? 'Minimum age must be at or below maximum age.' : error}
             </p>
           )}
+          <small>
+            Review each filter before running. Releasing an answer can block
+            similar questions for everyone at this hospital.
+          </small>
           <div className="end">
             <a href="#ask" className="text">
               New question
             </a>
             <button
               className="button"
-              aria-keyshortcuts="Control+Enter Meta+Enter"
-              title="Run count (Ctrl + Enter)"
+              aria-keyshortcuts={steps ? undefined : 'Control+Enter Meta+Enter'}
+              title={steps ? undefined : 'Run count (Ctrl + Enter)'}
               disabled={invalid || (!p.anchor && !p.sex && !total)}
             >
               {busy ? 'Counting…' : 'Run count'} <ArrowRight />

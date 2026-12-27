@@ -1,0 +1,148 @@
+import { useEffect, useState } from 'react'
+import { ArrowRight } from 'lucide-react'
+import { api, remember, type Concept, type Query } from './client'
+
+type Draft = {
+  state: 'thinking' | 'needs_answer' | 'ready' | 'gave_up'
+  id?: string
+  pending?: boolean
+  revision?: number
+  question?: string
+  prompt?: string
+  steps: string[]
+  labels?: Concept[]
+  plan?: Query
+  reason?: 'screen' | 'offline'
+}
+
+export const fallback =
+  'I couldn’t prepare a plan. Choose your filters below. Review them before running.'
+
+export async function begin(question: string) {
+  return api<Draft>('/drafts', { question })
+}
+
+export function Steps({ steps }: { steps: string[] }) {
+  if (!steps.length) return null
+  return (
+    <ol className="plan-steps" aria-label="Planning steps">
+      {steps.map((step, i) => (
+        <li key={i}>{step}</li>
+      ))}
+    </ol>
+  )
+}
+
+export function Planning({
+  id,
+  finish,
+  manual,
+}: {
+  id: string
+  finish: (plan: Query, steps: string[]) => void
+  manual: (message?: string) => void
+}) {
+  const [draft, show] = useState<Draft>()
+  const [reply, write] = useState('')
+  const [answer, submit] = useState<string>()
+  const waiting = draft?.state === 'needs_answer' && !answer
+  useEffect(() => {
+    let cancelled = false
+    const path = '/drafts/' + id
+    async function next() {
+      try {
+        if (waiting) return
+        let current: Draft
+        if (!draft || draft.pending) {
+          current = await api<Draft>(path)
+        } else {
+          current = await api<Draft>(path + '/step', {
+            revision: draft.revision,
+            reply: answer,
+          })
+        }
+        if (cancelled) return
+        if (current.state === 'gave_up')
+          return manual(
+            current.id
+              ? fallback
+              : 'This draft is no longer available. Check Earlier questions before running again.',
+          )
+        if (current.state === 'ready' && current.plan) {
+          current.labels?.forEach(remember)
+          finish(current.plan, current.steps)
+          return
+        }
+        submit(undefined)
+        show(current)
+      } catch {
+        if (!cancelled) manual()
+      }
+    }
+    const timer = window.setTimeout(next, draft?.pending ? 300 : 0)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [id, draft, answer, waiting, manual, finish])
+
+  return (
+    <>
+      <h1 aria-live="polite">
+        {waiting ? 'One detail before review' : 'Thinking…'}
+      </h1>
+      <p>
+        {waiting
+          ? draft.question
+          : 'Checking the reviewed vocabulary and plan. Review them before running.'}
+      </p>
+      <div role="status">
+        <Steps steps={draft?.steps || []} />
+      </div>
+      {waiting ? (
+        <form
+          className="composer clarification"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (reply.trim()) {
+              submit(reply.trim())
+              write('')
+            }
+          }}
+        >
+          <label htmlFor="reply">{draft.prompt}</label>
+          <textarea
+            id="reply"
+            required
+            maxLength={500}
+            value={reply}
+            onChange={(e) => write(e.target.value)}
+          />
+          <div className="end">
+            <button
+              type="button"
+              className="text"
+              onClick={() => manual('Choose your criteria below.')}
+            >
+              Build a plan
+            </button>
+            <button className="button" disabled={!reply.trim()}>
+              Continue <ArrowRight />
+            </button>
+          </div>
+        </form>
+      ) : (
+        <button
+          type="button"
+          className="text"
+          onClick={() => manual('Choose your criteria below.')}
+        >
+          Build a plan
+        </button>
+      )}
+      <small className="note">
+        Only use made-up group criteria. Leave out names and personal details.
+      </small>
+    </>
+  )
+}

@@ -124,11 +124,13 @@ export function Ask({
   write,
   review,
   manual,
+  prepare,
 }: {
   question: string
   write: (s: string) => void
   review: (p: Plan) => void
   manual: () => void
+  prepare?: () => void
 }) {
   const [clarify, setClarify] = useState(false)
   const [issue, setIssue] = useState('')
@@ -150,6 +152,7 @@ export function Ask({
           const p = interpret(question)
           if (!question.trim())
             setIssue('Enter a question or choose an example below.')
+          else if (prepare) prepare()
           else if (!p && asksAboutPerson(question))
             setIssue(
               'Request refused. Quorum cannot answer questions about a named person. Ask about a group without names.',
@@ -221,6 +224,8 @@ export function Ask({
         </div>
       </form>
       <small className="note">
+        {prepare &&
+          'When configured, external AI services receive screened questions and replies to draft your plan. '}
         Use made-up questions only. Leave out names and personal details.
       </small>
       <div className="examples">

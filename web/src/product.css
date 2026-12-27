@@ -389,3 +389,26 @@ section[tabindex='-1']:focus {
     padding-top: 14px;
   }
 }
+.plan-steps {
+  padding: 0 0 0 22px;
+  margin: 20px 0;
+  line-height: 1.6;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.plan-steps li::marker {
+  color: var(--blue);
+  font-weight: 600;
+}
+.clarification label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 16px;
+}
+.clarification textarea {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 16px;
+}
+.clarification .end {
+  flex-wrap: wrap;
+}
