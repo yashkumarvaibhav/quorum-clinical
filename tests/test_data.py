@@ -1,0 +1,157 @@
+import sys
+from uuid import uuid4
+
+import pytest
+
+from quorum import cli, load
+from quorum.store import connect
+from tests.generate import generate
+
+
+@pytest.fixture
+def sample(tmp_path, monkeypatch):
+    monkeypatch.setenv("QUORUM_HOME", str(tmp_path / "home"))
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("QUORUM_KEY_FILE", raising=False)
+    folder = tmp_path / "synthetic"
+    return folder, uuid4(), generate(folder)
+
+
+def snapshot(site):
+    with connect() as db:
+        return db.execute(
+            "select * from quorum_private.records where hospital=%s order by source,position",
+            (site,),
+        ).fetchall()
+
+
+def test_load(sample):
+    folder, site, data = sample
+    report, answer = load.load(folder, site)
+    assert answer == 12
+    first = snapshot(site)
+    for source, rows in data.items():
+        assert sum(n for name, *_, n in report if name == source) == len(rows)
+        assert [r[2] for r in first if r[1] == source] == list(range(1, len(rows) + 1))
+    assert all(r[4] and r[5] for r in first)
+    assert {r[4] for r in first if r[3] == "aside"} == {
+        "parent",
+        "unit",
+        "number",
+        "chronology",
+        "date",
+        "protein",
+    }
+    assert sum(r[3] == "removed" for r in first) == 1
+    held = [r for r in first if r[4] == "protein"]
+    assert len(held) == 2
+    panel = [r for r in first if r[-1] == held[0][-1]]
+    assert {(r[10], str(r[12]), r[13]) for r in panel} == {
+        ("2885-2", "72.0", "g/dL"),
+        ("10834-0", "2.9", "g/L"),
+        ("1751-7", "4.3", "g/dL"),
+    }
+    assert load.load(folder, site) == (report, answer)
+    assert snapshot(site) == first
+    assert load.load(folder, site, False) == (report, answer)
+    plain = snapshot(site)
+    for a, b in zip(first, plain, strict=True):
+        assert a[6] == b[6] and a[9] == b[9]
+        if a[7]:
+            assert a[7] != b[7]
+    for patient in {r[6] for r in first if r[6]}:
+        assert (
+            len(
+                {
+                    (a[7] - b[7]).days
+                    for a, b in zip(first, plain, strict=True)
+                    if a[6] == patient and a[7]
+                }
+            )
+            == 1
+        )
+
+
+@pytest.mark.parametrize("fault", ["swap", "interrupted", "oracle"])
+def test_replacement_is_atomic(sample, monkeypatch, fault):
+    folder, site, _ = sample
+    load.load(folder, site)
+    before = snapshot(site)
+    generate(folder, adults=14)
+    original = load.publish
+
+    def corrupt(db, site):
+        if fault == "interrupted":
+            db.execute("DELETE FROM quorum_private.records WHERE hospital=%s", (site,))
+            raise ValueError("interrupted")
+        original(db, site)
+        db.execute(
+            """UPDATE quorum_private.records SET measurement=CASE measurement WHEN 6.1 THEN 6.5 ELSE 6.1 END
+        WHERE hospital=%s AND source='observations' AND disposition='kept'
+        AND patient=(SELECT patient FROM quorum_private.records WHERE hospital=%s AND source='observations' AND position=1)
+        AND code='4548-4'""",
+            (site, site),
+        )
+
+    if fault == "oracle":
+        monkeypatch.setattr(load, "reference", lambda folder: -1)
+    else:
+        monkeypatch.setattr(load, "publish", corrupt)
+    with pytest.raises(
+        ValueError,
+        match={
+            "swap": "row verification",
+            "interrupted": "interrupted",
+            "oracle": "cohort disagreement",
+        }[fault],
+    ):
+        load.load(folder, site)
+    assert snapshot(site) == before
+    with connect() as db:
+        assert db.execute("select count(*) from quorum_private.identities").fetchone()[
+            0
+        ] == len({r[6] for r in before if r[6]})
+
+
+def test_cli_privacy_and_sites(sample, monkeypatch, capsys):
+    folder, site, _ = sample
+    generate(folder, adults=9)
+    monkeypatch.setattr(
+        sys, "argv", ["quorum", "--data", str(folder), "--hospital", str(site)]
+    )
+    assert cli.main() == 0
+    output = capsys.readouterr()
+    assert "Research answer: suppressed" in output.out
+    with connect() as db:
+        tables = [
+            list(db.execute("select * from quorum_private." + name))
+            for name in ("sites", "identities", "records")
+        ]
+    for marker in [
+        "InventedPerson",
+        "UnparseableMarker",
+        "MissingPatientMarker",
+        "FictionCanary",
+        "SampleSurname",
+        "999-88-4321",
+        "987 Example Plaza",
+        "PayerMarker",
+        "VisitMarker",
+        "SecretDriverXYZ",
+        "NeverPersistABC",
+        "Pretendville",
+        "12.34567891",
+    ]:
+        assert marker not in str(tables) + str(output)
+    original = snapshot(site)
+    second = uuid4()
+    generate(folder, adults=10)
+    with connect() as db:
+        monkeypatch.setenv("DATABASE_URL", db.info.dsn)
+        assert load.load(folder, second)[1] == 10
+    assert original == snapshot(site)
+    assert not {r[6] for r in original if r[6]} & {r[6] for r in snapshot(second)}
+    (folder / "observations.csv").write_text("FictionCanary")
+    assert cli.main() == 1
+    assert "FictionCanary" not in str(capsys.readouterr())
+    assert original == snapshot(site)
