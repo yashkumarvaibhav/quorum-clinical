@@ -71,8 +71,11 @@ BEGIN
     INSERT INTO quorum_private.attempts VALUES(site,sha256(convert_to(address_text,'UTF8')),1,clock_timestamp()+interval '15 minutes')
     ON CONFLICT(hospital,address) DO UPDATE SET attempts=least(6,quorum_private.attempts.attempts+1)
     RETURNING attempts INTO tries;
+    -- The upsert holds the address row lock until commit. Pace further
+    -- guesses across workers without disabling a valid password.
+    IF tries>5 THEN PERFORM pg_sleep(1); END IF;
     RETURN QUERY SELECT tries<=5, (SELECT a.verifier FROM quorum_private.accounts a
-        WHERE a.hospital=site AND a.email=address_text AND NOT a.blocked AND NOT a.demo AND tries<=5);
+        WHERE a.hospital=site AND a.email=address_text AND NOT a.blocked AND NOT a.demo);
 END $$;
 
 CREATE OR REPLACE FUNCTION quorum_private.issue(person uuid,token bytea) RETURNS void
@@ -126,18 +129,48 @@ BEGIN
     RETURN FOUND;
 END $$;
 
-CREATE OR REPLACE FUNCTION quorum_api.block(token bytea,address_text text,disabled boolean)
-RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+CREATE OR REPLACE FUNCTION quorum_api.members(token bytea) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 DECLARE a quorum_private.accounts := quorum_private.authorize(token,'admin');
+BEGIN
+    RETURN (SELECT jsonb_agg(jsonb_build_object(
+        'email',email,'role',role,'self',id=a.id,
+        'status',CASE WHEN blocked THEN 'Blocked' WHEN verifier IS NULL AND NOT demo
+                      THEN 'Invited' ELSE 'Active' END) ORDER BY email)
+        FROM quorum_private.accounts WHERE hospital=a.hospital AND demo=a.demo);
+END $$;
+
+-- Serialize BEFORE locking the caller. Every change must leave its author
+-- active, signed in and an administrator. Two admins cannot remove each other.
+CREATE OR REPLACE FUNCTION quorum_private.manage(token bytea,address_text text,disabled boolean,chosen text)
+RETURNS boolean LANGUAGE plpgsql AS $$
+DECLARE a quorum_private.accounts;
     target uuid;
 BEGIN
+    PERFORM pg_advisory_xact_lock(2,hashtext(quorum_private.site()::text));
+    a := quorum_private.authorize(token,'admin');
     IF a.demo THEN RAISE insufficient_privilege; END IF;
-    UPDATE quorum_private.accounts SET blocked=disabled,invitation=NULL,deadline=NULL
-      WHERE hospital=a.hospital AND email=address_text AND id<>a.id AND NOT demo RETURNING id INTO target;
+    UPDATE quorum_private.accounts SET blocked=coalesce(disabled,blocked),
+        role=coalesce(chosen,role),
+        invitation=CASE WHEN disabled THEN NULL ELSE invitation END,
+        deadline=CASE WHEN disabled THEN NULL ELSE deadline END
+      WHERE hospital=a.hospital AND email=address_text AND id<>a.id AND NOT demo
+        AND (disabled IS NOT NULL OR (chosen IS NOT NULL AND verifier IS NOT NULL))
+      RETURNING id INTO target;
     IF NOT FOUND THEN RETURN false; END IF;
     DELETE FROM quorum_private.sessions WHERE account=target;
     RETURN true;
 END $$;
+
+CREATE OR REPLACE FUNCTION quorum_api.block(token bytea,address_text text,disabled boolean)
+RETURNS boolean LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+    SELECT quorum_private.manage(token,address_text,disabled,NULL)
+$$;
+
+CREATE OR REPLACE FUNCTION quorum_api.change_role(token bytea,address_text text,chosen text)
+RETURNS boolean LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+    SELECT quorum_private.manage(token,address_text,NULL,chosen)
+$$;
 
 CREATE OR REPLACE FUNCTION quorum_api.ask(token bytea,p jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$

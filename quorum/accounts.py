@@ -138,6 +138,14 @@ def install(app, url, site, demo):
         response.delete_cookie(COOKIE)
         return {"status": "signed out"}
 
+    @app.get("/admin/members")
+    def members(request: Request):
+        authenticated(request, "admin")
+        with reader(url, site, mode) as db:
+            return db.execute(
+                "SELECT quorum_api.members(%s)", (session(request),)
+            ).fetchone()[0]
+
     if demo:
 
         @app.post("/demo")
@@ -156,11 +164,11 @@ def install(app, url, site, demo):
             allowed, saved = db.execute(
                 "SELECT * FROM quorum_api.attempt(%s)", (email,)
             ).fetchone()
-        if not allowed:
-            raise HTTPException(429, "Too many attempts. Try again in 15 minutes.")
         with slots:
             checked = password_hash(body.password, saved[:16] if saved else None)
         if not hmac.compare_digest(checked, saved or bytes(48)):
+            if not allowed:
+                raise HTTPException(429, "Sign-in failed. Attempts are being slowed.")
             raise HTTPException(401, "Sign-in failed.")
         token = secrets.token_urlsafe(32)
         with reader(url, site, "auth") as db:
@@ -202,6 +210,17 @@ def install(app, url, site, demo):
             if not db.execute(
                 "SELECT quorum_api.block(%s,%s,%s)",
                 (session(request), body.email.lower(), body.blocked),
+            ).fetchone()[0]:
+                raise HTTPException(409, "Account unavailable.")
+        return {"status": "updated"}
+
+    @app.post("/admin/role")
+    def change_role(body: Invite, request: Request):
+        authenticated(request, "admin")
+        with reader(url, site) as db:
+            if not db.execute(
+                "SELECT quorum_api.change_role(%s,%s,%s)",
+                (session(request), body.email.lower(), body.role),
             ).fetchone()[0]:
                 raise HTTPException(409, "Account unavailable.")
         return {"status": "updated"}

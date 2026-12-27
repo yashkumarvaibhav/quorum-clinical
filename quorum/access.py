@@ -12,11 +12,17 @@ from .store import connect, home
 COMMON = (
     "identity(bytea,text)",
     "logout(bytea)",
+    "members(bytea)",
     "ask(bytea,jsonb)",
     "logbook(bytea,boolean,bigint)",
 )
 GRANTS = {
-    "reader": COMMON + ("invite(bytea,text,text,bytea)", "block(bytea,text,boolean)"),
+    "reader": COMMON
+    + (
+        "invite(bytea,text,text,bytea)",
+        "block(bytea,text,boolean)",
+        "change_role(bytea,text,text)",
+    ),
     "auth": ("attempt(text)", "complete(text,bytea,bytea)", "accept(bytea,bytea)"),
     "demo": COMMON + ("demo(text,bytea)",),
 }

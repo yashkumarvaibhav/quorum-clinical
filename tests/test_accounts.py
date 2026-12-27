@@ -180,7 +180,15 @@ def test_accounts(hospitals):
                 401 if attempt < 5 else 429,
             )
     with run(site) as port:
-        Client(port).call("/login", {"email": email, "password": password}, 429)
+        Client(port).call(
+            "/login", {"email": email, "password": secrets.token_urlsafe(20)}, 429
+        )
+        owner = Client(port)
+        owner.call("/login", {"email": email, "password": password})
+        assert owner.call("/session")["role"] == "admin"
+        Client(port).call(
+            "/login", {"email": email, "password": secrets.token_urlsafe(20)}, 401
+        )
 
 
 def test_demo_boundaries(hospitals):
@@ -273,3 +281,59 @@ def test_officer_comparison_is_earlier_visible_and_redacted(tmp_path, monkeypatc
         known = audit.call("/decisions")["items"][0]
         assert known["group"] == "All patients"
         assert set(known) == {"plan", "time", "status", "who", "group"}
+
+
+def test_directory_and_competing_admins(hospitals, tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    site = uuid4()
+    generate(tmp_path, 40)
+    load.load(tmp_path, site)
+    first, second = "first@example.test", "second@example.test"
+    password = secrets.token_urlsafe(20)
+    bootstrap(site, first, password)
+    with run(site) as port, run(site, True) as demo:
+        owner = Client(port)
+        owner.call("/login", dict(email=first, password=password))
+        owner.call("/admin/role", dict(email=first, role="manager"), 409)
+        another = join(owner, second, "admin")
+        person = join(owner, "member@example.test", "researcher")
+        person.call("/admin/members", status=403)
+        person.call("/admin/role", dict(email=first, role="manager"), 403)
+        with (
+            reader(reader_url(), site) as db,
+            pytest.raises(psycopg.errors.InsufficientPrivilege),
+        ):
+            db.execute(
+                "SELECT quorum_api.change_role(%s,%s,'manager')",
+                (person.token(), first),
+            )
+        owner.call("/admin/role", dict(email="member@example.test", role="manager"))
+        person.call("/session", status=401)
+        members = owner.call("/admin/members")
+        assert all(set(item) == {"email", "role", "status", "self"} for item in members)
+        assert members[1]["role"] == "manager"
+        visitor = Client(demo)
+        visitor.call("/demo", dict(role="admin"))
+        assert all(
+            item["email"].startswith("Demo ") for item in visitor.call("/admin/members")
+        )
+
+        def demote(pair):
+            client, email = pair
+            with reader(reader_url(), site) as db:
+                try:
+                    return db.execute(
+                        "SELECT quorum_api.change_role(%s,%s,'officer')",
+                        (client.token(), email),
+                    ).fetchone()[0]
+                except psycopg.errors.InsufficientPrivilege:
+                    return False
+
+        with ThreadPoolExecutor(2) as pool:
+            assert sum(pool.map(demote, [(owner, second), (another, first)])) == 1
+        with connect() as db:
+            assert db.execute(
+                "SELECT count(*) FROM quorum_private.accounts WHERE hospital=%s AND NOT demo AND NOT blocked AND role='admin' AND verifier IS NOT NULL",
+                (site,),
+            ).fetchone() == (1,)
