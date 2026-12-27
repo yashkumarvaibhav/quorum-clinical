@@ -28,10 +28,13 @@ type Draft = {
   missing?: string[]
   partial?: Query
   hints?: string[]
-  reason?: 'screen' | 'offline' | 'name' | 'unsupported'
+  conflicts?: string[]
+  revise?: boolean
+  correction?: string
+  reason?: 'word' | 'screen' | 'offline' | 'name' | 'unsupported'
 }
 
-export const unsupported = 'Not supported yet. I can count a test above or below one cutoff, but cannot select a range or the first result after another event.'
+export const unsupported = 'Not possible. I can count a test above or below one cutoff, but cannot select a range or the first result after another event.'
 export const fallback =
   'I couldn’t prepare a plan. Choose your filters below. Review them before running.'
 
@@ -100,7 +103,7 @@ export function Planning({
         if (current.state === 'gave_up')
           return manual(
             current.reason === 'unsupported'
-              ? 'Not supported yet. Try a patient count using the available filters.'
+              ? 'Not possible. ' + (current.missing?.[0] || 'Try a patient count using the available filters.')
               : current.missing?.length
                 ? 'Incomplete plan. ' + current.missing.join(' ')
               : current.id
@@ -123,7 +126,7 @@ export function Planning({
   return (
     <>
       <h1 aria-live="polite">
-        {waiting ? 'One detail before review' : 'Thinking…'}
+        {waiting ? 'Please confirm' : 'Thinking…'}
       </h1>
       <p>
         {draft?.question || 'Checking the reviewed vocabulary and filters.'}
@@ -131,7 +134,14 @@ export function Planning({
       <div role="status">
         <Steps steps={draft?.steps || []} />
       </div>
-      {waiting ? (
+      {waiting && draft.revise ? (
+        <aside className="missing-filters" role="alert">
+          <p>{draft.prompt}</p>
+          {!!draft.conflicts?.length && <p>Words to check · {draft.conflicts.map(word => <mark key={word}>{word} </mark>)}</p>}
+          <a href="#ask">Revise the question</a>
+          <button type="button" className="text" onClick={() => manual('Check each filter before running.')}>Build a plan</button>
+        </aside>
+      ) : waiting ? (
         <form
           className="composer clarification"
           onSubmit={(event) => {
@@ -142,7 +152,7 @@ export function Planning({
             }
           }}
         >
-          <label htmlFor="reply">{draft.prompt}</label>
+          {draft.choices?.includes("Any recorded prescription") ? <p>{draft.prompt}</p> : <label htmlFor="reply">{draft.prompt}</label>}
           {!!draft.choices?.length && (
             <div className="reply-choices" role="group" aria-label="Suggested replies">
               {draft.choices.map((choice) => (
@@ -159,6 +169,7 @@ export function Planning({
               ))}
             </div>
           )}
+          {draft.choices?.includes("Any recorded prescription") ? <a href="#ask">Revise the question</a> : <>
           <textarea
             id="reply"
             required
@@ -177,7 +188,7 @@ export function Planning({
             <button className="button" disabled={!reply.trim()}>
               Continue <ArrowRight />
             </button>
-          </div>
+          </div></>}
         </form>
       ) : (
         <button

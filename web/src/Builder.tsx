@@ -562,7 +562,7 @@ export function Builder({
     <>
       {review && <Question review={review} selected={selected} />}
       <h1>
-        {review?.partial ? 'Incomplete plan' : edited ? 'Edited plan' :
+        {review?.partial ? 'Not possible · Incomplete plan' : edited ? 'Edited plan' : review ? 'Checked · Review your plan' :
           p.anchor || p.sex || total ? 'Review your plan' : 'Build a plan'}
       </h1>
       {review?.partial && (

@@ -180,6 +180,7 @@ function Research({ route }: { route: string }) {
   const [error, fail] = useState('')
   const revision = useRef(0)
   const [starting, start] = useState(false)
+  const [correction, suggest] = useState('')
   const [privacy, warn] = useState('')
   const [notice, explain] = useState('')
   const [review, ready] = useState<Review>()
@@ -188,12 +189,18 @@ function Research({ route }: { route: string }) {
     if (starting) return
     const origin = location.hash
     warn('')
+    suggest('')
     start(true)
     try {
       const draft = await begin(text)
       if (location.hash !== origin) return
       if (draft.reason === 'unsupported') {
         warn(unsupported)
+        return
+      }
+      if (draft.reason === 'word') {
+        warn('Please confirm. ' + draft.prompt)
+        suggest(draft.correction || '')
         return
       }
       if (draft.reason === 'name' && draft.prompt) {
@@ -314,7 +321,9 @@ function Research({ route }: { route: string }) {
             question={text}
             prepare={prepare}
             privacy={privacy}
+            correction={correction}
             write={(value) => {
+              suggest('')
               warn('')
               write(value)
             }}
