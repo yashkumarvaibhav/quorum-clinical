@@ -149,7 +149,7 @@ def application(site, url, port, demo=False):
     slots = BoundedSemaphore(8)
     install(app, url, site, demo)
     install_manager(app, demo)
-    install_drafts(app, demo)
+    install_drafts(app)
 
     @app.exception_handler(psycopg.errors.InsufficientPrivilege)
     async def denied(request, exc):

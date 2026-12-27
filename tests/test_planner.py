@@ -99,7 +99,11 @@ def fake(monkeypatch):
     monkeypatch.setattr(
         httpx,
         "AsyncClient",
-        lambda **kw: client(transport=httpx.MockTransport(respond), **kw),
+        lambda **kw: (
+            client(**kw)
+            if isinstance(kw.get("transport"), httpx.ASGITransport)
+            else client(transport=httpx.MockTransport(respond), **kw)
+        ),
     )
     return queue, sent
 
@@ -195,7 +199,12 @@ def test_screen_and_offline(site, user, fake, monkeypatch):
     with run(site[0], True) as port:
         demo = Client(port)
         demo.call("/demo", {"role": "researcher"})
-        assert start(demo)["reason"] == "offline"
+        d = start(demo)
+        assert d["state"] == "thinking"
+        visitor = Client(port)
+        visitor.call("/demo", {"role": "researcher"})
+        assert visitor.call("/drafts/" + d["id"])["state"] == "gave_up"
+        assert step(visitor, d)["state"] == "gave_up"
     assert not sent
     queue.append(ASK)
     waiting = step(user, start(user))
@@ -310,3 +319,146 @@ def test_outbound_fields_are_checked_again(fake):
     ):
         assert asyncio.run(planner.advance(data, 10)) == ("gave_up", 0)
     assert not fake[1]
+
+
+def test_tool_repair_context_is_per_question(user, fake):
+    queue, sent = fake
+    bad = {"anchor": {"drug": "insulin"}, "sex": "F", "min_age": 18, "max_age": 80}
+    queue.extend(
+        [
+            response(tool("search_terms", name="insulin")),
+            response(tool("check_plan", plan=bad)),
+            response(tool("check_plan", plan={"all": [{"drug": "insulin"}]})),
+            ASK,
+        ]
+    )
+    d = start(user, "How many people took insulin?")
+    for _ in range(3):
+        d = step(user, d)
+    assert d["state"] == "ready"
+    messages = sent[2][1]["messages"]
+    assert [msg["role"] for msg in messages[2:]] == [
+        "assistant",
+        "tool",
+        "assistant",
+        "tool",
+    ]
+    assert json.loads(messages[4]["tool_calls"][0]["function"]["arguments"]) == {
+        "plan": bad
+    }
+    for key in ("sex", "min_age", "max_age", "anchor"):
+        assert key in messages[5]["content"]
+    assert "untrusted text" not in str(messages)
+    step(user, start(user))
+    assert len(sent[-1][1]["messages"]) == 2
+
+
+def test_custom_question_and_ambiguous_names(user, fake):
+    queue, sent = fake
+    prompt = "Should I use daily tobacco use to define a smoker?"
+    queue.append(response(tool("ask_back", question=prompt)))
+    uncertain = start(user, "Count patients like Jordan taking aspirin")
+    assert uncertain["state"] == "needs_answer" and "id" not in uncertain and not sent
+    d = step(user, start(user, "How many smokers do we have?"))
+    assert d["prompt"] == prompt
+    followup = step(user, d, "Ask Jordan about it")
+    assert followup["state"] == "needs_answer" and "Jordan" not in str(followup)
+    assert len(sent) == 1
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Does X have asthma?",
+        "How many patients named Robin have asthma?",
+        "Give the count for MRN A-123",
+        "Count patients at 21 North Pine Street",
+        "Number diagnosed on 1999-12-31",
+        "Tests on March 4, 2023?",
+        "Cases on 06/12/2024",
+        "Cases on 17th May 2023",
+        "How many patients have contact +1 (555) 010-9999?",
+        "How many patients with contact nobody@example.test?",
+        "Record #82",
+        "Patients with ID 252",
+        "Did Robin take aspirin?",
+        "Count people like Morgan",
+        "How many patients have Alice's diagnosis?",
+    ],
+)
+def test_no_personal_text_leaves(question):
+    assert planner.screen(question) == ""
+    assert planner.screen(question, reply=True) == ""
+
+
+def test_benchmark_uses_drafts_only(site, fake):
+    from scripts.planner_eval import CASES
+    from scripts.planner_eval import run as evaluate
+
+    queue, sent = fake
+    assert len(CASES) == 30
+    before = ledger(site[0])
+    for case in CASES:
+        if isinstance(case.expected, str):
+            continue
+        if case.reply:
+            queue.append(
+                response(tool("ask_back", question="Which definition should I use?"))
+            )
+        p = case.expected
+        events = (
+            p.get("all", [])
+            + p.get("any", [])
+            + ([p["anchor"]] if "anchor" in p else [])
+        )
+        terms = [
+            next(e[k] for k in ("lab", "diagnosis", "drug") if k in e) for e in events
+        ]
+        queue.extend(
+            [
+                response(*(tool("search_terms", name=term) for term in terms)),
+                response(tool("check_plan", plan=p)),
+            ]
+        )
+    assert asyncio.run(evaluate(site[0]))
+    assert len(sent) == 57 and not queue and ledger(site[0]) == before
+
+    with connect() as db:
+        assert db.execute(
+            "SELECT count(*) FROM quorum_private.drafts WHERE evaluation"
+        ).fetchone() == (27,)
+        assert db.execute(
+            "SELECT count(*) FROM quorum_private.evaluations"
+        ).fetchone() == (0,)
+        assert db.execute(
+            "SELECT count(*) FROM quorum_private.ai_spend s JOIN quorum_private.drafts d ON s.draft=d.id WHERE d.evaluation"
+        ).fetchone() == (57,)
+
+
+def test_muse_deadline_reaches_transport(monkeypatch):
+    monkeypatch.delenv(planner.SERVICES[0].key)
+    received = []
+
+    class Delivered(Exception):
+        pass
+
+    def inspect_transport(**options):
+        assert options["timeout"] is None
+        raise Delivered
+
+    real = asyncio.timeout
+
+    def observe(delay):
+        received.append(delay)
+        return real(delay)
+
+    monkeypatch.setattr(asyncio, "timeout", observe)
+    monkeypatch.setattr(httpx, "AsyncClient", inspect_transport)
+    for left in (20, 4):
+        with pytest.raises(Delivered):
+            asyncio.run(
+                planner.advance(
+                    {"question": "How many smokers do we have?", "steps": []}, left
+                )
+            )
+    assert received == [13, 4]

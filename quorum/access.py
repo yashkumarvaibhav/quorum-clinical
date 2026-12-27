@@ -19,15 +19,15 @@ COMMON = (
     "positions(bytea,bigint,bigint,integer)",
     "ask(bytea,jsonb)",
     "logbook(bytea,boolean,bigint)",
+    "new_draft(bytea,text)",
+    "draft(bytea,uuid)",
+    "claim_draft(bytea,uuid,integer,text)",
+    "finish_draft(bytea,uuid,integer,text,jsonb,integer)",
+    "consume_draft(bytea,uuid)",
 )
 GRANTS = {
     "reader": COMMON
     + (
-        "new_draft(bytea,text)",
-        "draft(bytea,uuid)",
-        "claim_draft(bytea,uuid,integer,text)",
-        "finish_draft(bytea,uuid,integer,text,jsonb,integer)",
-        "consume_draft(bytea,uuid)",
         "invite(bytea,text,text,bytea)",
         "block(bytea,text,boolean)",
         "change_role(bytea,text,text)",
@@ -132,8 +132,7 @@ def reader(url, site, mode="reader"):
 def ask(url, site, plan, token, mode, draft=None):
     with reader(url, site, mode) as db:
         if draft is not None and (
-            mode != "reader"
-            or not db.execute(
+            not db.execute(
                 "SELECT quorum_api.consume_draft(%s,%s)", (token, draft)
             ).fetchone()[0]
         ):

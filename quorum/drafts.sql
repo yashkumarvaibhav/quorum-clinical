@@ -13,6 +13,14 @@ CREATE TABLE IF NOT EXISTS quorum_private.drafts (
     pending boolean NOT NULL DEFAULT false,
     used boolean NOT NULL DEFAULT false
 );
+-- Demo identities are shared, so scope each draft to one signed-in session.
+ALTER TABLE quorum_private.drafts ADD COLUMN IF NOT EXISTS demo_session bytea;
+-- Only the local operator can register the in-process evaluation session.
+-- Its 30 starts are separate from reviewers. All attempts use ai_spend.
+CREATE TABLE IF NOT EXISTS quorum_private.evaluations (
+    token_digest bytea PRIMARY KEY REFERENCES quorum_private.sessions(digest) ON DELETE CASCADE
+);
+ALTER TABLE quorum_private.drafts ADD COLUMN IF NOT EXISTS evaluation boolean NOT NULL DEFAULT false;
 CREATE INDEX IF NOT EXISTS daily_drafts ON quorum_private.drafts(owner,started);
 
 -- One ledger across hospitals. Amounts are integer millionths of a dollar.
@@ -29,14 +37,14 @@ CREATE OR REPLACE FUNCTION quorum_api.new_draft(token bytea,question text) RETUR
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 DECLARE a quorum_private.accounts := quorum_private.authorize(token,'researcher');
     result uuid;
+    trial boolean := a.demo AND EXISTS(SELECT FROM quorum_private.evaluations WHERE token_digest=token);
 BEGIN
-    IF a.demo THEN RAISE insufficient_privilege; END IF;
     PERFORM pg_advisory_xact_lock(hashtext(a.id::text));
-    IF (SELECT count(*) FROM quorum_private.drafts WHERE owner=a.id
+    IF (SELECT count(*) FROM quorum_private.drafts WHERE owner=a.id AND evaluation=trial
         AND started=(clock_timestamp() AT TIME ZONE 'UTC')::date) >= 30 THEN RETURN NULL; END IF;
-    INSERT INTO quorum_private.drafts(hospital,owner,state,data,deadline)
+    INSERT INTO quorum_private.drafts(hospital,owner,state,data,deadline,demo_session,evaluation)
     VALUES(a.hospital,a.id,'thinking',jsonb_build_object('question',question,'steps','[]'::jsonb),
-           clock_timestamp()+interval '20 seconds') RETURNING id INTO result;
+           clock_timestamp()+interval '20 seconds',CASE WHEN a.demo THEN token END,trial) RETURNING id INTO result;
     RETURN result;
 END $$;
 
@@ -46,11 +54,11 @@ DECLARE a quorum_private.accounts := quorum_private.authorize(token,'researcher'
     d quorum_private.drafts;
 BEGIN
     SELECT * INTO d FROM quorum_private.drafts WHERE id=which AND hospital=a.hospital
-        AND owner=a.id AND NOT used FOR UPDATE;
-    IF NOT FOUND OR a.demo THEN RETURN NULL; END IF;
+        AND owner=a.id AND (NOT a.demo OR demo_session=token) AND NOT used FOR UPDATE;
+    IF NOT FOUND THEN RETURN NULL; END IF;
     IF d.state='thinking' AND d.deadline<=clock_timestamp() THEN
         UPDATE quorum_private.drafts SET state='gave_up',pending=false,revision=revision+1,
-          data=jsonb_build_object('steps',data->'steps')
+          data=jsonb_build_object('steps',data->'steps','question',data->'question')
           WHERE id=which RETURNING * INTO d;
     END IF;
     RETURN jsonb_build_object('state',d.state,'revision',d.revision,'pending',d.pending,
@@ -77,7 +85,7 @@ BEGIN
             + CASE WHEN today=trial_day THEN trial_micros ELSE 0 END >1000000
         FROM quorum_private.ai_spend) THEN
         UPDATE quorum_private.drafts SET state='gave_up',revision=revision+1,
-            data=jsonb_build_object('steps',data->'steps') WHERE id=which;
+            data=jsonb_build_object('steps',data->'steps','question',data->'question') WHERE id=which;
         RETURN NULL;
     END IF;
     UPDATE quorum_private.drafts SET revision=revision+1,state='thinking',pending=true,
@@ -98,7 +106,7 @@ BEGIN
         UPDATE quorum_private.ai_spend SET micros=cost WHERE draft=which AND revision=expected;
         IF expected>=6 AND next_state<>'ready' THEN next_state := 'gave_up'; END IF;
         UPDATE quorum_private.drafts SET pending=false,state=next_state,
-            data=CASE WHEN next_state='gave_up' THEN jsonb_build_object('steps',body->'steps') ELSE body END,
+            data=CASE WHEN next_state='gave_up' THEN jsonb_build_object('steps',body->'steps','question',body->'question') ELSE body END,
             remaining=deadline-clock_timestamp(),
             deadline=CASE WHEN next_state='thinking' THEN deadline END
             WHERE id=which;
@@ -111,7 +119,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 DECLARE a quorum_private.accounts := quorum_private.authorize(token,'researcher');
 BEGIN
     UPDATE quorum_private.drafts SET used=true,data='{}'::jsonb
-        WHERE id=which AND hospital=a.hospital AND owner=a.id AND state='ready' AND NOT used;
+        WHERE id=which AND hospital=a.hospital AND owner=a.id AND (NOT a.demo OR demo_session=token) AND state='ready' AND NOT used AND NOT evaluation;
     RETURN FOUND;
 END $$;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA quorum_api FROM PUBLIC;

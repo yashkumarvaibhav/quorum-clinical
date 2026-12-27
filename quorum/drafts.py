@@ -11,6 +11,7 @@ from pydantic import Field
 from . import planner
 from .access import reader
 from .accounts import Body, authenticated, session
+from .screening import REPHRASE, normalize, risk
 
 
 class Start(Body):
@@ -36,21 +37,31 @@ def view(which, row):
     data = row["data"]
     result = {k: row[k] for k in ("revision", "state", "pending")}
     result.update(id=which, steps=data["steps"])
+    if data.get("question"):
+        result.update(question=data["question"])
     if row["state"] == "needs_answer":
-        result.update(prompt=data["prompt"], question=data["question"])
+        result.update(prompt=data["prompt"])
     if row["state"] == "ready":
         result.update(plan=data["plan"], labels=data.get("matches", []))
     return result
 
 
-def install_drafts(app, demo):
+def install_drafts(app):
     @app.post("/drafts")
     def start(body: Start, request: Request):
         authenticated(request, "researcher")
-        question = planner.screen(body.question)
-        if not question:
+        question = normalize(body.question)
+        problem = risk(question)
+        if problem == "name":
+            return {
+                "state": "needs_answer",
+                "reason": "name",
+                "prompt": REPHRASE,
+                "steps": [],
+            }
+        if problem:
             return {**FALLBACK, "reason": "screen"}
-        if demo or planner.configured() is None:
+        if planner.configured() is None:
             return {**FALLBACK, "reason": "offline"}
         which = query(request, "SELECT quorum_api.new_draft(%s,%s)", question)
         return read(which, request) if which else FALLBACK
@@ -58,18 +69,22 @@ def install_drafts(app, demo):
     @app.get("/drafts/{which}")
     def read(which: UUID, request: Request):
         authenticated(request, "researcher")
-        if demo:
-            return FALLBACK
         return view(which, query(request, "SELECT quorum_api.draft(%s,%s)", which))
 
     @app.post("/drafts/{which}/step")
     def step(which: UUID, body: Step, request: Request):
         authenticated(request, "researcher")
-        if demo:
-            return FALLBACK
-        reply = (
-            planner.screen(body.reply, reply=True) if body.reply is not None else None
-        )
+        reply = None
+        if body.reply is not None:
+            reply = normalize(body.reply)
+            problem = risk(reply, reply=True)
+            if problem == "name":
+                current = read(which, request)
+                if current["state"] == "needs_answer":
+                    current.update(prompt=REPHRASE)
+                return current
+            if problem:
+                reply = ""
         before = time.monotonic()
         row = query(
             request,
