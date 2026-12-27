@@ -307,7 +307,10 @@ def test_reload_and_cli(tmp_path, monkeypatch, capsys):
     assert cli.main() == 0
     out = capsys.readouterr().out
     assert (
-        "not released to researchers): 13" in out and "Research answer: 13" not in out
+        out.index("Verified answer: 13 patients")
+        < out.index("Researchers cannot see")
+        < out.index("patients.csv")
+        and "Research answer: 13" not in out
     )
     with serving(hospital) as port:
         assert post(port, BRIEF)["status"] == "refused"
@@ -332,7 +335,7 @@ def test_reload_and_cli(tmp_path, monkeypatch, capsys):
         assert post(port, BRIEF)["count"] == 13
     generate(tmp_path, 13)
     assert cli.main() == 0
-    assert "not released to researchers): 13" in capsys.readouterr().out
+    assert "Verified answer: 13 patients" in capsys.readouterr().out
 
 
 def test_verifier_disagrees_same_size(site):

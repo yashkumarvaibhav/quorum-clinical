@@ -19,3 +19,14 @@ def test_closed_labels():
     assert product("999999", "PrivateCanary insulin aspart")[-1] == "insulin aspart"
     assert product("999999", "PrivateCanary insulin pump")[0] == "aside"
     assert not search("PrivateCanary")
+
+
+def test_common_names_before_single_products():
+    for drug in ("metformin", "insulin", "simvastatin"):
+        hits = search(drug)
+        assert (hits[0]["kind"], hits[0]["term"]) == ("drug", drug)
+        assert any(h["kind"] == "product" for h in hits[1:])
+    assert search("type 2 diabetes")[0]["term"] == "44054006"
+    assert search("hba1c")[0]["term"] == "4548-4"
+    assert {h["term"] for h in search("blood pressure")[:2]} == {"8480-6", "8462-4"}
+    assert search("860975")[0]["kind"] == "product"

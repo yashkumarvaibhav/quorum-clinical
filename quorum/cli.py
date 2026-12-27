@@ -50,6 +50,16 @@ def main():
         "Synthetic data | Private load report | shifting",
         "off" if args.no_shift else "on",
     )
+    if answer >= 10 and not report.released:
+        print(f"Verified answer: {answer} patients.")
+        print(
+            "Researchers cannot see this answer. Comparing it with a known group "
+            "or an earlier answer could reveal information about a small group."
+        )
+    else:
+        print("Research answer:", answer if answer >= 10 else "suppressed")
+        if answer < 10:
+            print("We hide counts below ten to protect small groups.")
     for name in SOURCES:
         rows = [r for r in report if r[0] == name]
         print(f"{name}.csv: {sum(r[-1] for r in rows)} rows")
@@ -67,8 +77,4 @@ def main():
         f"HbA1c results held: {report.held} across the input"
         + (" (incomplete coverage)" if report.held else "")
     )
-    if answer >= 10 and not report.released:
-        print("Operator check only (not released to researchers):", answer)
-    else:
-        print("Research answer:", answer if answer >= 10 else "suppressed")
     return 0

@@ -6,7 +6,7 @@ from .clean import DRUGS, INSULINS, PARTNERS, UNITS, vocabulary
 
 DIAGNOSES = vocabulary("conditions")
 LABS = vocabulary("observations")
-DIAGNOSES["44054006"] = "Diabetes (type 2 diabetes)"
+DIAGNOSES["44054006"] = "Type 2 diabetes"
 LABS["4548-4"] = "HbA1c (Hemoglobin A1c)"
 INGREDIENTS = (
     PARTNERS
@@ -88,17 +88,24 @@ def search(q, kind=None):
     for item in entries():
         if kind and item["kind"] != kind:
             continue
-        fields = (key(item["name"]), key(item["term"]))
-        if any(needle in field for field in fields):
-            ranked.append(
-                (
-                    0
-                    if needle in fields
-                    else 1
-                    if any(field.startswith(needle) for field in fields)
-                    else 2,
-                    item,
-                )
-            )
-    ranked.sort(key=lambda pair: (pair[0], pair[1]["name"], pair[1]["term"]))
+        name, term = key(item["name"]), key(item["term"])
+        alias = (
+            item["kind"] == "diagnosis"
+            and item["term"] == "44054006"
+            and needle in {"diabetes", "typeiidiabetes"}
+        )
+        if not alias and needle not in name and needle not in term:
+            continue
+        # Exact codes still lead directly to a particular formulation.
+        rank = (
+            needle != term,
+            item["kind"] == "product",
+            not alias and needle != name,
+            not name.startswith(needle),
+            len(name),
+            name,
+            term,
+        )
+        ranked.append((rank, item))
+    ranked.sort(key=lambda pair: pair[0])
     return [item for _, item in ranked[:30]]
