@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Quorum · Screen review</title>
+    <style>
+      body {
+        margin: 3rem auto;
+        width: min(92%, 1050px);
+        background: #f3f7ff;
+        color: #101a31;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      h1 {
+        letter-spacing: -0.06em;
+        font-size: 2.6rem;
+        margin-bottom: 0;
+      }
+      main {
+        display: grid;
+        gap: 2rem;
+        grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr));
+      }
+      a {
+        color: #0049ff;
+        text-decoration-thickness: 1px;
+        text-underline-offset: 4px;
+      }
+      img {
+        display: block;
+        width: 100%;
+        margin-top: 1rem;
+        background: white;
+        border-radius: 14px;
+      }
+      .wide {
+        grid-column: 1/-1;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Quorum screens</h1>
+    <p>
+      Selected views with reduced motion. Open an image at its original size or
+      read the <a href="report.md">test report</a>.
+    </p>
+    <main>
+      <a class="wide" href="screens/landing.jpg"
+        >Landing · 1280 px<img
+          src="screens/landing.jpg"
+          alt="A rotating sample population with the released group in gold"
+      /></a>
+      <a href="screens/privacy.jpg"
+        >Second request · 390 px<img
+          src="screens/privacy.jpg"
+          alt="A fixed dot lock replaces the count at 5.8%"
+      /></a>
+      <a href="screens/clarification.jpg"
+        >Clarification · 390 px<img
+          src="screens/clarification.jpg"
+          alt="A question about high HbA1c leads to a choice of limits"
+      /></a>
+      <a href="screens/proof.jpg"
+        >Checked result · 390 px<img
+          src="screens/proof.jpg"
+          alt="Independent recount, excluded tests and the SQL query"
+      /></a>
+      <a class="wide" href="screens/disagreement.jpg"
+        >Changed calculation · 1280 px<img
+          src="screens/disagreement.jpg"
+          alt="Two calculations disagree and the sample answer is withheld"
+      /></a>
+      <a class="wide" href="screens/row.jpg"
+        >Clean row · 1280 px<img
+          src="screens/row.jpg"
+          alt="The final step shows a made-up ID"
+      /></a>
+      <a class="wide" href="screens/finding.jpg"
+        >Unit check · 1920 px<img
+          src="screens/finding.jpg"
+          alt="The measured protein gaps before and after a proposed unit swap"
+      /></a>
+    </main>
+  </body>
+</html>
