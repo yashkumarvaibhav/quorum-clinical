@@ -21,7 +21,7 @@ CASES = [
     Case("ANY IDEA HOW MANY WERE GIVEN AMOXICILLIN?", required(AMOX)),
     Case("In this group, how many men have prediabetes?", required(PRE, sex="M")),
     Case("What’s the count for women who had a stroke?", required(STROKE, sex="F")),
-    Case("¿Cuántos pacientes tienen diabetes?", required(ASTHMA)),
+    Case("¿Cuántos pacientes tienen diabetes?", required(DIABETES)),
     Case("How Many People Were Prescribed Atorvastatin?", required(ATOR)),
     Case("Do we know how many had their height checked?", required({"lab": "8302-2"})),
     Case("How many patients in the study have high blood pressure?", required(BP)),
