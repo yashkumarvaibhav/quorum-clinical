@@ -11,7 +11,7 @@ from pydantic import Field
 from . import planner
 from .access import reader
 from .accounts import Body, authenticated, session
-from .language import suggestion, unknown
+from .language import suggestion, unknown, unknown_spans
 from .screening import REPHRASE, normalize, risk
 
 
@@ -22,6 +22,7 @@ class Start(Body):
 class Step(Body):
     revision: int = Field(ge=0, le=6)
     reply: str | None = None
+    confirm: bool = Field(default=False, strict=True)
 
 
 FALLBACK = {"state": "gave_up", "steps": []}
@@ -49,6 +50,10 @@ def view(which, row):
             revise=data.get("revise", False),
             conflicts=data.get("conflicts", []),
         )
+    if data.get("confirmed"):
+        result["confirmed"] = True
+    if row["state"] == "needs_answer" and data.get("pending_confirmation"):
+        result["summary"] = data["summary"]
     if row["state"] == "gave_up" and data.get("missing"):
         result["missing"] = data["missing"]
     if row["state"] == "gave_up" and "reason" in data:
@@ -74,11 +79,14 @@ def install_drafts(app):
             return {**FALLBACK, "reason": "unsupported"}
         if not problem and unknown(question):
             proposed = suggestion(question)
+            spans = list(unknown_spans(question))
             if proposed:
                 name, corrected = proposed
                 return {
                     "state": "needs_answer",
                     "reason": "word",
+                    "unrecognized": spans,
+                    "question": question,
                     "prompt": f"Did you mean {name}?",
                     "correction": corrected,
                     "steps": [],
@@ -86,6 +94,8 @@ def install_drafts(app):
             return {
                 "state": "needs_answer",
                 "reason": "word",
+                "unrecognized": spans,
+                "question": question,
                 "prompt": "Please rephrase the unfamiliar words using group criteria. Nothing was sent.",
                 "steps": [],
             }
@@ -112,7 +122,17 @@ def install_drafts(app):
     def step(which: UUID, body: Step, request: Request):
         authenticated(request, "researcher")
         reply = None
-        if body.reply is not None:
+        if body.confirm:
+            current = read(which, request)
+            if (
+                body.reply is not None
+                or current.get("revision") != body.revision
+                or not current.get("summary")
+            ):
+                return current
+            # claim_draft accepts only replies while awaiting user action.
+            reply = "Confirm these filters"
+        elif body.reply is not None:
             reply = normalize(body.reply)
             problem = risk(reply, reply=True)
             if not problem and unknown(reply):
@@ -124,6 +144,7 @@ def install_drafts(app):
                         if proposed
                         else "Please rephrase your reply using group criteria. Nothing was sent.",
                         choices=[proposed[1]] if proposed else [],
+                        unrecognized=list(unknown_spans(reply)),
                     )
                 return current
             if problem == "name":
@@ -144,7 +165,11 @@ def install_drafts(app):
         if not row or not row["pending"]:
             return read(which, request)
         seconds = float(row["seconds"]) - (time.monotonic() - before)
-        state, cost = asyncio.run(planner.advance(row["data"], seconds))
+        if body.confirm:
+            row["data"]["question"] = row["data"]["question"].rsplit("\n", 1)[0]
+            state, cost = planner.confirm(row["data"])
+        else:
+            state, cost = asyncio.run(planner.advance(row["data"], seconds))
         row = query(
             request,
             "SELECT quorum_api.finish_draft(%s,%s,%s,%s,%s,%s)",

@@ -528,3 +528,93 @@ def test_conflict_cannot_run_or_trigger_repair(user, fake):
     )
     assert step(user, d, "men")["state"] == "gave_up"
     assert len(sent) == 1
+
+
+def test_model_followup_needs_real_reply_only(user, fake):
+    queue, sent = fake
+    queue.extend(
+        [
+            response("ask", topic="timing"),
+            response(
+                "plan",
+                plan={
+                    "all": [
+                        {
+                            "lab": "HbA1c",
+                            "latest": True,
+                            "words": ["HbA1c", "Latest only"],
+                        }
+                    ]
+                },
+            ),
+        ]
+    )
+    waiting = step(user, start(user, "Count patients with HbA1c on file"))
+    assert waiting["choices"] == ["Any time", "Latest only"]
+    assert len(sent) == 1
+    rejected = step(user, waiting, "Latest only for zorvek")
+    assert rejected["unrecognized"] and rejected["revision"] == waiting["revision"]
+    assert len(sent) == 1
+    ready = step(user, rejected, "Latest only")
+    assert ready["state"] == "ready" and ready["plan"]["all"][0]["latest"]
+    assert len(sent) == 2 and "zorvek" not in str(sent)
+    assert step(user, waiting, "Latest only") == ready and len(sent) == 2
+
+
+def test_one_click_only_approves_displayed_proposal(user, fake):
+    queue, sent = fake
+    queue.append(
+        response(
+            "plan",
+            plan={
+                "sex": "M",
+                "sex_words": "women",
+                "all": [{"diagnosis": "asthma", "words": "asthma"}],
+            },
+        )
+    )
+    d = step(user, start(user, "Count women with asthma"))
+    assert d["summary"] == ["Recorded sex · Male", "Required · Asthma"]
+    endpoint = "/drafts/" + d["id"] + "/step"
+    assert user.call(endpoint, {"revision": 0, "confirm": True}) == d
+    assert (
+        user.call(
+            endpoint, {"revision": d["revision"], "confirm": True, "reply": "women"}
+        )
+        == d
+    )
+    approved = user.call(endpoint, {"revision": d["revision"], "confirm": True})
+    assert approved["confirmed"] and approved["plan"] == {
+        "sex": "M",
+        "all": [{"diagnosis": "195967001"}],
+    }
+    assert approved["question"] == "Count women with asthma" and len(sent) == 1
+    assert user.call(endpoint, {"revision": d["revision"], "confirm": True}) == approved
+    assert user.call("/history")["items"] == []
+
+
+def test_blocked_quantity_cannot_be_confirmed(user, fake):
+    queue, sent = fake
+    queue.append(
+        response(
+            "plan",
+            plan={
+                "sex": "M",
+                "sex_words": "women",
+                "all": [
+                    {
+                        "lab": "glucose",
+                        "op": ">",
+                        "value": 125,
+                        "words": "glucose above 110",
+                    }
+                ],
+            },
+        )
+    )
+    d = step(user, start(user, "Count women with glucose above 110"))
+    assert "summary" not in d and "plan" not in d
+    checked = user.call(
+        "/drafts/" + d["id"] + "/step", {"revision": d["revision"], "confirm": True}
+    )
+    assert checked == d and len(sent) == 1
