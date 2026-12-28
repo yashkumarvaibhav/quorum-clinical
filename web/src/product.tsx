@@ -329,6 +329,7 @@ function Research({ route }: { route: string }) {
             question={text}
             destination={ai.data ? <Destination policy={ai.data}/> : ai.notice}
             prepare={prepare}
+            waitingForPolicy={!ai.data}
             privacy={privacy}
             correction={correction}
             correct={() => {write(correction); void prepare(correction)}}

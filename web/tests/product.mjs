@@ -408,10 +408,23 @@ try {
     await page.getByText('Count verified').waitFor()
     assert.deepEqual(calls, [])
     await page.locator('.marketing .button').click()
+    let allowPolicy
+    if (width === 360) {
+      const held = new Promise(resolve => { allowPolicy = resolve })
+      await page.route('**/ai', async route => {
+        await held
+        await route.continue()
+      }, {times: 1})
+    }
     await button(/Researcher/).click()
     if (width === 360) {
       const demoAsk = page.getByLabel('Research question')
       await demoAsk.fill('How many people like Jordan took insulin?')
+      assert(await button('Review plan').isDisabled())
+      assert(await button('Build a plan').isEnabled())
+      await demoAsk.press('Enter')
+      assert(!calls.some(url => url.endsWith('/drafts')))
+      allowPolicy()
       await button('Review plan').click()
       await page.getByText(/Could that be a person/).waitFor()
       await demoAsk.fill('How many diabetics have a high HbA1c?')

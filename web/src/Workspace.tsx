@@ -125,6 +125,7 @@ export function Ask({
   review,
   manual,
   prepare,
+  waitingForPolicy = false,
   privacy,
   destination,
   correction,
@@ -135,6 +136,7 @@ export function Ask({
   review: (p: Plan) => void
   manual: () => void
   prepare?: () => void
+  waitingForPolicy?: boolean
   destination?: React.ReactNode
   privacy?: string
   correction?: string
@@ -158,6 +160,7 @@ export function Ask({
         className="composer"
         onSubmit={(e) => {
           e.preventDefault()
+          if (waitingForPolicy) return
           const p = interpret(question)
           if (!question.trim())
             setIssue('Enter a question or choose an example below.')
@@ -228,7 +231,7 @@ export function Ask({
             <SlidersHorizontal size={18} />
             Build a plan
           </button>
-          <button className="button">
+          <button className="button" disabled={waitingForPolicy}>
             Review plan
             <ArrowRight />
           </button>
