@@ -4,6 +4,7 @@ import re
 import unicodedata
 
 from .catalog import entries
+from .evidence import NAMES, REVIEWED
 from .language import MENTION, WORDS, unknown
 from .phrases import render
 from .quantities import UNIT
@@ -71,11 +72,99 @@ def known(word):
     return word.lower() in CLINICAL or HEADINGS.fullmatch(word) is not None
 
 
+PRODUCTS = {row["term"] for row in REVIEWED if row["kind"] == "product"}
+GROUP = re.compile(
+    r"women|men|people|patients|adults|children|individuals|everyone|anyone|anybody|everybody|those|males?|females?|diabetics|smokers|persons|participants|kids|all|both|many|others|older|younger|any|our|the|each|other|more|fewer|these|such|total|only",
+    re.IGNORECASE,
+)
+ANSWERS = r"yes|no|latest|first|before|after|never|twice|above|below|anytime|percent"
+TAILS = (
+    ANSWERS
+    + r"|please|count|thanks|either|over|older|more|under|higher|younger|less|lower|later|earlier|equal|last|fewer"
+)
+INTRO = (
+    ANSWERS
+    + r"|count|number|how|which|whose|who|show|among|find|for|did|what|does|have|give|any|without|with|sick|diagnosed|aged|were|are|also"
+)
+MODIFIERS = r"how|what|which|under|over|with|without|any|both|one|two|three|every|each|male|female|aged|older|younger|our|this|that|their|such|a|an|the|either|high|low|known|current|first|latest|recent|treatment|medication|blood|heart|type|daily|diagnosed|more|less|above|below|taller|heavier|only|total|taking|using"
+ENDINGS = (
+    TAILS
+    + r"|diagnos[ie]s|prescriptions?|treatment|measured|recorded|checked|once|records|times|readings|tests?|results?|medications?|levels?|status|measurements?|use|users|together|diagnosed|currently|prescribed|given|cases|history|daily|group|cohort|onset|only|too|now|today|documented|start|date|drugs?|occurrences|episodes|doses|days"
+)
+
+
+def isolated_person(line):
+    # Require a population or applicable clinical noun in a subject,
+    # salutation or aside. An ordinary dictionary word is not enough.
+    def suspicious(word, allowed):
+        word = word.lower()
+        concept = MENTION.fullmatch(word)
+        if not concept and word not in WORDS:
+            return False  # unknown-word handling will keep it local
+        return not (
+            GROUP.fullmatch(word)
+            or (concept and NAMES.get(word) not in PRODUCTS)
+            or re.fullmatch(allowed, word)
+        )
+
+    if re.fullmatch(r"[a-z]+[.?!]*", line, re.IGNORECASE):
+        return suspicious(line.rstrip(".?!"), ANSWERS)
+    # Test every clause, including punctuation and introductions. Clinical
+    # phrases such as "high blood pressure" must be matched as a whole.
+    line = re.sub(
+        r"\b(?:please|thanks|only)\b[.!? ]*$", "", line, flags=re.IGNORECASE
+    ).strip()
+    for match in re.finditer(
+        r"(?:^|[.?!;,]\s*)(?:count |how many |number of )?([a-z]+)(?=\s+(?:with|has|takes|had|took|uses|is|on|was prescribed|was diagnosed|has been|and others|patients?|above|below|over|under)\b|:)",
+        line,
+        re.IGNORECASE,
+    ):
+        if suspicious(match[1], INTRO):
+            return True
+    for aside in re.finditer(r"\(\s*([a-z]+)\s*\)", line, re.IGNORECASE):
+        if suspicious(aside[1], ANSWERS):
+            return True
+    for slot in re.finditer(
+        r"\b(?:for|about|like|besides|including|except|excluding|ask)\s+([a-z]+)\b",
+        line,
+        re.IGNORECASE,
+    ):
+        clinical = MENTION.match(line, slot.start(1))
+        if clinical and clinical.end() > slot.end(1):
+            continue
+        if re.match(
+            r"\s+(?:with|has|had|takes|on|is|only|who|and)\b",
+            line[slot.end() :],
+            re.IGNORECASE,
+        ) and suspicious(slot[1], ANSWERS):
+            return True
+        if suspicious(slot[1], MODIFIERS):
+            return True
+    tail = re.search(
+        r"(?:[,;:!?-]|(?<!\d)\.|\b(?:for|about|like|besides|including|except|excluding|ask|in|and|or)\s+)\s*([a-z]+)[.?!]*$",
+        line,
+        re.IGNORECASE,
+    )
+    if tail and suspicious(tail[1], TAILS):
+        return True
+    final = re.search(r"\s+([a-z]+)[.?!]*$", line, re.IGNORECASE)
+    endings = ENDINGS
+    if re.search(
+        r"\b(?:kitn[aei]|ko|hai|ne|mein|kya|ka|ke|ki|aur|wali|wale|liya|hui|tha|se|logon)\b",
+        line[: final.start()] if final else line,
+        re.IGNORECASE,
+    ):
+        endings += "|hai|hain|liya|li|le|the|tha"
+    if final and suspicious(final[1], endings):
+        return any(m.end() == final.start() for m in MENTION.finditer(line))
+    return False
+
+
 def risk(text, *, reply=False):
     # Match personal details on a folded copy only. Keep accented excerpts intact.
     if not text or len(text) > 500:
         return "screen"
-    if reply and UNIT.fullmatch(text):
+    if reply and UNIT.fullmatch(text) and text not in WORDS:
         return None
     # The same reviewed substitutions apply to the title-case check
     # and to outbound tokens. Keep all personal markers in the original.
@@ -142,6 +231,17 @@ def risk(text, *, reply=False):
         )
     ):
         return "screen"
+    # Reject person-like grammar even for lowercase dictionary words.
+    # Compare before alias substitution as well (a name can be a clinical alias).
+    for line in (original, text):
+        if re.search(
+            r"\b(?:mark|rose|bill|grace|hope|jack|lee|summer|taylor|chris|grant(?! application\b)|will|may|joy|pat|faith|dawn|frank|june|chase|ivy|pearl|dean|brook|cliff|ray|sky|clay|page|reed)\b",
+            line,
+            re.IGNORECASE,
+        ):
+            return "name"
+        if isolated_person(line):
+            return "name"
     if len(NAME.findall(text)) > 1:
         return "screen"
     if NAME.search(text) or re.search(

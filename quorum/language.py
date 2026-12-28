@@ -10,7 +10,7 @@ from .quantities import UNIT
 # name is authorized as a whole phrase, never as its individual component words.
 VOCABULARY = """
 please wondering just trying could tell us give provide show need want looking search tally
-head headcount how many patients people individuals got received folks someone anyone times
+head headcount how many patients people individuals got received episodes study someone anyone times
 total count number person patient group listed booking overall population quick curious what's
 how's me stats pull exactly find calculate determine know has found charts records notes
 reports file data database system register log lists history been recorded registered entry
@@ -244,3 +244,62 @@ def shortlist(question):
             r["kind"] + ": " + r["name"] for r in REVIEWED if r["term"] in terms
         )
     )
+
+
+# Proposed rewrites are local and must be re-submitted as fresh input.
+REWORDS = {
+    "for a grant application": "for a study",
+    "for a grant": "for a study",
+    "folks": "people",
+    "ppl": "people",
+    "bouts": "episodes",
+    "pulse": "heart rate",
+    "faster than": "above",
+    "beats per minute": "/min",
+    "grant application": "study",
+    "patients who've": "patients who have",
+    "guys": "men",
+    "kids": "children",
+    "went past": "above",
+    "asthmatics": "people with asthma",
+    "individuals who've": "people who have",
+    "put on": "prescribed",
+    "tally up": "count",
+    "diagnosed cases of": "diagnoses of",
+}
+REWRITE = re.compile(
+    r"\b(?:"
+    + "|".join(map(re.escape, sorted(REWORDS, key=len, reverse=True)))
+    + r")\b",
+    re.IGNORECASE,
+)
+
+
+def alternative(text, reply=False):
+    from .screening import normalize, screen
+
+    proposed = REWRITE.sub(lambda m: REWORDS[m[0].lower()], text)
+    typo = suggestion(proposed)
+    if typo:
+        proposed = typo[1]
+    if proposed != text and screen(proposed, reply=reply):
+        return proposed, False
+    spans = list(unknown_spans(proposed))
+    if not spans or any(not proposed[a:b].isalpha() for a, b in spans):
+        return None
+    # Never suggest dropping a word from inside a criterion. An unknown
+    # modifier could mean "latest", an exclusion or a different comparison.
+    if any(proposed[:a].strip() and proposed[b:].strip(" ?.!,") for a, b in spans):
+        return None
+    for a, b in reversed(spans):
+        proposed = proposed[:a] + proposed[b:]
+    proposed = normalize(re.sub(r"\s+([,.?!])", r"\1", proposed))
+    if not (reply or MENTION.search(proposed)) or re.search(
+        r"\b(?:or|and|with|without|except|for|on|than|over|under|above|below|no|not|after|before|at|in|by|of)\W*$",
+        proposed,
+        re.IGNORECASE,
+    ):
+        return None
+    if screen(proposed, reply=reply):
+        return proposed, True
+    return None

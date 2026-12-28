@@ -14,7 +14,7 @@ Read this file and the local problem_statement.pdf. Use docs/exploration.md for 
   - **Actions** — work performed and checks run.
   - **Context** — tool and exact model identifier as exposed by the runtime. State when a more precise version is unavailable. Never guess.
 - For implementation tasks, write docs/reports/<name>.md with progress first, then changes, run instructions, test results and remaining work.
-- Keep terminal output short, write long logs outside the repo and always pass a run number to gh run watch.
+- Stay inside this repository folder for all project work, including research, tests and temporary files. Never read sibling audits, test questions or other files outside this folder. Keep long logs and temporary work in ignored .quorum/. Keep terminal output short and always pass a run number to gh run watch.
 
 ## Hard rules
 

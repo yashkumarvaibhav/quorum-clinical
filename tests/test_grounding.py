@@ -135,7 +135,15 @@ def test_brief_still_parses():
     ],
 )
 def test_ordinary_words_in_local_vocabulary(question):
-    assert planner.screen(question)
+    from quorum.language import alternative
+
+    if "folks" in question:
+        assert not planner.screen(question)
+        candidate, omitted = alternative(question)
+        assert candidate == question.replace("folks", "people") and not omitted
+        assert planner.screen(candidate)
+    else:
+        assert planner.screen(question)
 
 
 def test_unknown_condition_cannot_disappear_from_pair():

@@ -39,7 +39,8 @@ records|aufzeichnungen|eintragungen|registros|entradas
 high|elevados|elevadas|elevada|elevado|aumentado|hohe|hoch|élevée
 currently|en este momento|en cours|im moment|neste momento|ainda|zurzeit
 latest|más reciente|mais recente|la dernière mesure de|dernière mesure de|última medição de
-patient|patiente
+female patients|patientes
+female patient|patiente
 with|w/
 without|w/o
 
@@ -136,25 +137,26 @@ weighed|weigh|weighs
 at least|no fewer than|a minimum of|au moins|mínimo de|no mínimo|al menos|como mínimo|pelo menos|mindestens|kam se kam|mayor o igual a|superior ou igual a|maior ou igual a|supérieur ou égal à|supérieure ou égale à|greater than or equal to
 at most|no greater than|a maximum of|au plus|como máximo|no máximo|a lo sumo|höchstens|menor o igual a|menor ou igual a|inferior ou igual a|inférieur ou égal à|inférieure ou égale à|less than or equal to
 below|por debajo de|por debajo del|menor de|menor que|inferior a|inférieur à|inférieure à|en dessous de|unter|menos de|moins de|weniger als|jünger als
-above|por encima de|por encima del|mayor de|mayor que|maior que|superior a|supérieur à|supérieure à|au-dessus de|über|más de|mais de|plus de|mehr als|älter als
+above|acima de|por encima de|por encima del|mayor de|mayor que|maior que|superior a|supérieur à|supérieure à|au-dessus de|über|más de|mais de|plus de|mehr als|älter als
 or more|o más|ou mais|ou plus|oder mehr|oder älter
 or less|o menos|ou menos|ou moins|oder weniger
-latest|most recently recorded|más reciente|mais recente|le plus récent|la plus récente|dernier|dernière|último|última|letzte|letzten|letzter|zuletzt|neueste|jüngste
+latest|most recently recorded|más reciente|mais recente|le plus récent|la plus récente|dernier|dernière|último|última|letzte|letzten|letzter|zuletzt|neueste|neuesten|neuester|neuestes|jüngste|jüngsten
 never|nunca|jamais|nie|niemals|kabhi nahi|kabhi nahin
 without|ohne|sans|sin|bina
 first|initial|primera|primer|première|premier|première fois|primeira|primeiro|ersten|erste|erster|erstmals|pehli|pehle baar
-after|después de|después del|após|depois de|après|nach|ke baad
+after|estritamente após|strictement après|después de|después del|após|depois de|après|nach|ke baad
 before|antes de|antes del|avant|vor|se pehle
-within|dentro de|dentro dos|innerhalb von|innerhalb|dans les
+within|no período de|dentro de|dentro dos|innerhalb von|innerhalb|dans les
 days|días|dias|jours|tagen|tage|din
 years|años|ans|anos|jahren|jahre|saal
 high|alto|alta|élevé|élevée|erhöht|erhöhte|erhöhten|hoch|hohen|hoher
 currently|aktuell|derzeit|momentan|actualmente|actuellement|atualmente|abhi
 recorded|documented|documentada|registrada|registrado|documentado|dokumentiert|verzeichnet|enregistré|enregistrée
 prescribed|verschrieben|recetado|recetada|prescrita|prescrito|prescrit|prescrite
+prescriptions|prescrições|prescripciones
 prescription|prescripción|prescrição|receta|ordonnance|verordnung|verschreibung
 diagnosis|diagnóstico|diagnostic|diagnose
-reading|medición|medição|mesure|messung|wert|valor|valeur|resultado|résultat
+reading|laborwert|medición|medição|mesure|messung|wert|valor|valeur|resultado|résultat
 records|registros|dossiers|einträge|diagnosen|diagnostics
 """
 # Ranges denote completed decades of age, never a laboratory range.
