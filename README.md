@@ -36,7 +36,7 @@ Without a loaded folder, just run the second command. Quorum labels the **invent
 
 Use a dedicated two-core Ubuntu server with 2 GB RAM, Git, sudo and a DNS name pointing directly to it. Allow inbound TCP 80 and 443 and outbound HTTPS. Leave room on disk for the working database, private staging copies and Docker images.
 
-1. As a regular user, clone the project. Keep the supplied folder **outside the checkout**, separate from the submission. The short-lived loader runs as UID 10001 and needs read access to the four CSVs and search access to their directory. Keep the containing parent directory private.
+1. As a regular user, clone the project. Replace the host and path below before running the installer. Keep the supplied folder **outside the checkout**, separate from the submission. The short-lived loader runs as UID 10001 and needs read access to the four CSVs and search access to their directory. Keep the containing parent directory private.
 
    ```sh
    git clone https://github.com/yashkumarvaibhav/quorum-clinical.git
@@ -44,7 +44,7 @@ Use a dedicated two-core Ubuntu server with 2 GB RAM, Git, sudo and a DNS name p
    ./server/quorum install counts.example.org --data /private/path/to/folder
    ```
 
-2. Replace the host and path above. Enter the server OpenAI key at the hidden prompt. Open the printed HTTPS address, check the source label and choose a role. Omit `--data` to start with the invented hospital.
+2. Enter the server OpenAI key at the hidden prompt. Open the printed HTTPS address, check the source label and choose a role. Omit `--data` to start with the invented hospital.
 3. On an existing installation, use one command from a clean, current `main` checkout for each operation.
 
    | Operator action | Command |
