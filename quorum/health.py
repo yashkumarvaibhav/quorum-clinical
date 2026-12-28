@@ -60,7 +60,7 @@ def inspect(connection):
         "cleanup": False,
         "writable": False,
         "grants": False,
-        "sign_in": "demo" if mode == "demo" else "unavailable",
+        "sign_in": "demo" if mode in ("demo", "public") else "unavailable",
     }
     try:
         with reader(*connection, probe=True) as db:
@@ -72,7 +72,7 @@ def inspect(connection):
                         state[field] = row[field]
                 state["cleanup"] = row.get("cleanup") is True
             state["writable"], state["grants"] = capabilities(db, mode)
-        if mode != "demo":
+        if mode not in ("demo", "public"):
             with reader(url, site, "auth", probe=True) as db:
                 if all(capabilities(db, "auth")) and db.execute(
                     "SELECT quorum_api.schema_version()"
@@ -111,7 +111,7 @@ def install_health(app):
             "count_requests": app.state.counts,
             "count_limit": 96,
             "draft_steps": app.state.steps,
-            "draft_limit": 24,
+            "draft_limit": app.state.step_limit,
             "last_ai_transport": app.state.ai_result,
         }
         if "text/html" not in request.headers.get("accept", ""):

@@ -3,6 +3,7 @@
 import asyncio
 import hashlib
 import hmac
+import re
 import secrets
 import sys
 from getpass import getpass
@@ -19,6 +20,8 @@ from .store import connect
 
 Role = Literal["researcher", "officer", "manager", "admin"]
 COOKIE = "quorum_session"
+PUBLIC_COOKIE = "__Host-quorum_session"
+ALLOWANCE = "__Host-quorum_visitor"
 slots = BoundedSemaphore(3)
 
 
@@ -94,7 +97,7 @@ class Choice(Body):
 
 
 def session(request):
-    value = request.cookies.get(COOKIE, "")
+    value = request.cookies.get(getattr(request.app.state, "cookie", COOKIE), "")
     if len(value) != 43:
         raise HTTPException(401, "Sign in again.")
     return digest(value)
@@ -114,15 +117,25 @@ def authenticated(request, role=None):
         raise HTTPException(401, "Sign in again.") from None
 
 
-def install(app, url, site, demo):
-    mode = "demo" if demo else "reader"
+def install(app, url, site, demo, public=False):
+    mode = "public" if public else "demo" if demo else "reader"
+    cookie = PUBLIC_COOKIE if public else COOKIE
+    app.state.cookie = cookie
     app.state.connection = (url, site, mode)
 
     def issue(response, token, previous):
         if previous:
             with reader(url, site, mode) as db:
                 db.execute("SELECT quorum_api.logout(%s)", (digest(previous),))
-        response.set_cookie(COOKIE, token, httponly=True, samesite="strict", path="/")
+        response.set_cookie(
+            cookie,
+            token,
+            secure=public,
+            max_age=1200 if public else None,
+            httponly=True,
+            samesite="strict",
+            path="/",
+        )
         return {"status": "signed in"}
 
     @app.get("/session")
@@ -131,13 +144,22 @@ def install(app, url, site, demo):
 
     @app.get("/config")
     def config():
-        return {"demo": demo}
+        return (
+            {"demo": True, "public": True, "invented": True}
+            if public
+            else {"demo": demo}
+        )
 
     @app.post("/logout")
     def logout(request: Request, response: Response):
         with reader(url, site, mode) as db:
             db.execute("SELECT quorum_api.logout(%s)", (session(request),))
-        response.delete_cookie(COOKIE)
+        response.delete_cookie(
+            cookie,
+            secure=public,
+            httponly=public,
+            samesite="strict" if public else "lax",
+        )
         return {"status": "signed out"}
 
     @app.get("/admin/members")
@@ -154,8 +176,28 @@ def install(app, url, site, demo):
         def enter(body: Choice, request: Request, response: Response):
             token = secrets.token_urlsafe(32)
             with reader(url, site, mode) as db:
-                db.execute("SELECT quorum_api.demo(%s,%s)", (body.role, digest(token)))
-            return issue(response, token, request.cookies.get(COOKIE))
+                if public:
+                    visitor = request.cookies.get(ALLOWANCE, "")
+                    if not re.fullmatch(r"[A-Za-z0-9_-]{43}", visitor):
+                        visitor = secrets.token_urlsafe(32)
+                    db.execute(
+                        "SELECT quorum_api.visit(%s,%s,%s)",
+                        (body.role, digest(token), digest(visitor)),
+                    )
+                    response.set_cookie(
+                        ALLOWANCE,
+                        visitor,
+                        secure=True,
+                        httponly=True,
+                        samesite="strict",
+                        path="/",
+                        max_age=2592000,
+                    )
+                else:
+                    db.execute(
+                        "SELECT quorum_api.demo(%s,%s)", (body.role, digest(token))
+                    )
+            return issue(response, token, request.cookies.get(cookie))
 
         return
 

@@ -213,6 +213,12 @@ BEGIN
             outcome := 'small_combination';
             reference_id := NULL;
         END IF;
+        IF outcome='released' AND session_user::text LIKE 'quorum_demo_public_%' THEN
+            IF NOT quorum_private.whole_families(site,ids) THEN
+                outcome := 'protected_group';
+                reference_id := NULL;
+            END IF;
+        END IF;
         IF outcome='released' AND reference_id IS NULL THEN
             INSERT INTO quorum_private.releases(hospital,members) VALUES(site,ids) RETURNING id INTO reference_id;
         END IF;

@@ -12,13 +12,13 @@ from psycopg import sql
 from psycopg.types.json import Jsonb
 
 from .access import GRANTS, login
-from .invented import SIZE, generate
+from .invented import SIZE, generate, groups
 from .load import load
 from .plan import BRIEF, Plan
 from .store import connect, fingerprint, home, migrate, secret
 
 SITE = UUID("24949ae8-cd10-4458-b72b-6fd8ed53e14c")
-MARKER = "invented-v1"
+MARKER = "invented-v2"
 
 
 def threshold(value):
@@ -33,22 +33,6 @@ QUESTIONS = {
     "near": ("What if the same question uses 5.8% instead?", threshold("5.8")),
     "rare": ("What if the same question uses 9% instead?", threshold("9")),
     "unsupported": ("What was the average HbA1c after starting metformin?", None),
-    "pressure": (
-        "How many people with hypertension were prescribed lisinopril?",
-        {"all": [{"diagnosis": "59621000"}, {"drug": "lisinopril"}]},
-    ),
-    "lung": (
-        "How many people had an asthma diagnosis?",
-        {"all": [{"diagnosis": "195967001"}]},
-    ),
-    "visits": (
-        "How many people had HbA1c tests on at least two different days?",
-        {"all": [{"lab": "4548-4", "min_count": 2, "distinct_days": True}]},
-    ),
-    "insulin": (
-        "How many adults started insulin?",
-        {"anchor": {"drug": "insulin"}, "min_age": 18},
-    ),
 }
 EXPECTED = {"standard": "released", "near": "small_difference", "rare": "below_minimum"}
 
@@ -67,12 +51,30 @@ def validate_environment():
 
 
 def publish(db):
+    patients = dict(
+        db.execute(
+            "SELECT position,patient FROM quorum_private.records WHERE hospital=%s AND source='patients'",
+            (SITE,),
+        )
+    )
     db.execute("SET LOCAL search_path=pg_catalog,pg_temp")
-    db.execute(Path(__file__).with_name("exhibit.sql").read_text())
+    for name in (
+        "questions.sql",
+        "accounts.sql",
+        "drafts.sql",
+        "ai.sql",
+        "exhibit.sql",
+    ):
+        db.execute(Path(__file__).with_name(name).read_text())
+    db.execute("DELETE FROM quorum_private.cells")
+    with db.cursor().copy("COPY quorum_private.cells FROM STDIN") as stream:
+        for block, indices in groups():
+            for index in indices:
+                stream.write_row((SITE, patients[index + 1], block))
     role = login(SITE, "public")
     ident = sql.Identifier(role)
     if not db.execute(
-        "SELECT FROM quorum_private.readers WHERE login=%s AND hospital=%s",
+        "SELECT 1 FROM quorum_private.readers WHERE login=%s AND hospital=%s",
         (role, SITE),
     ).fetchone():
         db.execute(sql.SQL("CREATE ROLE {} LOGIN NOINHERIT").format(ident))
@@ -83,9 +85,8 @@ def publish(db):
             sql.SQL("ALTER ROLE {} NOLOGIN").format(sql.Identifier(login(SITE, mode)))
         )
     db.execute(
-        "UPDATE quorum_private.ai_policy SET chosen=NULL WHERE hospital=%s", (SITE,)
+        "UPDATE quorum_private.ai_policy SET draft_hours=1,sent_hours=1 WHERE demo"
     )
-    db.execute("DELETE FROM quorum_private.ai_connections WHERE hospital=%s", (SITE,))
     db.execute(
         sql.SQL("REVOKE ALL ON ALL FUNCTIONS IN SCHEMA quorum_api FROM {}").format(
             ident
@@ -98,28 +99,23 @@ def publish(db):
                 sql.SQL(signature), ident
             )
         )
-    db.execute("DELETE FROM quorum_private.exhibit")
-    for name, (_, plan) in QUESTIONS.items():
-        if plan is None:
-            continue
-        payload = Jsonb(Plan.parse(plan).payload())
-        result = db.execute(
-            "SELECT quorum_private.decide(%s,%s,'load')", (SITE, payload)
-        ).fetchone()[0]
-        reason = db.execute(
-            "SELECT reason FROM quorum_private.decisions WHERE hospital=%s ORDER BY seq DESC LIMIT 1",
-            (SITE,),
-        ).fetchone()[0]
-        if (
-            reason != EXPECTED.get(name, "released")
-            or result["status"] == "unavailable"
-        ):
-            raise ValueError("unexpected exhibition outcome")
-        db.execute(
-            """INSERT INTO quorum_private.exhibit
-               SELECT hospital,%s,%s,%s,%s,snapshot_digest FROM quorum_private.sites WHERE hospital=%s""",
-            (name, payload, Jsonb(result), reason, SITE),
-        )
+    if not db.execute(
+        """SELECT 1 FROM quorum_private.decisions WHERE source='load' AND reason='small_difference'"""
+    ).fetchone():
+        for name in ("near", "rare"):
+            payload = Jsonb(Plan.parse(QUESTIONS[name][1]).payload())
+            db.execute("SELECT quorum_private.decide(%s,%s,'load')", (SITE, payload))
+            reason = db.execute(
+                "SELECT reason FROM quorum_private.decisions WHERE hospital=%s ORDER BY seq DESC LIMIT 1",
+                (SITE,),
+            ).fetchone()[0]
+            if reason != EXPECTED[name]:
+                raise ValueError("unexpected example outcome")
+    if db.execute("""SELECT 1 FROM (
+        SELECT hospital,members FROM quorum_private.releases
+        UNION ALL SELECT hospital,members FROM quorum_private.background
+    ) g WHERE NOT quorum_private.whole_families(hospital,members)""").fetchone():
+        raise ValueError("unsafe public history")
 
 
 def prepare():
@@ -158,8 +154,8 @@ def prepare():
         if (
             not fresh
             and not db.execute(
-                "SELECT FROM quorum_private.exhibit WHERE hospital=%s AND snapshot=%s",
-                (SITE, saved[0][2]),
+                "SELECT 1 FROM quorum_private.decisions WHERE source='load' AND reason='released' AND snapshot=%s",
+                (saved[0][2],),
             ).fetchone()
         ):
             raise ValueError("unrecognized projection")
@@ -167,7 +163,6 @@ def prepare():
             "SELECT count(*) FROM quorum_private.records WHERE source='patients'"
         ).fetchone() != (SIZE,):
             raise ValueError("incomplete hospital")
-        db.execute("DELETE FROM quorum_private.sessions")
         publish(db)
     if fresh:
         marker.write_text(stamp)

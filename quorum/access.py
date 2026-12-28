@@ -54,19 +54,8 @@ GRANTS = {
 }
 
 
-# Only installed in a separate generated hospital, with no AI or write grants.
-GRANTS["public"] = (
-    "identity(bytea,text)",
-    "logout(bytea)",
-    "schema_version()",
-    "health()",
-    "members(bytea)",
-    "visit(text,bytea)",
-    "loads(bytea)",
-    "report(bytea,bigint)",
-    "exhibit_count(bytea,text)",
-    "exhibit_review(bytea)",
-)
+# No mutations to accounts, approvals or clinical data in the public demo.
+GRANTS["public"] = COMMON + ("visit(text,bytea,bytea)", "allowance(bytea)")
 
 
 def login(site, mode="reader"):

@@ -143,10 +143,12 @@ class PublicCompression(GZipMiddleware):
             await self.app(scope, receive, send)
 
 
-def application(site, url, port, demo=False):
+def application(site, url, port, demo=False, *, public_host=None):
+    public = public_host is not None
     app = FastAPI(
         title="Quorum · synthetic research counts",
         version="1.0",
+        openapi_url=None if public else "/openapi.json",
         docs_url=None,
         redoc_url=None,
         description="Search the reviewed vocabulary, then POST a plan. Results count distinct people. All dates are calendar days. Exclusion means no matching event on record.",
@@ -182,7 +184,7 @@ def application(site, url, port, demo=False):
         tokens.append(token)
         return (await asyncio.shield(task))[index]
 
-    install(app, url, site, demo)
+    install(app, url, site, demo, public)
     install_manager(app, demo)
     install_ai(app, demo)
     install_drafts(app)
@@ -248,8 +250,12 @@ def application(site, url, port, demo=False):
         headers = request.headers
         host = headers.get("host", "")
         invalid = (
-            host not in {f"127.0.0.1:{port}", f"localhost:{port}"}
-            or headers.get("origin", f"http://{host}") != f"http://{host}"
+            False
+            if public
+            else (
+                host not in {f"127.0.0.1:{port}", f"localhost:{port}"}
+                or headers.get("origin", f"http://{host}") != f"http://{host}"
+            )
         )
         if request.method == "POST":
             size = headers.get("content-length", "")
@@ -371,10 +377,14 @@ def application(site, url, port, demo=False):
     static = files("quorum") / "static"
     app.mount("/assets", StaticFiles(directory=static / "assets"), name="assets")
 
-    @app.get("/", include_in_schema=False)
+    @app.get("/app" if public else "/", include_in_schema=False)
     def product():
         html = (static / "index.html").read_text()
-        if demo:
+        if public:
+            html = html.replace(
+                '<html lang="en">', '<html lang="en" data-demo data-public>'
+            )
+        elif demo:
             html = html.replace('<html lang="en">', '<html lang="en" data-demo>')
         return HTMLResponse(
             html,
@@ -391,6 +401,10 @@ def application(site, url, port, demo=False):
     def credits():
         return FileResponse(static / "third-party-notices.txt")
 
+    if public:
+        from .public import protect_public
+
+        protect_public(app, public_host)
     return app
 
 

@@ -1,16 +1,22 @@
 """The public visitor database is separate from every operator-loaded site."""
 
+import asyncio
 import csv
 import secrets
+from concurrent.futures import ThreadPoolExecutor
 
+import httpx
 import psycopg
 import pytest
 
 from quorum.access import reader, reader_url
+from quorum.api import application
 from quorum.check import reference
-from quorum.exhibit import QUESTIONS, SITE, prepare
+from quorum.exhibit import SITE, prepare
 from quorum.invented import SIZE, generate
+from quorum.plan import BRIEF
 from quorum.store import connect
+from tests.test_planner import ASK
 
 
 @pytest.fixture(scope="module")
@@ -38,7 +44,7 @@ def test_generated_alone(tmp_path):
         rows = list(csv.DictReader(f))
         assert len({row["Id"] for row in rows}) == len(rows) == SIZE
         assert all(not row["SSN"] and not row["FIRST"] for row in rows)
-    assert reference(a) == 201
+    assert reference(a) == 241
     with pytest.raises(FileExistsError):
         generate(a)
 
@@ -54,41 +60,22 @@ def test_foreign_home_fails_closed(tmp_path, monkeypatch):
         prepare()
 
 
-def test_grants_and_frozen_history(exhibition):
+def test_visitor_grants(exhibition):
     ticket = secrets.token_bytes(32)
-    with connect() as db:
-        before = db.execute("SELECT count(*) FROM quorum_private.decisions").fetchone()
-        assert db.execute(
-            "SELECT count(*) FROM quorum_private.ai_policy WHERE chosen IS NOT NULL"
-        ).fetchone() == (0,)
     with reader(exhibition, SITE, "public") as db:
-        db.execute("SELECT quorum_api.visit('researcher',%s)", (ticket,))
-        for key, (_, plan) in reversed(QUESTIONS.items()):
-            if not plan:
-                continue
-            result = db.execute(
-                "SELECT quorum_api.exhibit_count(%s,%s)", (ticket, key)
-            ).fetchone()[0]
-            if key in ("near", "rare"):
-                assert (
-                    set(result) == {"reason", "status"}
-                    and result["status"] == "refused"
-                )
-            else:
-                assert result["count"] == result["recount"] >= 10
+        db.execute("SELECT quorum_api.visit('researcher',%s,%s)", (ticket, ticket))
         for signature in (
-            "ask_batch(bytea[],jsonb)",
-            "new_draft(bytea,text,bigint)",
             "review(bytea,bigint,integer,boolean)",
             "block(bytea,text,boolean)",
-            "logbook(bytea,boolean,bigint)",
+            "demo(text,bytea)",
+            "invite(bytea,text,text,bytea)",
         ):
             assert db.execute(
                 "SELECT has_function_privilege(%s,'EXECUTE')",
                 ("quorum_api." + signature,),
             ).fetchone() == (False,)
     for statement in (
-        "SELECT quorum_api.exhibit_review(%s)",
+        "SELECT quorum_api.members(%s)",
         "SELECT * FROM quorum_private.records WHERE %s IS NOT NULL",
     ):
         with (
@@ -96,11 +83,212 @@ def test_grants_and_frozen_history(exhibition):
             pytest.raises(psycopg.errors.InsufficientPrivilege),
         ):
             db.execute(statement, (ticket,))
-    with connect() as db:
-        assert (
-            db.execute("SELECT count(*) FROM quorum_private.decisions").fetchone()
-            == before
-        )
+
+
+def test_initialize_twice_preserves_ledger(exhibition):
+    def saved():
+        with connect() as db:
+            return db.execute(
+                "SELECT id, members FROM quorum_private.releases ORDER BY id"
+            ).fetchall()
+
+    before = saved()
+    prepare()
+    assert before and saved() == before
+
+
+def client(app, peer="127.0.0.1"):
+    return httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="https://tour.test",
+        headers={
+            "origin": "https://tour.test",
+            "x-forwarded-proto": "https",
+            "x-quorum-peer": peer,
+        },
+    )
+
+
+async def role(c, name="researcher"):
+    r = await c.post("/demo", json={"role": name})
+    assert r.status_code == 200
+    assert all(
+        "Secure" in value and "HttpOnly" in value and "SameSite=strict" in value
+        for value in r.headers.get_list("set-cookie")
+    )
+    return r
+
+
+def test_sessions_real_plans_and_history(exhibition):
+    app = application(SITE, exhibition, 0, True, public_host="tour.test")
+
+    async def race():
+        async with client(app) as a, client(app) as b:
+            await role(a)
+            await role(b)
+            plans = [
+                BRIEF,
+                {"sex": "F"},
+                {"all": [{"drug": "albuterol"}]},
+                {
+                    "anchor": {"drug": "lisinopril"},
+                    "all": [
+                        {
+                            "lab": "8480-6",
+                            "unit": "mm[Hg]",
+                            "op": "<",
+                            "value": "140",
+                            "when": "after",
+                            "first": True,
+                        }
+                    ],
+                },
+                {
+                    "all": [
+                        {"diagnosis": "195967001", "exclude": True},
+                        {"drug": "lisinopril"},
+                    ]
+                },
+            ]
+            first = [(await a.post("/questions", json=p)).json() for p in plans]
+            assert first[0]["count"] == 241 and all(
+                x["status"] == "released" for x in first
+            )
+            assert (await b.get("/history")).json()["items"] == []
+            near = dict(
+                BRIEF, all=[BRIEF["all"][0], dict(BRIEF["all"][1], value="5.8")]
+            )
+            assert (await b.post("/questions", json=near)).json()["status"] == "refused"
+            second = [
+                (await b.post("/questions", json=p)).json() for p in reversed(plans)
+            ]
+            assert first == list(reversed(second))
+            assert len((await a.get("/history")).json()["items"]) == len(plans)
+            await role(b, "officer")
+            assert (await b.post("/questions", json=BRIEF)).status_code == 403
+            decisions = (await b.get("/decisions")).json()["items"]
+            assert {x["status"] for x in decisions} == {
+                "released",
+                "below_minimum",
+                "small_difference",
+            }
+            assert all(x["who"] == "Data import" for x in decisions)
+            await role(a, "admin")
+            assert len((await a.get("/admin/members")).json()) == 4
+            assert (await a.post("/admin/invite", json={})).status_code == 404
+            assert (await a.get("/health")).status_code == 403
+            assert (await a.get("/docs")).status_code == 403
+            for h in (
+                {"Origin": "https://other.test"},
+                {"Host": "other.test"},
+                {"x-forwarded-proto": "http"},
+                {"Sec-Fetch-Site": "cross-site"},
+            ):
+                assert (
+                    await a.post("/demo", json={"role": "manager"}, headers=h)
+                ).status_code == 403
+            assert (
+                await a.post(
+                    "/questions",
+                    content=b'{"sex":"M","sex":"F"}',
+                    headers={"content-type": "application/json"},
+                )
+            ).status_code == 422
+
+    asyncio.run(race())
+
+
+def test_visitor_quota_is_transactional(exhibition):
+    browser = secrets.token_bytes(32)
+    sessions = [secrets.token_bytes(32) for _ in range(3)]
+    with reader(exhibition, SITE, "public") as db:
+        for token in sessions:
+            db.execute("SELECT quorum_api.visit('researcher',%s,%s)", (token, browser))
+        version = db.execute(
+            "SELECT quorum_api.ai_status(%s)->>'version'", (sessions[0],)
+        ).fetchone()[0]
+
+    def draft(i):
+        with reader(exhibition, SITE, "public") as db:
+            return db.execute(
+                "SELECT quorum_api.new_draft(%s,'Count people with asthma',%s)",
+                (sessions[i % 3], int(version)),
+            ).fetchone()[0]
+
+    with ThreadPoolExecutor(8) as pool:
+        assert sum(x is not None for x in pool.map(draft, range(40))) == 30
+    with reader(exhibition, SITE, "public") as db:
         assert db.execute(
-            "SELECT count(*) FROM quorum_private.ai_spend"
-        ).fetchone() == (0,)
+            "SELECT quorum_api.allowance(%s)", (sessions[2],)
+        ).fetchone() == ("visitor_limit",)
+
+
+def test_public_dispatch_and_daily_ceiling(exhibition, monkeypatch):
+    app = application(SITE, exhibition, 0, True, public_host="tour.test")
+    monkeypatch.setenv("OPENAI_API_KEY", "simulation")
+    sent = []
+
+    async def respond(req):
+        sent.append(req.url.host)
+        if len(sent) > 1:
+            raise httpx.ReadTimeout("simulated timeout")
+        return httpx.Response(200, json=ASK)
+
+    real = httpx.AsyncClient
+
+    async def run():
+        async with client(app) as a, client(app) as b:
+            await role(a)
+            await role(b)
+            monkeypatch.setattr(
+                httpx,
+                "AsyncClient",
+                lambda **kw: real(transport=httpx.MockTransport(respond), **kw),
+            )
+
+            async def begin(user):
+                return (
+                    await user.post(
+                        "/drafts",
+                        json={"question": "Count patients with hypertension"},
+                    )
+                ).json()
+
+            d = await begin(a)
+            url = "/drafts/" + d["id"] + "/step"
+            assert (await b.post(url, json={"revision": 0})).json()[
+                "state"
+            ] == "gave_up"
+            step = (await a.post(url, json={"revision": 0})).json()
+            assert step["state"] == "needs_answer" and sent == ["api.openai.com"]
+            assert (await b.get("/ai/activity")).json() == []
+            await role(b, "officer")
+            assert (await b.get("/ai/activity")).json() == []
+            await role(b)
+            pending = [await begin(c) for c in (a, b)]
+            # Simulate a near-exhausted day. Leave capacity for one reservation.
+            with connect() as db:
+                db.execute(
+                    "INSERT INTO quorum_private.ai_spend(draft,revision,micros) SELECT %s,i,6000 FROM generate_series(1001,1165) i",
+                    (d["id"],),
+                )
+            try:
+                await asyncio.gather(
+                    *(
+                        user.post(
+                            "/drafts/" + item["id"] + "/step", json={"revision": 0}
+                        )
+                        for user, item in zip((a, b), pending, strict=True)
+                    )
+                )
+                assert len(sent) == 2
+                assert (await begin(b))["reason"] == "daily_limit"
+                assert (await b.post("/questions", json=BRIEF)).json()["count"] == 241
+            finally:
+                with connect() as db:
+                    db.execute(
+                        "DELETE FROM quorum_private.ai_spend WHERE draft=%s AND revision>1000",
+                        (d["id"],),
+                    )
+
+    asyncio.run(run())

@@ -246,10 +246,12 @@ BEGIN
         LEFT JOIN quorum_private.accounts owner ON owner.id=earlier.actor AND owner.hospital=a.hospital
         WHERE audit AND d.reason='small_difference' AND earlier.hospital=a.hospital
           AND earlier.release_id=d.release_id AND earlier.reason='released' AND earlier.seq<d.seq
+          AND (session_user::text NOT LIKE 'quorum_demo_public_%' OR earlier.source='load')
           AND (NOT a.demo OR owner.demo OR earlier.source='load')
         ORDER BY earlier.seq DESC LIMIT 1
     ) prior ON true
     WHERE d.hospital=a.hospital AND (d.seq<before_id OR before_id IS NULL)
+      AND (session_user::text NOT LIKE 'quorum_demo_public_%' OR NOT audit OR d.source='load')
       AND (CASE WHEN audit THEN NOT a.demo OR u.demo OR d.source='load' ELSE d.actor=a.id END)
     ORDER BY d.seq DESC LIMIT 50;
 END $$;

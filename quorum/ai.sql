@@ -117,6 +117,9 @@ BEGIN
  JOIN quorum_private.drafts d ON d.id=x.draft
  WHERE p.hospital=a.hospital AND p.demo=a.demo AND x.actor=a.id AND x.seq=n AND x.outcome='unconfirmed'
  AND p.version=d.policy_version AND p.chosen=x.destination->>'service' AND x.body IS NOT NULL
+ AND (session_user::text NOT LIKE 'quorum_demo_public_%' OR EXISTS (
+   SELECT FROM quorum_private.ai_spend s WHERE s.draft=d.id AND s.revision=d.revision
+     AND s.charged=(clock_timestamp() AT TIME ZONE 'UTC')::date AND s.micros=6000))
  AND d.pending AND d.revision=x.revision AND d.deadline>clock_timestamp() AND d.expires>clock_timestamp()
  AND (NOT a.demo OR x.visitor=t) FOR SHARE OF p,d;
  IF NOT FOUND THEN RETURN false; END IF;
@@ -144,6 +147,7 @@ BEGIN
  'available',x.body IS NOT NULL AND x.expires>clock_timestamp() AND (NOT a.demo OR x.visitor=t)) item
  FROM quorum_private.ai_activity x JOIN quorum_private.accounts u ON u.id=x.actor
  WHERE x.hospital=a.hospital AND x.demo=a.demo AND (prior IS NULL OR x.seq<prior)
+ AND (session_user::text NOT LIKE 'quorum_demo_public_%' OR x.visitor=t)
  AND (a.role='officer' OR (x.actor=a.id AND (NOT a.demo OR x.visitor=t)))
  ORDER BY x.seq DESC LIMIT 40) q),'[]'::jsonb);
 END $$;

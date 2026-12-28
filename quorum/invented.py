@@ -11,9 +11,19 @@ from .clean import HEADERS
 SIZE = 2000
 
 
+def groups():
+    # Sixteen sets of ten pathways, each covering 10 to 15 people.
+    sizes = (12, 10, 13, 15, 11, 14, 10, 15, 12, 13)
+    first = 0
+    for block in range(160):
+        end = first + sizes[block % len(sizes)]
+        yield block, range(first, end)
+        first = end
+    assert first == SIZE
+
+
 def generate(folder: Path):
     folder.mkdir(parents=True, exist_ok=True)
-    rng = random.Random(742661)
     with ExitStack() as stack:
         writers = {}
         for name, fields in HEADERS.items():
@@ -24,15 +34,22 @@ def generate(folder: Path):
                 stream, fieldnames=fields.split(), lineterminator="\n"
             )
             writers[name].writeheader()
-        for number in range(SIZE):
-            history(writers, rng, number)
+        for block, people in groups():
+            for index, number in enumerate(people):
+                history(writers, random.Random(745661 + block), number, block, index)
 
 
-def history(writers, rng, number):
+def history(writers, rng, number, block, index):
     person = f"fiction-{number:04d}"
     start = date(2019, 1, 1) + timedelta(days=rng.randrange(1200))
     age = rng.randrange(12, 84)
     born = date(start.year - age, 1, 1) + timedelta(days=rng.randrange(365))
+    if block == 0:
+        born = date(1965, 3, 10)
+    # Distinct birthdays and encounters. Preserve relative calendar windows.
+    displacement = timedelta(days=7 * index)
+    born += displacement
+    start += displacement
     writers["patients"].writerow(
         {"Id": person, "BIRTHDATE": born, "GENDER": rng.choice("FM")}
     )
@@ -67,6 +84,8 @@ def history(writers, rng, number):
     lipid = rng.randrange(100) < (age // 3 + 12 * diabetic)
     metformin = diabetic and rng.random() < 0.74
     insulin = diabetic and rng.random() < 0.24
+    if block == 0:
+        diabetic = metformin = True
     if diabetic:
         condition("44054006", "Diabetes")
     elif bmi > 290 and rng.random() < 0.38:
@@ -97,8 +116,10 @@ def history(writers, rng, number):
     base = rng.randint(64, 93) if diabetic else rng.randint(42, 59)
     visits = rng.randint(2, 5) if diabetic else rng.randint(1, 3)
     # Some people have no follow-up in this hospital.
-    if diabetic and number % 8 == 0:
+    if diabetic and block % 8 == 0:
         visits = 1
+    if block == 0:
+        visits = 2
     for visit in range(visits):
         day = start + timedelta(days=visit * 100 + rng.randint(0, 14) if visit else 0)
         systolic = (
@@ -114,6 +135,9 @@ def history(writers, rng, number):
                 + rng.randint(-4, 4)
                 - min(visit, 2) * (4 * metformin + 2 * insulin)
             )
+            if block == 0 and visit:
+                # A few borderline readings and outliers exercise both refusal rules.
+                value = 58 if index < 3 else 103 if index < 5 else 65
             lab(day, "4548-4", "HbA1c", value / 10, "%")
             lab(day, "2339-0", "Glucose", value * 2 + rng.randint(-8, 10), "mg/dL")
         if lipid or rng.random() < 0.21:
@@ -126,12 +150,12 @@ def history(writers, rng, number):
             )
 
     # Deliberate unit anomalies, duplicate rows and missing measurements.
-    if number % 11 == 0:
+    if block % 11 == 0:
         lab(start, "1751-7", "Albumin", 4.3, "g/dL")
         lab(start, "10834-0", "Globulin", 2.9, "g/L")
         lab(start, "2885-2", "Protein", 72, "g/dL")
-    if number % 37 == 0:
+    if block % 37 == 0:
         for _ in range(2):
             lab(start, "4548-4", "HbA1c", 6.4, "kg")
-    if number % 53 == 0:
+    if block % 53 == 0:
         lab(start, "2093-3", "Cholesterol", "", "mg/dL")

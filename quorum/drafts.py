@@ -85,6 +85,10 @@ def install_drafts(app):
             return {**FALLBACK, "reason": "offline"}
         if body.version is not None and body.version != policy["version"]:
             return {**FALLBACK, "reason": "changed"}
+        if app.state.connection[2] == "public":
+            reason = query(request, "SELECT quorum_api.allowance(%s)")
+            if reason:
+                return {**FALLBACK, "reason": reason}
         inside = route["service"] == "inside"
         question = normalize(body.question)
         if not question or "\0" in question:
@@ -136,6 +140,12 @@ def install_drafts(app):
             question,
             policy["version"],
         )
+        if not which and app.state.connection[2] == "public":
+            return {
+                **FALLBACK,
+                "reason": query(request, "SELECT quorum_api.allowance(%s)")
+                or "changed",
+            }
         return read(which, request) if which else FALLBACK
 
     @app.get("/drafts/{which}")
@@ -203,12 +213,13 @@ def install_drafts(app):
             return FALLBACK
         return row, route, policy["version"], before
 
+    app.state.step_limit = 64 if app.state.connection[2] == "public" else 24
     app.state.steps = 0
 
     @app.post("/drafts/{which}/step")
     async def step(which: UUID, body: Step, request: Request):
         # Reject excess work before claiming a revision or reserving spend.
-        if app.state.steps >= 24:
+        if app.state.steps >= app.state.step_limit:
             raise HTTPException(
                 503,
                 "Draft service busy. Try again shortly.",
