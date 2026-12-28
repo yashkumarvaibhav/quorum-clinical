@@ -80,30 +80,79 @@ WITH requested AS (
 SELECT coalesce(jsonb_agg(notice ORDER BY notice),'[]') FROM notices
 $$;
 
--- A+B-C can isolate a small intersection or remainder even when every
--- pair is far apart. Try each sign placement, including earlier snapshots
--- and public denominators. Bound on sizes is necessary, never sufficient:
--- each affected person contributes at most two to the signed difference.
+-- Fold the parity of member occurrences into 1,280 bits. Each person can
+-- flip only one bit. Collisions can only cause extra exact comparisons.
+-- Use a stable mapping across server upgrades, including for historical rows.
+CREATE OR REPLACE FUNCTION quorum_private.parity(ids uuid[]) RETURNS bit(1280)
+LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS $$
+ SELECT coalesce(bit_xor(set_bit(0::bit(1280),
+      ('x'||left(md5(person::text),7))::bit(28)::int % 1280,1)),0::bit(1280))
+ FROM unnest(ids) person
+$$;
+
+ALTER TABLE quorum_private.releases ADD COLUMN IF NOT EXISTS mask bit(1280)
+    GENERATED ALWAYS AS (quorum_private.parity(members)) STORED;
+ALTER TABLE quorum_private.background ADD COLUMN IF NOT EXISTS mask bit(1280)
+    GENERATED ALWAYS AS (quorum_private.parity(members)) STORED;
+CREATE INDEX IF NOT EXISTS release_sizes ON quorum_private.releases(hospital,cardinality(members));
+CREATE INDEX IF NOT EXISTS known_sizes ON quorum_private.background(hospital,cardinality(members));
+
+-- For A+B-C, a nonzero contribution may have magnitude two. An odd
+-- contribution is necessarily nonzero regardless of the sign placement.
+-- Nine exposed people can disturb at most nine of ten disjoint bands.
+-- Join on the remaining equal band, then verify using the full UUIDs.
 CREATE OR REPLACE FUNCTION quorum_private.small_combination(site uuid, ids uuid[])
 RETURNS boolean LANGUAGE sql STABLE SET jit=off AS $$
-WITH earlier AS MATERIALIZED (
-    SELECT row_number() OVER () seq, members, cardinality(members) n FROM (
-        SELECT members FROM quorum_private.releases WHERE hospital=site
-        UNION
-        SELECT members FROM quorum_private.background WHERE hospital=site
-    ) known WHERE members<>ids
+WITH candidate AS MATERIALIZED (
+    SELECT quorum_private.parity(ids) mask, cardinality(ids) n
+), earlier AS MATERIALIZED (
+    SELECT row_number() OVER () seq, g.members, g.mask, g.mask # c.mask target,
+        cardinality(g.members) n, bit_count(g.mask) ones, bit_count(g.mask # c.mask) needed,
+        -- At least one earlier group must touch the candidate or ten
+        -- contributions survive. Probe directly only on short arrays.
+        CASE WHEN c.n BETWEEN 10 AND 40 AND cardinality(g.members)<=80
+            THEN g.members && ids ELSE true END touches
+    FROM (
+        SELECT members,mask FROM quorum_private.releases WHERE hospital=site
+        UNION ALL
+        SELECT members,mask FROM quorum_private.background WHERE hospital=site
+    ) g CROSS JOIN candidate c
+    WHERE g.mask<>c.mask OR g.members<>ids
+), possible AS MATERIALIZED (
+    SELECT seq,mask,target,n,ones,needed,touches FROM earlier
+    WHERE EXISTS (SELECT FROM (SELECT DISTINCT ones FROM earlier) sizes
+                  WHERE abs(needed-sizes.ones)<=9)
+), pairs AS (
+    SELECT DISTINCT hit.seq first_id,hit.other second_id
+    FROM generate_series(1,1280,128) band
+    CROSS JOIN LATERAL (
+        SELECT x.seq,y.seq other FROM possible x JOIN possible y
+          ON substring(x.target FROM band FOR 128)=substring(y.mask FROM band FOR 128)
+        WHERE x.touches AND (x.seq<y.seq OR (NOT y.touches AND x.seq<>y.seq))
+          AND abs(x.needed-y.ones)<=9 AND abs(y.needed-x.ones)<=9
+          AND (abs(cardinality(ids)-x.n-y.n)<=18 OR abs(cardinality(ids)-abs(x.n-y.n))<=18)
+          AND bit_count(x.target # y.mask)<10
+        OFFSET 0
+    ) hit
 )
 SELECT EXISTS (
-    SELECT FROM earlier a JOIN earlier b ON a.seq<b.seq
-    CROSS JOIN (VALUES (-1,-1),(1,-1),(-1,1)) AS signs(x,y)
-    WHERE abs(cardinality(ids)+x*a.n+y*b.n)<=18
-      AND (SELECT count(*) FROM (
-          SELECT person FROM (
-              SELECT unnest(ids) person,1 weight
-              UNION ALL SELECT unnest(a.members),x
-              UNION ALL SELECT unnest(b.members),y
-          ) contributions GROUP BY person HAVING sum(weight)<>0 LIMIT 10
-      ) exposed) BETWEEN 1 AND 9
+    SELECT FROM pairs p JOIN earlier a ON a.seq=p.first_id JOIN earlier b ON b.seq=p.second_id
+    WHERE a.members<>b.members AND EXISTS (
+        SELECT FROM (
+            SELECT count(*) FILTER (WHERE s<>2*i) minus_i,
+                   count(*) FILTER (WHERE s<>2*j) minus_j,
+                   count(*) FILTER (WHERE s<>2*k) minus_k
+            FROM (
+                SELECT person,count(*) s,count(*) FILTER (WHERE src=1) i,
+                    count(*) FILTER (WHERE src=2) j,count(*) FILTER (WHERE src=3) k
+                FROM (
+                    SELECT unnest(ids) person,1 src
+                    UNION ALL SELECT unnest(a.members),2
+                    UNION ALL SELECT unnest(b.members),3
+                ) contributions GROUP BY person
+            ) weights
+        ) exact WHERE minus_i BETWEEN 1 AND 9 OR minus_j BETWEEN 1 AND 9 OR minus_k BETWEEN 1 AND 9
+    )
 )
 $$;
 
@@ -116,6 +165,7 @@ DECLARE
     ids uuid[] := quorum_private.cohort(site,p);
     n integer := cardinality(ids);
     previous record;
+    signature bit(1280);
     changed integer;
     known text;
     reference_id bigint;
@@ -129,12 +179,14 @@ BEGIN
     ELSIF n<10 THEN
         outcome := 'below_minimum';
     ELSE
+        signature := quorum_private.parity(ids);
         FOR previous IN
             SELECT id,members,description FROM (
-                SELECT id,members,NULL::text description FROM quorum_private.releases WHERE hospital=site
+                SELECT id,members,mask,NULL::text description FROM quorum_private.releases WHERE hospital=site
                 UNION ALL
-                SELECT NULL,members,description FROM quorum_private.background WHERE hospital=site
-            ) candidates WHERE abs(cardinality(members)-n)<10 ORDER BY id,description='All patients' DESC NULLS LAST,description
+                SELECT NULL,members,mask,description FROM quorum_private.background WHERE hospital=site
+            ) candidates WHERE cardinality(members) BETWEEN n-9 AND n+9
+              AND bit_count(mask # signature)<10 ORDER BY id,description='All patients' DESC NULLS LAST,description
         LOOP
             IF previous.members=ids THEN
                 reference_id := coalesce(previous.id,reference_id);

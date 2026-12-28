@@ -62,3 +62,4 @@
 | Whole-question checks, child age follow-up, hospital rewrites and version 3 draft enforcement | planner.py, evidence.py, language.py, phrases.py, screening.py, drafts.py, drafts.sql | test_casual.py, test_previous_filter_checks_cannot_authorize_a_count, test_ai.py | [Casual questions and limits](reports/casual-language.md) |
 | Destination details, local times, retention and approval of corrected wording | Ai.tsx, Workspace.tsx, Planning.tsx, localTime.ts, Logbook.tsx, Manager.tsx, Officer.tsx | tests/browser.py, product.mjs, operations.mjs | [Phone and desktop checks](reports/casual-language.md) |
 | Online replacement, schema upgrades, first-load key race | store.py, load.py, accounts.sql, operations.sql, health.sql | test_first_key, test_during_replacement, test_no_downgrade | Built |
+| Exact historical comparisons after parity filtering | questions.sql | test_signed_support_oracle, test_three_way_subtraction, test_old_population_survives_replacement | Built |
