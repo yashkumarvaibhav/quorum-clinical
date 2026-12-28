@@ -74,7 +74,7 @@ def known(word):
 
 PRODUCTS = {row["term"] for row in REVIEWED if row["kind"] == "product"}
 GROUP = re.compile(
-    r"women|men|people|patients|adults|children|individuals|everyone|anyone|anybody|everybody|those|males?|females?|diabetics|smokers|persons|participants|kids|all|both|many|others|older|younger|any|our|the|each|other|more|fewer|these|such|total|only",
+    r"women|men|ladies|people|patients|adults|children|individuals|everyone|anyone|anybody|everybody|those|males?|females?|diabetics|smokers|persons|participants|kids|all|both|many|others|older|younger|any|our|the|each|other|more|fewer|these|such|total|only",
     re.IGNORECASE,
 )
 ANSWERS = r"yes|no|latest|first|before|after|never|twice|above|below|anytime|percent"
@@ -112,10 +112,10 @@ def isolated_person(line):
     # Test every clause, including punctuation and introductions. Clinical
     # phrases such as "high blood pressure" must be matched as a whole.
     line = re.sub(
-        r"\b(?:please|thanks|only)\b[.!? ]*$", "", line, flags=re.IGNORECASE
+        r"\b(?:please|thanks|only|pls|plz|thx)\b[.!? ]*$", "", line, flags=re.IGNORECASE
     ).strip()
     for match in re.finditer(
-        r"(?:^|[.?!;,]\s*)(?:count |how many |number of )?([a-z]+)(?=\s+(?:with|has|takes|had|took|uses|is|on|was prescribed|was diagnosed|has been|and others|patients?|above|below|over|under)\b|:)",
+        r"(?:^|[.?!;,]\s*)(?:count |how many |number of )?([a-z]+)(?=\s+(?:with|has|takes|had|got|took|uses|is|on|was prescribed|was diagnosed|has been|and others|patients?|above|below|over|under)\b|:)",
         line,
         re.IGNORECASE,
     ):
@@ -141,7 +141,7 @@ def isolated_person(line):
         if suspicious(slot[1], MODIFIERS):
             return True
     tail = re.search(
-        r"(?:[,;:!?-]|(?<!\d)\.|\b(?:for|about|like|besides|including|except|excluding|ask|in|and|or)\s+)\s*([a-z]+)[.?!]*$",
+        r"(?:[,;:!?-]|(?<!\d)\.|\b(?:for|about|like|besides|including|except|excluding|ask|in|and|or|with|on(?! (?:record|file)\b))\s+)\s*([a-z]+)[.?!]*$",
         line,
         re.IGNORECASE,
     )

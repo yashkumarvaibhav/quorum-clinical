@@ -632,3 +632,19 @@ def test_blocked_quantity_cannot_be_confirmed(user, fake):
         "/drafts/" + d["id"] + "/step", {"revision": d["revision"], "confirm": True}
     )
     assert checked == d and len(sent) == 1
+
+
+def test_previous_filter_checks_cannot_authorize_a_count(user, fake):
+    queue, _ = fake
+    queue.append(READY)
+    waiting = step(user, start(user))
+    ready = step(user, waiting, "Type 2 diabetes and above 6 percent")
+    assert ready["state"] == "ready"
+    with connect() as db:
+        db.execute(
+            "UPDATE quorum_private.drafts SET data=jsonb_set(data,'{compiled}','2') WHERE id=%s",
+            (ready["id"],),
+        )
+    assert user.call("/drafts/" + ready["id"])["reason"] == "expired"
+    user.call("/questions?draft=" + ready["id"], ready["plan"], 409)
+    assert user.call("/history")["items"] == []

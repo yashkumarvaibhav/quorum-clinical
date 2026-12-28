@@ -2,14 +2,14 @@
 
 import re
 
-from .evidence import MENTION, NAMES, REVIEWED
+from .evidence import EQUIVALENT_WINDOW, MENTION, NAMES, REVIEWED
 from .phrases import render
 from .quantities import UNIT
 
 # Function words, ordinary count vocabulary and explicit qualifiers. A clinical
 # name is authorized as a whole phrase, never as its individual component words.
 VOCABULARY = """
-please wondering just trying could tell us give provide show need want looking search tally
+children please wondering just trying could tell us give provide show need want looking search tally
 head headcount how many patients people individuals got received episodes study someone anyone times
 total count number person patient group listed booking overall population quick curious what's
 how's me stats pull exactly find calculate determine know has found charts records notes
@@ -171,6 +171,14 @@ def tokens(text):
         yield (
             token,
             token.lower() in WORDS
+            # Only a connector between two written intervals. Never
+            # authorize an isolated surname as a new function word.
+            or (
+                token.lower() == "so"
+                and any(
+                    m.end(1) <= i < m.start(2) for m in EQUIVALENT_WINDOW.finditer(text)
+                )
+            )
             or (token[0].isdigit() and quantitative(text, i, m.end()))
             or not token[0].isalnum(),
         )
@@ -204,6 +212,34 @@ def one_edit(left, right):
     )
 
 
+# These group and event words can be proposed for a typo. A one-edit
+# match never grants permission to send the original spelling.
+EDIT_WORDS = [
+    "patients",
+    "patient",
+    "people",
+    "individuals",
+    "persons",
+    "participants",
+    "pacientes",
+    "personas",
+    "personnes",
+    "patientes",
+    "patienten",
+    "menschen",
+    "mareezon",
+    "prescriptions",
+    "prescription",
+    "diagnosis",
+    "diagnoses",
+    "diagnosticados",
+    "diagnostiqués",
+    "diagnóstico",
+    "prescribed",
+    "taking",
+]
+
+
 def suggestion(text):
     spans = list(unknown_spans(text))
     if len(spans) != 1:
@@ -217,6 +253,11 @@ def suggestion(text):
         for name, term in NAMES.items()
         if len(name) >= 4 and name.isalpha() and one_edit(word, name)
     }
+    if not terms and len(word) >= 6:
+        matches = {candidate for candidate in EDIT_WORDS if one_edit(word, candidate)}
+        if len(matches) == 1:
+            replacement = matches.pop()
+            return replacement, text[:start] + replacement + text[end:]
     if len(terms) != 1:
         return None
     term = terms.pop()
@@ -279,13 +320,39 @@ def alternative(text, reply=False):
     from .screening import normalize, screen
 
     proposed = REWRITE.sub(lambda m: REWORDS[m[0].lower()], text)
+    # "btw" also means "by the way". Offer a rewrite only in a
+    # two-number range, and never send the shorthand on that basis.
+    proposed = re.sub(
+        r"\bbtw(?= \d+(?:\.\d+)? and \d+(?:\.\d+)?\b)",
+        "between",
+        proposed,
+        flags=re.IGNORECASE,
+    )
     typo = suggestion(proposed)
     if typo:
         proposed = typo[1]
     if proposed != text and screen(proposed, reply=reply):
         return proposed, False
     spans = list(unknown_spans(proposed))
-    if not spans or any(not proposed[a:b].isalpha() for a, b in spans):
+    # Only optional courtesy words may be removed. Never truncate a
+    # reply to a known prefix and silently lose the rest of its criteria.
+    if not spans or any(
+        proposed[a:b].lower()
+        not in {
+            "kindly",
+            "pls",
+            "plss",
+            "pleasee",
+            "thx",
+            "thankyou",
+            "cheers",
+            "hey",
+            "hello",
+            "plsss",
+            "quickly",
+        }
+        for a, b in spans
+    ):
         return None
     # Never suggest dropping a word from inside a criterion. An unknown
     # modifier could mean "latest", an exclusion or a different comparison.
@@ -295,7 +362,7 @@ def alternative(text, reply=False):
         proposed = proposed[:a] + proposed[b:]
     proposed = normalize(re.sub(r"\s+([,.?!])", r"\1", proposed))
     if not (reply or MENTION.search(proposed)) or re.search(
-        r"\b(?:or|and|with|without|except|for|on|than|over|under|above|below|no|not|after|before|at|in|by|of)\W*$",
+        r"\b(?:a|an|the|their|first|last|latest|to|within|from|and|or|with|without|except|for|on|than|over|under|above|below|no|not|after|before|at|in|by|of)\W*$",
         proposed,
         re.IGNORECASE,
     ):

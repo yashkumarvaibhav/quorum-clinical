@@ -39,7 +39,9 @@ def view(which, row):
     if not row:
         return FALLBACK
     data = row["data"]
-    if row["state"] == "ready" and data.get("compiled") != 2:
+    if row["state"] == "ready" and data.get("compiled") != 3:
+        return {**FALLBACK, "reason": "expired"}
+    if "pending_confirmation" in data and data.get("review_version") != 3:
         return {**FALLBACK, "reason": "expired"}
     result = {k: row[k] for k in ("revision", "state", "pending")}
     result.update(id=which, steps=data["steps"])
@@ -50,6 +52,8 @@ def view(which, row):
             prompt=data["prompt"],
             choices=data.get("choices", []),
             revise=data.get("revise", False),
+            choice_only="pending_wording" in data
+            or "Any recorded prescription" in data.get("choices", []),
             conflicts=data.get("conflicts", []),
         )
     if data.get("confirmed"):

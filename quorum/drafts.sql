@@ -36,6 +36,9 @@ CREATE TABLE IF NOT EXISTS quorum_private.ai_spend (
 ALTER TABLE quorum_private.drafts ADD COLUMN IF NOT EXISTS created timestamptz;
 ALTER TABLE quorum_private.drafts ADD COLUMN IF NOT EXISTS expires timestamptz;
 ALTER TABLE quorum_private.drafts ADD COLUMN IF NOT EXISTS policy_version bigint;
+-- Old approvals and confirmation screens cannot satisfy the new evidence checks.
+CREATE OR REPLACE FUNCTION quorum_api.draft_format() RETURNS integer
+LANGUAGE sql IMMUTABLE AS $$ SELECT 3 $$;
 -- Old drafts cannot demonstrate a matching approval. Retain only quota metadata.
 UPDATE quorum_private.drafts SET used=true,data='{}',pending=false WHERE policy_version IS NULL AND NOT used;
 DROP FUNCTION IF EXISTS quorum_api.new_draft(bytea,text);
@@ -136,7 +139,7 @@ DECLARE a quorum_private.accounts := quorum_private.authorize(token,'researcher'
 BEGIN
     UPDATE quorum_private.drafts SET used=true,data='{}'::jsonb
         WHERE id=which AND hospital=a.hospital AND owner=a.id AND (NOT a.demo OR demo_session=token) AND state='ready'
-          AND data->>'compiled'='2' AND data->'plan'=submitted AND NOT pending
+          AND (data->>'compiled')=quorum_api.draft_format()::text AND data->'plan'=submitted AND NOT pending
           AND NOT used AND expires>clock_timestamp() AND NOT evaluation;
     RETURN FOUND;
 END $$;

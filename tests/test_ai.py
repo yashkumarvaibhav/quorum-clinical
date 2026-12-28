@@ -152,6 +152,8 @@ def test_audit_access_and_deletion(team, wire):
     waiting = step(user, d)
     assert waiting["state"] == "needs_answer"
     correction = step(user, waiting, "Latest only zentivo")
+    assert not correction["choices"] and len(wire) == 1
+    correction = step(user, waiting, "Latest only pleasee")
     assert correction["choices"] == ["Latest only"] and len(wire) == 1
     step(user, waiting, correction["choices"][0])
     assert len(wire) == 2 and all(

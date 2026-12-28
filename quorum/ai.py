@@ -93,7 +93,7 @@ def settings(request):
 
 def cleanup(connection):
     with reader(*connection) as db:
-        db.execute("SELECT quorum_api.ai_clean()")
+        db.execute("SELECT quorum_api.ai_clean(), quorum_api.draft_format()")
 
 
 def install_ai(app, demo):

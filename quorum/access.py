@@ -22,6 +22,7 @@ COMMON = (
     "new_draft(bytea,text,bigint)",
     "ai_status(bytea)",
     "ai_clean()",
+    "draft_format()",
     "ai_history(bytea,bigint)",
     "ai_open(bytea,bigint)",
     "ai_record(bytea,uuid,integer,bigint,text,text,text,text)",

@@ -20,7 +20,7 @@ from .evidence import (
     resolve,
 )
 from .intent import SCHEMA, Interpretation
-from .language import outbound, shortlist
+from .language import alternative, outbound, shortlist, unknown
 from .phrases import render
 from .plan import Event, Plan, parse_json, require
 from .quantities import UNIT
@@ -64,6 +64,7 @@ RULES = """Interpret a researcher's request for a distinct patient count. Never 
 Return one object matching the schema. Default to plan with topic null, unused fields null, empty lists or false. Use English names from the reviewed vocabulary, never codes. Reviewed terms in other languages may have been replaced with English equivalents. Preserve all criteria, including thresholds and age at first event. For ages between X and Y use min_age X and max_age Y inclusive and quote the full age band in age_words. Only a lab range uses upper. Age at an event does not set timing for other criteria. For “aged 40 at first X with Y”, use when null on Y unless its timing is explicit. Translate synonyms and other languages. Use a short brand alone for product. Use drug for ingredients or families including insulin. High blood pressure means hypertension. Diabetes means type 2 diabetes. Glucose means Glucose. Hemoglobin differs from HbA1c.
 Each criterion quotes exact complete excerpts in words, including clinical term, numbers, comparison, unit, negation and timing. Quote narrowly in the original language, never translate excerpts. Copy number as a string and unit as written, null if absent. NEVER convert units, the server does that. Use the comparison requested including strictness. No comparison means any recorded test. Repetition minimum_records means at least that many records. window contains the original interval with integer amount and singular scale. Set first and latest false by default, including for labs with a window. "In the N days before X" and "within N days after X" mean ANY matching record, even when X is the first prescription. Only set first true if the user's words explicitly say first or earliest for that numeric lab itself. Only set latest true if the user explicitly requests the last lab. For "first systolic after first lisinopril under 130" anchor lisinopril, compare systolic < 130 with first true and when after. Quote the entire lab phrase. For a lab between two values use one criterion, comparison >= lower and upper <= higher (strictly between means > and <), quoting both bounds and the word between. Copy the written unit next to each bound or null. Use distinct_days true with minimum_records only for explicitly separate calendar days.
 Group all requires every criterion. Group any is one OR group of alternatives. "The day after/before" means a one day window with strict after/before. "First X after a Y" for a first prescription or diagnosis anchors X with Y before it, never Y with any X after it. Age at the first lab measurement is supported (anchor lab without comparison). An anchor already selects the first dated event for age or timing. Set first false on the anchor. Never repeat the anchor as required. Omit anchor unless timing or age requires it. Each when relates to that anchor. Use completed years inclusive for age. Adults means 18 or older. Under 50 means max_age 49. Preserve all filters and quote ages and sex separately. "On both X and Y" means any prescription for each unless concurrent use is explicit. Use any recorded prescription for taking, on, given, treated with, started or received unless an explicit time restriction applies. Do not ask about unmentioned criteria, time, availability or units.
+Every restriction matters, including slang, age groups, dose changes, timing, counts and exclusions. Never silently discard a word that might change the group. Ask for age and its reference event if the wording is vague. Decline unsupported clinical changes. A restated equivalent duration is one interval. At least twice means minimum_records 2, not a lab cutoff.
 Action ask with intent null and the relevant topic only for genuinely missing definitions (e.g. high lab without cutoff), ambiguous groups or missing reference events. Never suggest cutoffs. Smoking status alone does not establish smoking. Each new line of question answers the corresponding clarification and overrides only that criterion. 'Any recorded result' resolves a threshold question permanently: use that lab with comparison null and keep all other criteria.
 Decline with intent null for individual requests, non-count statistics, stopping, active treatment on a specific date, exact counts of events, nested groups or unsupported operations. Never weaken a request. For decline give topic minimum_delay for a minimum or exact delay (window means maximum only), overlap for simultaneous or during treatment, frequency for daily dosing, unsupported otherwise. Only the literal qualifiers currently, still or right now ask topic active. 'Are taking' alone always means any prescription, plan it. Same day uses when same and window null. A confirmed 'Any recorded prescription' reply replaces current use only. Never A or B, and neither A nor B, exclude both in all. A count of two or more records sets minimum_records to 2. A high lab without its own cutoff asks threshold. Current use of a drug asks active. Use separate excerpts for shared words, no invented contiguous excerpts. Hindi may be in Latin letters.
 Example input: {"question":"How many men under 50 at first use of insulin had glucose above 110 mg/dL within two weeks after starting insulin?"}
@@ -236,6 +237,8 @@ def clarify(data, topic):
     data["asked"] = data.get("asked", 0) + 1
     data.setdefault("topics", []).append(topic)
     data["prompt"], data["choices"] = PROMPTS[topic]
+    if topic == "age" and AGE_GROUP.search(data["question"]):
+        data["choices"] = []
     data.pop("issues", None)
     return "needs_answer"
 
@@ -374,12 +377,14 @@ def repeated_limits(plan):
 def confirm(data):
     """The claim lock ties approval to the exact server-side proposal and revision."""
     proposal = data.pop("pending_confirmation", None)
+    if data.pop("review_version", None) != 3:
+        return "gave_up", 0
     if not proposal or not data.get("revise") or not data.get("summary"):
         return "gave_up", 0
     data["plan"] = Plan.parse(proposal).model_dump(mode="json", exclude_unset=True)
     data.pop("partial", None)
     data.pop("missing", None)
-    data["compiled"] = 2
+    data["compiled"] = 3
     data["confirmed"] = True
     data["steps"].append("You confirmed these filters")
     return "ready", 0
@@ -403,7 +408,16 @@ def unresolved(data, errors, raw=None):
         data["choices"] = []
         data["revise"] = True
         proposal = check_draft(data["question"], raw, proposal=True)
-        if proposal.plan and not proposal.errors and not repeated_limits(proposal.plan):
+        if (
+            proposal.plan
+            and not proposal.errors
+            and not repeated_limits(proposal.plan)
+            and all(
+                error == "missing or incorrect sex filter" or error.startswith("sex:")
+                for error in errors
+            )
+        ):
+            data["review_version"] = 3
             data["pending_confirmation"] = proposal.plan
             data["sources"] = proposal.sources
             data["matches"] = proposal.labels
@@ -416,6 +430,8 @@ def unresolved(data, errors, raw=None):
 
 
 LIMITATIONS = {
+    "dose": "Prescription records cannot establish a dose, a change in dose or regular use.",
+    "detail": "Some wording could change the group and could not be checked. Rephrase it or build the filters manually.",
     "minimum_delay": "Only a maximum time window is available. A minimum or exact delay would count different patients.",
     "overlap": "Prescription dates cannot establish overlapping treatment, active use or a shared visit.",
     "frequency": "Prescription records cannot establish how often a medicine was taken.",
@@ -423,8 +439,45 @@ LIMITATIONS = {
 }
 
 
+DOSE = re.compile(
+    r"\b(?:doses?|dosage|dosing|dos[ei]s|dosis|posologie|dosierung|khurak|"
+    r"doubled?|doubling|tripled?|halved?|titrated?|tapered?|refill(?:s|ed)?|adherence|compliant)\b"
+)
+OUT_OF_SCOPE = re.compile(
+    r"\b(?:new|current|active|repeatedly|a few times|frequently|previously|positive tests?|"
+    r"for (?:a|an|the past|the last) (?:day|week|month|year)|"
+    r"(?:on|taking|using|with|without|received|given|prescribed|and|no) (?:any )?(?:therapy|meds|medications?|treatments?|medicines?|drugs?)(?: only)?(?=\s*[.?!]*(?:\n|$))|"
+    r"repeated|multiple|recurrent|recurring|regularly|ongoing|active use|increased|decreased|"
+    r"baseline|recently|(?<!most )recent|in the past|at present|as of|"
+    r"(?:new|another|other|additional|different) (?:diagnos(?:es|is)|medicines?|drugs?|medications?|treatments?|lab|tests?)|"
+    r"improved|worse|worsened|drop(?:ped)?|change[ds]?|increasing|decreasing|"
+    r"stopped|discontinued|missed|switched|swapping|relapsed|responded|"
+    r"new onset|newly diagnosed|family history|consecutive|early onset|"
+    r"uncontrolled|severe|mild|chronic use|persistent|intermittent|"
+    r"while (?:they (?:were|are) )?(?:taking|on|using)|"
+    r"last (?:month|week|year)|past (?:month|week|year))\b"
+)
+YOUNGER = (
+    r"kids?|children|child|pediatric|paediatric|teens?|teenagers?|adolescents?|"
+    r"minors?|babies|infants?|young|"
+    r"enfants?|niñ[ao]s?|crianças?|kinder|bachche|bache|boys?|girls?"
+)
+OLDER = r"seniors?|elderly|older (?:people|patients|adults)"
+AGE_GROUP = re.compile(rf"\b(?:(?P<younger>{YOUNGER})|{OLDER})\b", re.IGNORECASE)
+
+
 def limitation(question):
     text = logic(question.lower())
+    if re.search(
+        r"\b(?:no|never|without|excluding|except) (?:any )?(?:medications?|treatments?|drugs?|medicines?|diagnos(?:es|is)|prescriptions?)\W*$",
+        question,
+        re.IGNORECASE,
+    ):
+        return "unsupported"
+    if DOSE.search(text):
+        return "dose"
+    if OUT_OF_SCOPE.search(text):
+        return "unsupported"
     if re.search(
         r"\b(?:days?|months?|weeks?|years?) or (?:more|later|longer) (?:after|before|following)\b",
         text,
@@ -567,6 +620,40 @@ def selection_supported(question, raw):
 
 def check(data, raw):
     question = data["question"]
+    # Shared by internal and external planning. An in-house model may read
+    # any wording, but an unexplained restriction cannot become a ready plan.
+    reason = limitation(question)
+    if reason or unsupported(question):
+        return decline(data, reason)
+    if (
+        CURRENT.search(question) or re.search(r"\bnow[?.!]*$", question, re.IGNORECASE)
+    ) and "active" not in data.get("topics", []):
+        if any(
+            line.startswith(("drug:", "product:"))
+            for line in shortlist(question).splitlines()
+        ):
+            return clarify(data, "active")
+        return decline(data, "detail")
+    groups = list(AGE_GROUP.finditer(question))
+    if groups:
+        if "age" not in data.get("topics", []):
+            return clarify(data, "age")
+        # A minimum alone would admit every older patient to a child cohort.
+        # Ask for the cutoff, never choose a clinical age definition here.
+        bounds = {"max_age" if group["younger"] else "min_age" for group in groups}
+        if len(bounds) != 1 or not bounds <= raw.keys() or "anchor" not in raw:
+            return decline(data, "detail")
+    unfamiliar = [word for line in question.splitlines() for word in unknown(line)]
+    if unfamiliar:
+        # A hospital connection may read unfamiliar wording. A plausible
+        # response is not evidence that an unfamiliar restriction was met.
+        data.update(
+            revise=True,
+            conflicts=unfamiliar[:8],
+            choices=[],
+            prompt="What do these words mean? Revise the question to spell out the criteria.",
+        )
+        return "needs_answer"
     if not selection_supported(question, raw):
         return decline(data)
     result = check_draft(question, raw, data.pop("unit_reply", None))
@@ -608,7 +695,7 @@ def check(data, raw):
         return unresolved(data, result.errors, raw)
     data.pop("missing", None)
     data["plan"] = data.pop("partial")
-    data["compiled"] = 2
+    data["compiled"] = 3
     data["intent"] = plan_copy(raw, question)
     data.pop("issues", None)
     for row in result.labels:
@@ -725,6 +812,34 @@ async def advance(data, seconds, *, service=SERVICES[0], dispatch=None):
         return "gave_up", 0
     inside = service not in SERVICES
     original = data["question"]
+    # The hospital route does not have the outside route's pre-send
+    # correction screen. Offer the same local edit before spending a call.
+    # Only an exact acceptance replaces the line. Do not append both
+    # versions as clinical evidence or let an arbitrary reply erase it.
+    if inside and "pending_wording" in data:
+        proposed = data.pop("pending_wording")
+        previous, sep, reply = original.rpartition("\n")
+        if not sep or reply != proposed:
+            data.update(
+                revise=True,
+                choices=[],
+                prompt="Revise the question to clarify the wording.",
+            )
+            return "needs_answer", 0
+        prefix, separator, _ = previous.rpartition("\n")
+        original = data["question"] = prefix + separator + reply
+        data["steps"].append("You approved the revised wording")
+    if inside:
+        line = original.rsplit("\n", 1)[-1]
+        if unknown(line):
+            edit = alternative(line, reply="\n" in original)
+            if edit and len(edit[0]) <= 500:
+                data.update(
+                    pending_wording=edit[0],
+                    prompt="Use this revised wording? Check every criterion before accepting.",
+                    choices=[edit[0]],
+                )
+                return "needs_answer", 0
     for i, line in enumerate(original.split("\n")):
         if not line or (not inside and screen(line, reply=i > 0) != line):
             return "gave_up", 0
@@ -799,7 +914,7 @@ async def _advance(data, seconds, service, dispatch, inside):
     if "\n" not in question:
         if re.search(r"\bsmokers?\b", question, re.IGNORECASE):
             return clarify(data, "smoking"), 0
-        if re.search(r"\bolder people\b", question, re.IGNORECASE):
+        if AGE_GROUP.search(question):
             return clarify(data, "age"), 0
         if re.search(
             r"\b(?:high|low|elevated|abnormal|normal)\b", logic(question.lower())

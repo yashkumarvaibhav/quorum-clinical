@@ -26,6 +26,11 @@ ALIASES = {
     "tall": "8302-2",
     "alzheimer's": "26929004",
     "neoplasm of the prostate": "126906006",
+    "afib": "49436004",
+    "a-fib": "49436004",
+    "chf": "88805009",
+    "congestive heart failure": "88805009",
+    "plavix": "clopidogrel",
     "psa": "2857-1",
     "gicht": "90560007",
     "metformina": "metformin",
@@ -263,7 +268,7 @@ def age_number(field, age, words, source, spans):
             continue
         prefix = source[: match.start()]
         if re.search(
-            r"(?:before (?:they turned|turning)|under|younger than|less than|below|(?<!<)<)\s*$",
+            r"(?:before (?:they turned|turning|(?:the )?age(?: of)?)|under(?: age)?|younger than|less than|below|(?<!<)<)\s*$",
             prefix,
         ):
             if field == "max_age" and age == n - 1:
@@ -305,12 +310,12 @@ def sex(text):
 
 
 NEGATIVE = re.compile(
-    r"\b(?:sin|ohne|sans|sem|bina|lack|no(?! older| more| less| fewer| later| earlier)|never|without|not|exclude[ds]?|excluding|none|neither|absence|free of)\b|n't\b"
+    r"\b(?:sin|ohne|sans|sem|bina|lack|no(?! older| more| less| fewer| later| earlier| higher| lower)|never|without|not(?! (?:above|below|over|under|greater than|less than|more than) \d)|exclude[ds]?|excluding|none|neither|absence|free of)\b|n't\b"
 )
 LATEST = re.compile(r"\b(latest|last|most recent|newest|final)\b")
 COMPARISONS = {
-    ">=": r"reached or exceeded|at or above|equal to or above|>=|at least|no less than|greater than or equal to",
-    "<=": r"at or below|equal to or below|<=|at most|no more than|less than or equal to",
+    ">=": r"not below|not under|not less than|no lower than|reached or exceeded|at or above|equal to or above|>=|at least|no less than|greater than or equal to",
+    "<=": r"not above|not over|not more than|not greater than|no higher than|at or below|equal to or below|<=|at most|no more than|less than or equal to",
     ">": r">|above|over|greater than|more than|exceeded|in excess of|heavier than|higher than|taller than",
     "<": r"<|below|under|less than|lower than|shorter than",
     "=": r"=|exactly|equal to",
@@ -492,6 +497,11 @@ def check_event(
     if event.within_days and event.within_days not in window(text):
         raise ValueError("within_days must match the quoted interval")
     if event.min_count > 1:
+        if re.search(
+            r"\b(?:at most|exactly|only|fewer than|less than)\s+(?:twice|thrice|\d+ times)\b",
+            source,
+        ):
+            raise ValueError("unsupported record count maximum")
         bind(
             source,
             spans,
@@ -681,7 +691,9 @@ class Checked:
                 ) and any(
                     0 <= m.start() - b < 20
                     and re.fullmatch(
-                        r"\s*(?:at least\s+)?", question[b : m.start()], re.IGNORECASE
+                        r"\s*(?:(?:prescribed|recorded|diagnosed|measured|taken|given)\s+)?(?:at least\s+)?",
+                        question[b : m.start()],
+                        re.IGNORECASE,
                     )
                     for _, b in spans
                 )
@@ -886,6 +898,13 @@ def check_draft(question, raw, unit_reply=None, *, proposal=False):
     return result
 
 
+DURATION = r"(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten) (?:days?|weeks?|months?|years?)"
+EQUIVALENT_WINDOW = re.compile(
+    rf"\b({DURATION})\b\s*(?:,?\s*(?:so|that is|i\.e\.|equivalent to|=)\s+|\(\s*)({DURATION})\b",
+    re.IGNORECASE,
+)
+
+
 def check_numbers(text, p, result):
     # Each independent claim spends one occurrence, never a matching number
     # from a different clause. Only the original values are checked here.
@@ -899,6 +918,21 @@ def check_numbers(text, p, result):
         result.sources = {}
         result.hints = []
         return
+    # A second notation can restate a window only when the first was
+    # already bound, the two are adjacent and the durations are identical.
+    for alias in EQUIVALENT_WINDOW.finditer(text):
+        if alias.start(1) in used or alias.start(2) in used:
+            first, second = list(window(alias[1])), list(window(alias[2]))
+            if (
+                first
+                and first == second
+                and any(
+                    e.get("within_days") == first[0]
+                    for group in ("all", "any")
+                    for e in p.get(group, [])
+                )
+            ):
+                used.update((alias.start(1), alias.start(2)))
     for n, m in quantities(text):
         if m.start() not in used:
             if n == 1 and (
@@ -946,6 +980,10 @@ def omissions(text, p, events, labels, hints):
             ]
         ):
             yield "check the second term or ask for clarification"
+    # A single-valued sex field cannot encode a request for two recorded
+    # categories. Dropping the field would also count unknown categories.
+    if {sex(word) for word in re.findall(r"\w+", logic(text))} >= {"M", "F"}:
+        yield "multiple sex categories cannot be represented"
     if sex(text) != p.get("sex"):
         yield "missing or incorrect sex filter"
     if len(p.get("any", [])) > 1 and not re.search(
@@ -1099,7 +1137,9 @@ def relationships(text, plan, events, labels, matches):
         # Age phrases are not event order. For a single relationship an
         # explicit direction must agree, even if omitted from the quotation.
         rel = [ev for ev in events if ev.get("when")]
-        order = re.sub(r"\bbefore (?:they turned|turning) \d+", "", masked)
+        order = re.sub(
+            r"\bbefore (?:they turned|turning|(?:the )?age(?: of)?) \d+", "", masked
+        )
         cues = re.findall(
             r"\b(?:on or after|on or before|after|before|prior to|following|later|same day|earlier)\b",
             order,
