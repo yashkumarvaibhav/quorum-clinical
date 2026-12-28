@@ -1,5 +1,7 @@
 import type { Plan } from './demo'
 
+export class RateLimit extends Error {}
+
 export async function api<T>(path: string, body?: unknown): Promise<T> {
   const res = await fetch(path, {
     method: body ? 'POST' : 'GET',
@@ -15,13 +17,14 @@ export async function api<T>(path: string, body?: unknown): Promise<T> {
     throw new Error(
       'This plan is no longer available. Check Earlier questions before trying again.',
     )
+  if (res.status === 429) {
+    const note = await res.json().catch(() => ({}))
+    if (note.limit && typeof note.detail === 'string') throw new RateLimit(note.detail)
+    throw new Error('Sign-in failed. Further attempts are slowed. Check your password and try again.')
+  }
   if (!res.ok)
     throw new Error(
-      res.status === 429
-        ? path === '/login' || path === '/accept'
-          ? 'Sign-in failed. Further attempts are slowed. Check your password and try again.'
-          : 'Too many requests. Please wait a minute and try again.'
-        : res.status === 409
+      res.status === 409
           ? path.startsWith('/admin/')
             ? 'Account unavailable. Refresh the directory and try again.'
             : 'The report or decision has changed. Reload the evidence before deciding.'

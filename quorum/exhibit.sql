@@ -8,10 +8,12 @@ CREATE TABLE IF NOT EXISTS quorum_private.visitors (
     person uuid PRIMARY KEY REFERENCES quorum_private.accounts,
     browser bytea NOT NULL
 );
-ALTER TABLE quorum_private.visitors ADD COLUMN IF NOT EXISTS network bytea;
-ALTER TABLE quorum_private.visitors ADD COLUMN IF NOT EXISTS joined timestamptz NOT NULL DEFAULT now();
-CREATE INDEX IF NOT EXISTS expire_network ON quorum_private.visitors(joined) WHERE network IS NOT NULL;
-CREATE INDEX IF NOT EXISTS network_quota ON quorum_private.visitors(network);
+DROP FUNCTION IF EXISTS quorum_private.network_full(uuid,date);
+ALTER TABLE quorum_private.visitors DROP COLUMN IF EXISTS network;
+CREATE TABLE IF NOT EXISTS quorum_private.public_limits (
+    singleton boolean PRIMARY KEY CHECK(singleton), starts integer NOT NULL, budget integer NOT NULL
+);
+REVOKE ALL ON quorum_private.public_limits FROM PUBLIC;
 CREATE INDEX IF NOT EXISTS visitor_quota ON quorum_private.visitors(browser);
 REVOKE ALL ON quorum_private.cells,quorum_private.visitors FROM PUBLIC;
 
@@ -31,15 +33,15 @@ $$;
 
 -- Independent session actors keep count histories separate. The browser
 -- allowance survives logout and switching roles. Only the server assigns it.
-DROP FUNCTION IF EXISTS quorum_api.visit(text,bytea,bytea);
-CREATE OR REPLACE FUNCTION quorum_api.visit(chosen text, ticket bytea, allowance bytea, peer bytea)
+DROP FUNCTION IF EXISTS quorum_api.visit(text,bytea,bytea,bytea);
+CREATE OR REPLACE FUNCTION quorum_api.visit(chosen text, ticket bytea, allowance bytea)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 DECLARE person uuid; h uuid:=quorum_private.site();
 BEGIN
     IF chosen='researcher' THEN
         INSERT INTO quorum_private.accounts(hospital,email,role,demo)
             VALUES(h,'Visitor '||gen_random_uuid(),chosen,true) RETURNING id INTO person;
-        INSERT INTO quorum_private.visitors(person,browser,network) VALUES(person,allowance,peer);
+        INSERT INTO quorum_private.visitors(person,browser) VALUES(person,allowance);
     ELSE
         SELECT id INTO STRICT person FROM quorum_private.accounts
             WHERE hospital=h AND demo AND role=chosen AND NOT blocked FOR SHARE;
@@ -57,33 +59,15 @@ BEGIN
         FROM quorum_private.accounts WHERE hospital=a.hospital AND demo AND email='Demo '||role);
 END $$;
 
--- Bound follow-ups as well as new questions, even across cookie changes.
--- Checked under the global spend lock before each new reservation.
-CREATE OR REPLACE FUNCTION quorum_private.network_full(person_id uuid, today date) RETURNS boolean
-LANGUAGE sql STABLE AS $$
-    SELECT network IS NULL OR (
-        SELECT count(*) FROM quorum_private.visitors v
-        JOIN quorum_private.drafts d ON d.owner=v.person
-        JOIN quorum_private.ai_spend s ON s.draft=d.id
-        WHERE v.network=me.network AND s.charged=today AND s.micros>0
-    )>=60 FROM quorum_private.visitors me WHERE person=person_id
-$$;
-
 CREATE OR REPLACE FUNCTION quorum_private.allowance(person_id uuid) RETURNS text
 LANGUAGE sql STABLE AS $$
     SELECT CASE WHEN (SELECT count(*) FROM quorum_private.visitors v
         JOIN quorum_private.drafts d ON d.owner=v.person
-        WHERE v.browser=(SELECT browser FROM quorum_private.visitors WHERE person=person_id))>=30
-        THEN 'visitor_limit'
-      WHEN quorum_private.network_full(person_id,(clock_timestamp() AT TIME ZONE 'UTC')::date)
-        OR (SELECT count(*) FROM quorum_private.visitors v
-          JOIN quorum_private.drafts d ON d.owner=v.person
-          WHERE v.network=(SELECT network FROM quorum_private.visitors WHERE person=person_id)
-          AND d.started=(clock_timestamp() AT TIME ZONE 'UTC')::date)>=30
-        THEN 'network_limit'
+        WHERE v.browser=(SELECT browser FROM quorum_private.visitors WHERE person=person_id)
+        AND d.created>clock_timestamp()-interval '24 hours')>=starts THEN 'visitor_limit'
       WHEN (SELECT coalesce(sum(micros),0)+6000 FROM quorum_private.ai_spend
-          WHERE charged=(clock_timestamp() AT TIME ZONE 'UTC')::date)>1000000
-        THEN 'daily_limit' END
+          WHERE charged=(clock_timestamp() AT TIME ZONE 'UTC')::date)>budget
+        THEN 'daily_limit' END FROM quorum_private.public_limits
 $$;
 CREATE OR REPLACE FUNCTION quorum_api.allowance(ticket bytea) RETURNS text
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
@@ -95,14 +79,13 @@ END $$;
 CREATE OR REPLACE FUNCTION quorum_api.new_draft(token bytea,question text,v bigint) RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 DECLARE a quorum_private.accounts:=quorum_private.authorize(token,'researcher');
-    result uuid; hours int; visitor_key bytea; peer bytea; born timestamptz:=clock_timestamp();
+    result uuid; hours int; visitor_key bytea; born timestamptz:=clock_timestamp();
 BEGIN
-    SELECT browser,network INTO STRICT visitor_key,peer FROM quorum_private.visitors WHERE person=a.id;
+    SELECT browser INTO STRICT visitor_key FROM quorum_private.visitors WHERE person=a.id;
     SELECT draft_hours INTO hours FROM quorum_private.ai_policy WHERE hospital=a.hospital AND demo
       AND chosen IS NOT NULL AND version=v FOR SHARE;
     IF NOT FOUND THEN RETURN NULL; END IF;
     PERFORM pg_advisory_xact_lock(7,hashtext(encode(visitor_key,'hex')));
-    PERFORM pg_advisory_xact_lock(8,hashtext(encode(peer,'hex')));
     IF quorum_private.allowance(a.id) IS NOT NULL THEN RETURN NULL; END IF;
     INSERT INTO quorum_private.drafts(hospital,owner,state,data,deadline,demo_session,created,expires,policy_version)
     VALUES(a.hospital,a.id,'thinking',jsonb_build_object('question',question,'steps','[]'::jsonb),

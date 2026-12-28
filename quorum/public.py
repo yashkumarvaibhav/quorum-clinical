@@ -3,11 +3,11 @@
 import argparse
 import asyncio
 import fcntl
-import ipaddress
 import logging
 import os
 import re
 import socket
+import sqlite3
 import time
 from pathlib import Path
 from threading import Event, Thread
@@ -16,14 +16,16 @@ import httpx
 import psycopg
 import uvicorn
 from fastapi import Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 
 from .access import reader_url, reuse_public_connections
+from .accounts import ALLOWANCE
 from .ai import cleanup
 from .api import application
 from .exhibit import QUESTIONS, SITE, backup, prepare
 from .health import incident
-from .store import fingerprint, secret
+from .limits import CATEGORY, Limits, network, refusal
+from .store import home, secret
 
 SOCKET = Path("/run/quorum/api.sock")
 GATE = Path("/run/traffic.lock")
@@ -37,41 +39,13 @@ def domain(value):
     return value
 
 
-def network(address):
-    ip = ipaddress.ip_address(address)
-    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
-        ip = ip.ipv4_mapped
-    return ip.packed if ip.version == 4 else ip.packed[:8]
-
-
-class Limits:
-    """Bound peer memory and admit a shared school or office network."""
-
-    def __init__(self):
-        self.entries = {}
-        self.window = 0
-
-    def admit(self, address, login):
-        now = int(time.monotonic() // 60)
-        if self.window != now:
-            self.entries.clear()
-            self.window = now
-        try:
-            peer = network(address)
-        except ValueError:
-            return False
-        if peer not in self.entries and len(self.entries) >= 4096:
-            return False
-        entry = self.entries.setdefault(peer, [0, 0])
-        entry[0] += 1
-        entry[1] += int(login)
-        return entry[0] <= 1800 and (not login or entry[1] <= 120)
-
-
 def protect_public(app, host):
     domain(host)
-    limits = Limits()
-    key = secret()
+    folder = (
+        Path(os.environ["QUORUM_USAGE"]) if "QUORUM_USAGE" in os.environ else home()
+    )
+    limits = Limits(folder / "usage.sqlite", secret())
+    app.state.limits = limits
 
     @app.middleware("http")
     async def edge(request: Request, call_next):
@@ -83,6 +57,40 @@ def protect_public(app, host):
         if private and path == "/health" and request.method == "GET":
             return await call_next(request)
         post = request.method == "POST"
+        if not private and "x-quorum-check" not in headers:
+            try:
+                peer = network(headers["x-quorum-peer"])
+            except ValueError:
+                return JSONResponse({"detail": "Invalid address."}, 403)
+            kind = CATEGORY.get(path) if post else None
+            visitor = (
+                request.cookies.get(ALLOWANCE, "").encode()
+                if kind in ("ai", "count") or path.endswith("/step")
+                else None
+            )
+            request.state.traffic = (peer, visitor)
+            try:
+                block = limits.admit(peer, kind, visitor)
+            except sqlite3.Error:
+                return JSONResponse(
+                    {"detail": "Service busy. Please retry shortly."},
+                    503,
+                    headers={"Retry-After": "2"},
+                )
+            if block:
+                return refusal(
+                    block,
+                    time.time(),
+                    "text/html" in headers.get("accept", "") and not post,
+                )
+            if (
+                headers.get("x-quorum-plain") == "1"
+                and headers.get("x-forwarded-proto") == "http"
+            ):
+                target = request.scope["raw_path"].decode("ascii")
+                if request.scope["query_string"]:
+                    target += "?" + request.scope["query_string"].decode("ascii")
+                return RedirectResponse("https://" + host + target, 308)
         if (
             private
             or path.startswith(("/docs", "/health", "/openapi"))
@@ -113,14 +121,6 @@ def protect_public(app, host):
             or path in {"/app", "/config", "/quorum.svg"}
         ):
             return await call_next(request)
-        if not limits.admit(headers["x-quorum-peer"], path == "/demo"):
-            return JSONResponse(
-                {"detail": "Please wait a minute."}, 429, headers={"Retry-After": "60"}
-            )
-        if path == "/demo":
-            request.state.network = fingerprint(
-                key, SITE, b"public-network", network(headers["x-quorum-peer"]).hex()
-            )
         # The host holds this lock during the database handover. Only the
         # socket-local self-test is allowed to write to a staged copy.
         if GATE.exists() and "x-quorum-check" not in headers:
@@ -193,6 +193,15 @@ async def serve(host):
             except (psycopg.Error, OSError):
                 incident("cleanup")
 
+    async def expire_traffic():
+        while True:
+            await asyncio.sleep(60)
+            try:
+                app.state.limits.sweep(time.time())
+            except sqlite3.Error:
+                incident("cleanup")
+
+    expiry = asyncio.create_task(expire_traffic())
     thread = Thread(target=sweep, daemon=True)
     thread.start()
     SOCKET.unlink(missing_ok=True)
@@ -214,6 +223,8 @@ async def serve(host):
             )
             await uvicorn.Server(config).serve(sockets=[sock])
     finally:
+        expiry.cancel()
+        app.state.limits.db.close()
         done.set()
         thread.join(5)
 

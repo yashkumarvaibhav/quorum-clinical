@@ -63,9 +63,7 @@ def test_foreign_home_fails_closed(tmp_path, monkeypatch):
 def test_visitor_grants(exhibition):
     ticket = secrets.token_bytes(32)
     with reader(exhibition, SITE, "public") as db:
-        db.execute(
-            "SELECT quorum_api.visit('researcher',%s,%s,%s)", (ticket, ticket, ticket)
-        )
+        db.execute("SELECT quorum_api.visit('researcher',%s,%s)", (ticket, ticket))
         for signature in (
             "review(bytea,bigint,integer,boolean)",
             "block(bytea,text,boolean)",
@@ -206,8 +204,8 @@ def test_visitor_quota_is_transactional(exhibition):
     with reader(exhibition, SITE, "public") as db:
         for token in sessions:
             db.execute(
-                "SELECT quorum_api.visit('researcher',%s,%s,%s)",
-                (token, browser, token),
+                "SELECT quorum_api.visit('researcher',%s,%s)",
+                (token, browser),
             )
         version = db.execute(
             "SELECT quorum_api.ai_status(%s)->>'version'", (sessions[0],)
@@ -323,16 +321,21 @@ def test_network_quota_survives_cookie_deletion(exhibition, monkeypatch):
             await role(c)
             for _ in range(29):
                 assert (await start())["state"] == "thinking"
+            # A second browser shares the same network but gets its own quota.
+            c.cookies.clear()
+            await role(c)
+            for _ in range(10):
+                assert (await start())["state"] == "thinking"
             c.cookies.clear()
             c.headers.update(
                 {"x-quorum-peer": "2001:db8:1::2", "x-forwarded-for": "192.0.2.5"}
             )
             await role(c)
             burst = await asyncio.gather(*(start() for _ in range(6)))
-            assert sum(x.get("reason") == "network_limit" for x in burst) == 5
+            assert sum(x.get("limit") == "ai" for x in burst) == 5
             c.cookies.clear()
             await role(c)
-            assert (await start())["reason"] == "network_limit"
+            assert (await start())["scope"] == "ip"
             assert (await c.post("/questions", json=BRIEF)).json()["count"] == 112
             c.cookies.clear()
             c.headers["x-quorum-peer"] = "2001:db8:2::1"
@@ -360,59 +363,6 @@ def test_redirects_never_downgrade(exhibition):
                 assert response.headers["location"] == "https://tour.test/" + path
 
     asyncio.run(run())
-
-
-def test_public_network_expiry_and_followups(exhibition):
-    peer = secrets.token_bytes(32)
-    ticket = secrets.token_bytes(32)
-    with reader(exhibition, SITE, "public") as db:
-        db.execute(
-            "SELECT quorum_api.visit('researcher',%s,%s,%s)", (ticket, ticket, peer)
-        )
-        v = int(
-            db.execute(
-                "SELECT quorum_api.ai_status(%s)->>'version'", (ticket,)
-            ).fetchone()[0]
-        )
-        drafts = [
-            db.execute(
-                "SELECT quorum_api.new_draft(%s,'Count patients with asthma',%s)",
-                (ticket, v),
-            ).fetchone()[0]
-            for _ in range(2)
-        ]
-    with connect() as db:
-        db.execute(
-            "INSERT INTO quorum_private.ai_spend(draft,revision,micros) SELECT %s,i,500 FROM generate_series(1,60) i",
-            (drafts[0],),
-        )
-    try:
-        with reader(exhibition, SITE, "public") as db:
-            assert db.execute(
-                "SELECT quorum_api.allowance(%s)", (ticket,)
-            ).fetchone() == ("network_limit",)
-            assert db.execute(
-                "SELECT quorum_api.claim_draft(%s,%s,0,NULL)", (ticket, drafts[1])
-            ).fetchone() == (None,)
-            assert db.execute(
-                "SELECT quorum_api.draft(%s,%s)->'data'->>'reason'", (ticket, drafts[1])
-            ).fetchone() == ("network_limit",)
-        with connect() as db:
-            db.execute(
-                "UPDATE quorum_private.visitors SET joined=now()-interval '49 hours' WHERE network=%s",
-                (peer,),
-            )
-        with reader(exhibition, SITE, "public") as db:
-            db.execute("SELECT quorum_api.ai_clean()")
-        with connect() as db:
-            assert db.execute(
-                "SELECT count(*) FROM quorum_private.visitors WHERE network=%s", (peer,)
-            ).fetchone() == (0,)
-    finally:
-        with connect() as db:
-            db.execute(
-                "DELETE FROM quorum_private.ai_spend WHERE draft=%s", (drafts[0],)
-            )
 
 
 def test_landing_matches_real_counter(exhibition):

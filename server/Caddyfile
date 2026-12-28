@@ -29,10 +29,10 @@ https://DOMAIN {
     encode @assets gzip
     header Strict-Transport-Security "max-age=86400"
     header X-Quorum-Release SLOT
-    @internal path /health /health/*
-    respond @internal 404
     reverse_proxy unix//sockets/SLOT/api.sock {
         header_up X-Quorum-Peer {remote_host}
+        request_buffers 9KiB
+        header_up -X-Quorum-Plain
         header_up -Forwarded
         header_up -X-Quorum-Check
         transport http {
@@ -43,5 +43,11 @@ https://DOMAIN {
 }
 
 http://DOMAIN {
-    redir https://DOMAIN{uri} 308
+    reverse_proxy unix//sockets/SLOT/api.sock {
+        header_up X-Quorum-Peer {remote_host}
+        header_up X-Quorum-Plain 1
+        header_up -X-Quorum-Check
+        header_up -Forwarded
+        method GET
+    }
 }

@@ -2,7 +2,7 @@ import './style.css'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import Landing from './Landing'
-import { api } from './client'
+import { api, RateLimit } from './client'
 import { roles, type Role } from './operations/sample'
 import { demoMode } from './source'
 
@@ -51,13 +51,12 @@ function Product() {
   useEffect(() => {
     async function start() {
       try {
-        const config = { demo: demoMode }
         try {
           await refresh()
         } catch (e) {
           if (message(e) !== 'Sign in again.') throw e
         }
-        enable(config.demo)
+        enable(demoMode)
       } catch (e) {
         fail(message(e))
       }
@@ -90,7 +89,8 @@ function Product() {
         .then((now) => {
           if (now.email !== user!.email) location.reload()
         })
-        .catch(() => {
+        .catch((error) => {
+          if (error instanceof RateLimit) return fail(error.message)
           set(undefined)
           go('signin')
         })

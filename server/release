@@ -44,7 +44,7 @@ mkdir -p "$state"
 chmod 700 "$state"
 exec 9>"$state/lock"
 flock -n 9 || { echo 'Another release is in progress.'; exit 1; }
-mkdir -p "$state"/{config,releases,sockets,certificates}
+mkdir -p "$state"/{config,releases,sockets,certificates,usage}
 current="$state/config/Caddyfile"
 proxy=$prefix-https
 old=
@@ -92,7 +92,7 @@ helper() {
     docker run --rm --network none --user 0:0 --entrypoint sh \
         -v "$state:/work" "$image" -ec "$1" -- "$slot" "$old"
 }
-helper 'cd /work; mkdir "releases/$1" "sockets/$1"; chown 10001:10001 "releases/$1" "sockets/$1" certificates'
+helper 'cd /work; mkdir "releases/$1" "sockets/$1"; chown 10001:10001 "releases/$1" "sockets/$1" certificates usage; chmod 700 usage'
 network=bridge
 if $local_test; then
     network=none
@@ -139,6 +139,7 @@ docker run -d --name "$app" "${common[@]}" --network "$network" --memory=640m --
     --tmpfs /tmp:rw,nosuid,nodev,size=64m,mode=0700,uid=10001,gid=10001 --shm-size=64m \
     -v "$state/releases/$slot:/state" -v "$state/sockets/$slot:/run/quorum" \
     -v "$state/traffic.lock:/run/traffic.lock:ro" -v "$state/secret:/run/secrets:ro" \
+    -v "$state/usage:/usage" -e QUORUM_USAGE=/usage \
     -e QUORUM_DOMAIN="$host" -e XDG_RUNTIME_DIR=/tmp \
     --health-cmd='python -m quorum.public probe' --health-interval=30s --health-timeout=10s \
     "$image" serve >/dev/null

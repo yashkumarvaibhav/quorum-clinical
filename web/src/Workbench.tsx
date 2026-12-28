@@ -15,14 +15,14 @@ import { Ask, Ribbon } from './Workspace'
 import { Operations } from './operations/Operations'
 import { roles, roleKeys, type Role } from './operations/sample'
 import {
-  api,
+  api, RateLimit,
   fromExample,
   criteria,
   label,
   type Query,
   type Answer,
 } from './client'
-import { Planning, networkLimit, visitorLimit, dailyLimit, begin, unfamiliar, Steps, fallback, unsupported, type Review } from './Planning'
+import { Planning, visitorLimit, dailyLimit, begin, unfamiliar, Steps, fallback, unsupported, type Review } from './Planning'
 import { interpret } from './demo'
 import { Builder } from './Builder'
 import { Destination, Activity, type Policy } from './Ai'
@@ -196,8 +196,8 @@ function Research({ route }: { route: string }) {
     try {
       if(!ai.data) {warn('Check the AI destination first or build a plan manually.');return}
       const draft = await begin(value,ai.data.version)
-      if (draft.reason === 'network_limit' || draft.reason === 'visitor_limit' || draft.reason === 'daily_limit') {
-        edit({},draft.reason === 'network_limit' ? networkLimit : draft.reason === 'visitor_limit' ? visitorLimit : dailyLimit)
+      if (draft.reason === 'visitor_limit' || draft.reason === 'daily_limit') {
+        edit({},draft.reason === 'visitor_limit' ? visitorLimit : dailyLimit)
         return
       }
       if(draft.reason==='changed'){ai.reload();warn('AI settings changed. Check the new destination before continuing.');return}
@@ -237,8 +237,8 @@ function Research({ route }: { route: string }) {
             ? 'AI is off or unavailable. Choose your filters below.'
             : fallback,
         )
-    } catch {
-      if (location.hash === origin) edit({}, fallback)
+    } catch (error) {
+      if (location.hash === origin) edit({}, error instanceof RateLimit ? error.message : fallback)
     } finally {
       start(false)
     }

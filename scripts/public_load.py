@@ -12,6 +12,7 @@ import httpx
 from quorum.access import reader_url, reuse_public_connections
 from quorum.api import application
 from quorum.exhibit import SITE, prepare
+from quorum.limits import network
 from quorum.plan import BRIEF
 from quorum.store import connect
 
@@ -127,6 +128,63 @@ async def exercise():
                 "SELECT sum(micros) FROM quorum_private.ai_spend"
             ).fetchone() == (360000,)
         print("All 60 simulated timeouts accounted for")
+
+        # Twenty independent sessions behind one address, with an unrelated
+        # saturated peer and a changing set of other addresses on the same app.
+        office = clients[:20]
+        for c in office:
+            c.headers["X-Quorum-Peer"] = "198.51.100.4"
+            c.cookies.clear()
+
+        async def enter(c, name):
+            (await c.post("/demo", json={"role": name})).raise_for_status()
+
+        async def simulate(c):
+            for name in ("manager", "officer", "admin", "researcher"):
+                await enter(c, name)
+                (await c.get("/session")).raise_for_status()
+            for _ in range(2):
+                d = await c.post(
+                    "/drafts", json={"question": "Count people with asthma"}
+                )
+                assert d.raise_for_status().json()["state"] == "thinking"
+            for _ in range(10):
+                await manual(c)
+            assert (
+                len((await c.get("/history")).raise_for_status().json()["items"]) == 10
+            )
+
+        extra = clients[-1]
+        # Seed a blocked peer without driving concurrent traffic at a network host.
+        peer = network("198.51.100.8")
+        extra.headers["X-Quorum-Peer"] = "198.51.100.8"
+        for _ in range(500):
+            assert not app.state.limits.admit(peer)
+
+        async def noisy():
+            for i in range(500):
+                assert (await extra.get("/")).status_code == 429
+                if i % 5 == 0:
+                    (
+                        await extra.get(
+                            "/config",
+                            headers={"X-Quorum-Peer": f"203.0.113.{1 + i // 5}"},
+                        )
+                    ).raise_for_status()
+
+        before = time.monotonic()
+        await asyncio.gather(*(simulate(c) for c in office), noisy())
+        print(
+            "20 office sessions, 80 entries, 40 draft starts, 200 counts, 500 denials and 100 other peers",
+            round(time.monotonic() - before, 3),
+            "s",
+            flush=True,
+        )
+        assert (
+            await office[0].post("/drafts", json={"question": "Count patients"})
+        ).json()["window"] == "hour"
+        await manual(office[0])
+        print("Office AI limit explained and form still works")
 
 
 if __name__ == "__main__":

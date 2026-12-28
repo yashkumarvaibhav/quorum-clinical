@@ -13,6 +13,7 @@ from psycopg.types.json import Jsonb
 
 from .access import GRANTS, login
 from .invented import SIZE, generate, groups
+from .limits import CONFIG
 from .load import load
 from .plan import BRIEF, Plan
 from .store import connect, fingerprint, home, migrate, secret
@@ -66,6 +67,11 @@ def publish(db):
         "exhibit.sql",
     ):
         db.execute(Path(__file__).with_name(name).read_text())
+    db.execute(
+        """INSERT INTO quorum_private.public_limits VALUES(true,%s,%s)
+        ON CONFLICT(singleton) DO UPDATE SET starts=excluded.starts,budget=excluded.budget""",
+        (CONFIG["visitor"]["ai"]["day"], CONFIG["daily_ai_micros"]),
+    )
     db.execute("DELETE FROM quorum_private.cells")
     with db.cursor().copy("COPY quorum_private.cells FROM STDIN") as stream:
         for block, indices in groups():

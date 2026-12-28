@@ -1,0 +1,14 @@
+{
+  "ip": {
+    "ai":        {"hour": 40,   "day": 100,   "week": 300},
+    "count":     {"hour": 300,  "day": 1000,  "week": 3000},
+    "signin":    {"hour": 100,  "day": 300,   "week": 1000},
+    "requests":  {"burst": 500, "hour": 5000, "day": 20000, "week": 60000}
+  },
+  "visitor": {
+    "ai": {"day": 30},
+    "count": {"hour": 100}
+  },
+  "burst_seconds": 10,
+  "daily_ai_micros": 1000000
+}

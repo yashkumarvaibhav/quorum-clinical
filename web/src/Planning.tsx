@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ArrowRight } from 'lucide-react'
-import { api, remember, type Concept, type Query } from './client'
+import { api, RateLimit, remember, type Concept, type Query } from './client'
 
 export type Review = {
   id: string
@@ -36,12 +36,11 @@ type Draft = {
   revise?: boolean
   choice_only?: boolean
   correction?: string
-  reason?: 'network_limit' | 'visitor_limit' | 'daily_limit' | 'word' | 'screen' | 'offline' | 'name' | 'unsupported' | 'changed'
+  reason?: 'visitor_limit' | 'daily_limit' | 'word' | 'screen' | 'offline' | 'name' | 'unsupported' | 'changed'
 }
 
 export const unsupported = 'Not possible with these filters. Try one test value or range, the first or latest usable day, or a minimum number of records or days.'
-export const networkLimit = 'This network has used its AI allowance for today. Try again after midnight UTC, or keep going with the form.'
-export const visitorLimit = 'You’ve used your 30 AI questions. You can still build and run any plan using the form.'
+export const visitorLimit = 'You’ve used your AI questions for the last 24 hours. Try again tomorrow or use the form now.'
 export const dailyLimit = 'Today’s shared AI allowance is used up. Try AI again after midnight UTC, or build a plan below.'
 export const fallback =
   'I couldn’t prepare a plan. Choose your filters below. Review them before running.'
@@ -117,7 +116,6 @@ export function Planning({
         }
         if (current.state === 'gave_up')
           return manual(
-            current.reason === 'network_limit' ? networkLimit :
             current.reason === 'daily_limit' ? dailyLimit :
             current.reason === 'visitor_limit' ? visitorLimit :
             current.steps?.includes('Planning service unavailable')
@@ -134,8 +132,8 @@ export function Planning({
         if(current.unrecognized && answer?.reply) write(answer.reply)
         submit(undefined)
         show(current)
-      } catch {
-        if (!cancelled) manual()
+      } catch (error) {
+        if (!cancelled) manual(error instanceof RateLimit ? error.message : undefined)
       }
     }
     const timer = window.setTimeout(next, draft?.pending ? 300 : 0)

@@ -13,6 +13,7 @@ from .access import reader
 from .accounts import Body, authenticated, session
 from .ai import Dispatch, resolve, settings
 from .language import alternative, suggestion, unknown, unknown_spans
+from .limits import refusal
 from .screening import REPHRASE, normalize, risk
 
 
@@ -218,6 +219,11 @@ def install_drafts(app):
 
     @app.post("/drafts/{which}/step")
     async def step(which: UUID, body: Step, request: Request):
+        if body.reply and not body.confirm and hasattr(request.state, "traffic"):
+            peer, visitor = request.state.traffic
+            block = app.state.limits.admit(peer, "ai", visitor, extra=True)
+            if block:
+                return refusal(block, time.time())
         # Reject excess work before claiming a revision or reserving spend.
         if app.state.steps >= app.state.step_limit:
             raise HTTPException(

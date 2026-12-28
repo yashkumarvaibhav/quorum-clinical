@@ -15,6 +15,9 @@ def current():
     return Path(".quorum/server-test/config/Caddyfile").readlink().name
 
 
+QUESTION = {"question": "Count patients with asthma"}
+
+
 def check(client):
     for _ in range(60):
         try:
@@ -22,6 +25,8 @@ def check(client):
             if r.status_code == 200:
                 assert r.json()["items"][0]["count"] == 112
                 assert r.headers["x-quorum-release"] == current()
+                limit = client.post("/drafts", json=QUESTION)
+                assert limit.status_code == 429 and limit.json()["scope"] == "visitor"
                 return
         except httpx.HTTPError:
             pass
@@ -33,6 +38,12 @@ def exercise():
     with fixture() as c:
         c.post("/demo", json={"role": "researcher"}).raise_for_status()
         assert c.post("/questions", json=BRIEF).json()["count"] == 112
+        for _ in range(30):
+            assert (
+                c.post("/drafts", json=QUESTION).raise_for_status().json()["state"]
+                == "thinking"
+            )
+        check(c)
         old = current()
         subprocess.run(["bash", "server/release", "--local", "update"], check=True)
         assert old != current()

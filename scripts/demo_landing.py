@@ -13,9 +13,7 @@ from quorum.plan import Plan
 def examples(url):
     ticket = secrets.token_bytes(32)
     with reader(url, SITE, "public") as db:
-        db.execute(
-            "SELECT quorum_api.visit('researcher',%s,%s,%s)", (ticket, ticket, ticket)
-        )
+        db.execute("SELECT quorum_api.visit('researcher',%s,%s)", (ticket, ticket))
 
     def evaluate(plan):
         result = ask(url, SITE, Plan.parse(plan), ticket, "public")

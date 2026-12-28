@@ -56,7 +56,7 @@ GRANTS = {
 
 
 # No mutations to accounts, approvals or clinical data in the public demo.
-GRANTS["public"] = COMMON + ("visit(text,bytea,bytea,bytea)", "allowance(bytea)")
+GRANTS["public"] = COMMON + ("visit(text,bytea,bytea)", "allowance(bytea)")
 
 
 def login(site, mode="reader"):

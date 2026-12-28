@@ -387,7 +387,7 @@ try {
     }
     const leave = async () => {
       await page.getByLabel('Sign out').click()
-      await button(/Researcher/).waitFor()
+      await page.locator(".roles").getByRole("button", { name: /Researcher/ }).waitFor()
     }
     const calls = []
     page.on('request', (req) => {
@@ -416,7 +416,7 @@ try {
         await route.continue()
       }, {times: 1})
     }
-    await button(/Researcher/).click()
+    await page.locator(".roles").getByRole("button", { name: /Researcher/ }).click()
     if (width === 360) {
       const demoAsk = page.getByLabel('Research question')
       await demoAsk.fill('How many people like Jordan took insulin?')

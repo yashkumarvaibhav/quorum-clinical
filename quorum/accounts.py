@@ -100,6 +100,9 @@ def session(request):
     value = request.cookies.get(getattr(request.app.state, "cookie", COOKIE), "")
     if len(value) != 43:
         raise HTTPException(401, "Sign in again.")
+    if request.app.state.cookie == PUBLIC_COOKIE:
+        # The session must still have the browser identity used at entry.
+        value += request.cookies.get(ALLOWANCE, "")
     return digest(value)
 
 
@@ -182,12 +185,11 @@ def install(app, url, site, demo, public=False, invented=False):
                     if not re.fullmatch(r"[A-Za-z0-9_-]{43}", visitor):
                         visitor = secrets.token_urlsafe(32)
                     db.execute(
-                        "SELECT quorum_api.visit(%s,%s,%s,%s)",
+                        "SELECT quorum_api.visit(%s,%s,%s)",
                         (
                             body.role,
-                            digest(token),
+                            digest(token + visitor if public else token),
                             digest(visitor),
-                            request.state.network if public else digest("loopback"),
                         ),
                     )
                     response.set_cookie(
@@ -203,7 +205,10 @@ def install(app, url, site, demo, public=False, invented=False):
                     db.execute(
                         "SELECT quorum_api.demo(%s,%s)", (body.role, digest(token))
                     )
-            return issue(response, token, request.cookies.get(cookie))
+            previous = request.cookies.get(cookie)
+            if public and previous:
+                previous += request.cookies.get(allowance, "")
+            return issue(response, token, previous)
 
         return
 
