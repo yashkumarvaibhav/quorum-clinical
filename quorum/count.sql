@@ -6,6 +6,8 @@ RETURN (WITH rules AS MATERIALIZED (
     SELECT i, e->>'kind' kind, ARRAY(SELECT jsonb_array_elements_text(e->'terms')) terms,
         e->>'when' timing, (e->>'within_days')::int span, (e->>'min_count')::int minimum,
         (e->>'exclude')::boolean negative, (e->>'latest')::boolean latest,
+        (e->>'first')::boolean earliest, (e->>'distinct_days')::boolean separate,
+        e->>'upper_op' upper_op, (e->>'upper_value')::numeric ceiling,
         e->>'op' op, e->>'unit' unit, (e->>'value')::numeric threshold
     FROM jsonb_array_elements(jsonb_build_array(p->'anchor') || (p->'all') || (p->'any'))
         WITH ORDINALITY x(e,i) WHERE e<>'null' LIMIT 9
@@ -16,7 +18,9 @@ RETURN (WITH rules AS MATERIALIZED (
     WHERE q.i=1 AND r.day IS NOT NULL AND (q.op IS NULL OR (r.unit=q.unit AND CASE q.op
         WHEN '>' THEN r.measurement>q.threshold WHEN '>=' THEN r.measurement>=q.threshold
         WHEN '=' THEN r.measurement=q.threshold WHEN '<' THEN r.measurement<q.threshold
-        WHEN '<=' THEN r.measurement<=q.threshold END))
+        WHEN '<=' THEN r.measurement<=q.threshold END
+        AND CASE q.upper_op WHEN '<' THEN r.measurement<q.ceiling
+            WHEN '<=' THEN r.measurement<=q.ceiling ELSE true END))
     ORDER BY r.patient,CASE WHEN q.latest THEN r.day END DESC,r.day
 ), people AS MATERIALIZED (
     SELECT r.patient,a.day
@@ -27,11 +31,13 @@ RETURN (WITH rules AS MATERIALIZED (
       AND (p->>'min_age' IS NULL OR a.age>=(p->>'min_age')::integer)
       AND (p->>'max_age' IS NULL OR a.age<=(p->>'max_age')::integer)
 ), timed AS NOT MATERIALIZED (
-    SELECT q.i,q.minimum,q.latest,r.patient,r.position,r.day,
+    SELECT q.i,q.minimum,q.latest,q.earliest,q.separate,r.patient,r.position,r.day,
        (q.op IS NULL OR CASE q.op
         WHEN '>' THEN r.measurement>q.threshold WHEN '>=' THEN r.measurement>=q.threshold
         WHEN '=' THEN r.measurement=q.threshold WHEN '<' THEN r.measurement<q.threshold
-        WHEN '<=' THEN r.measurement<=q.threshold END) passed
+        WHEN '<=' THEN r.measurement<=q.threshold END
+        AND CASE q.upper_op WHEN '<' THEN r.measurement<q.ceiling
+            WHEN '<=' THEN r.measurement<=q.ceiling ELSE true END) passed
     FROM rules q JOIN quorum_private.events r
        ON r.hospital=site AND r.kind=q.kind AND r.term=ANY(q.terms)
     JOIN people a ON a.patient=r.patient
@@ -42,15 +48,18 @@ RETURN (WITH rules AS MATERIALIZED (
         WHEN 'on_or_after' THEN r.day>=a.day WHEN 'same' THEN r.day=a.day END
 ), satisfied AS MATERIALIZED (
     -- Common occurrence checks need neither ordering nor a row per ingredient.
-    SELECT DISTINCT patient,i FROM timed WHERE NOT latest AND minimum=1 AND passed
+    SELECT DISTINCT patient,i FROM timed WHERE NOT (latest OR earliest) AND minimum=1 AND passed
     UNION ALL
     SELECT patient,i FROM timed WHERE minimum>1 AND passed
-    GROUP BY patient,i,minimum HAVING count(DISTINCT position)>=minimum
+    GROUP BY patient,i,minimum,separate
+    HAVING count(DISTINCT CASE WHEN separate THEN day-date '2000-01-01' ELSE position END)>=minimum
     UNION ALL
+    -- Rank days before applying the value predicate. Keep every tied reading.
     SELECT patient,i FROM (
-        SELECT DISTINCT ON (patient,i) patient,i,passed
-        FROM timed WHERE latest ORDER BY patient,i,day DESC,position DESC
-    ) last_test WHERE passed
+        SELECT patient,i,passed,rank() OVER (PARTITION BY patient,i
+            ORDER BY CASE WHEN latest THEN day END DESC,day) ordinal
+        FROM timed WHERE latest OR earliest
+    ) ranked WHERE ordinal=1 GROUP BY patient,i HAVING bool_and(passed)
 ), votes AS (
     SELECT a.patient, q.i>1+jsonb_array_length(p->'all') alternative,
            (s.patient IS NOT NULL)<>q.negative AS passed
@@ -129,7 +138,10 @@ BEGIN
                 (array_agg(years ORDER BY d))[1] first_age,
                 (array_agg(years ORDER BY d DESC))[1] last_age
             FROM quorum_private.history(site,a)
-            WHERE d IS NOT NULL AND CASE a->>'op'
+            WHERE d IS NOT NULL AND (a->>'upper_op' IS NULL
+                OR reading < (a->>'upper_value')::numeric
+                OR (a->>'upper_op'='<=' AND reading=(a->>'upper_value')::numeric))
+              AND CASE a->>'op'
                 WHEN '>' THEN reading-(a->>'value')::numeric>0
                 WHEN '<' THEN reading-(a->>'value')::numeric<0
                 WHEN '=' THEN reading-(a->>'value')::numeric=0
@@ -156,14 +168,20 @@ BEGIN
         signs := CASE e->>'op' WHEN '<' THEN ARRAY[-1] WHEN '>' THEN ARRAY[1]
             WHEN '=' THEN ARRAY[0] WHEN '>=' THEN ARRAY[0,1] WHEN '<=' THEN ARRAY[-1,0] END;
         WITH tests AS (
-            SELECT person, d, row_no, signs IS NULL OR
-                 sign(reading-(e->>'value')::numeric)::int=ANY(signs) AS passed
+            SELECT person, d, signs IS NULL OR (
+                 sign(reading-(e->>'value')::numeric)::int=ANY(signs)
+                 AND (e->>'upper_op' IS NULL OR reading < (e->>'upper_value')::numeric
+                    OR (e->>'upper_op'='<=' AND reading=(e->>'upper_value')::numeric))
+                 ) AS passed
             FROM quorum_private.history(site,e)
             JOIN unnest(ids,days) AS anchors(id,anchor_date) ON person=id
             WHERE e->>'when'='any' OR d-anchor_date BETWEEN low_ AND high_
         )
+        -- A boundary day passes exactly when no failed reading lies on it.
         SELECT ARRAY(SELECT person FROM tests GROUP BY person HAVING
-            CASE WHEN (e->>'latest')::boolean THEN (array_agg(passed ORDER BY d DESC,row_no DESC))[1]
+            CASE WHEN (e->>'latest')::boolean THEN max(d) IS DISTINCT FROM max(d) FILTER (WHERE NOT passed)
+                 WHEN (e->>'first')::boolean THEN min(d) IS DISTINCT FROM min(d) FILTER (WHERE NOT passed)
+                 WHEN (e->>'distinct_days')::boolean THEN count(DISTINCT d) FILTER (WHERE passed)>=(e->>'min_count')::int
                  ELSE sum(passed::int)>=(e->>'min_count')::int END) INTO matches;
         IF (e->>'exclude')::boolean THEN
             matches := ARRAY(SELECT unnest(ids) EXCEPT SELECT unnest(matches));

@@ -50,12 +50,13 @@ WITH requested AS (
     FROM jsonb_array_elements(jsonb_build_array(p->'anchor') || (p->'all') || (p->'any')) e
 ), notices AS (
     SELECT DISTINCT CASE
+      WHEN g.rule='conflict' THEN 'Prescriptions whose product and named ingredients disagree are excluded.'
       WHEN g.rule='drug' THEN 'Some products lack a known ingredient and cannot match a medicine by name.'
       WHEN g.source='patients' AND g.rule='sex' THEN 'Missing sex cannot match a sex filter.'
       WHEN g.source='patients' THEN 'People whose age is unknown on the chosen date cannot meet an age limit.'
       WHEN g.rule IN ('start','date') THEN 'Undated events cannot establish timing.'
       WHEN g.rule='parent' THEN 'Events without a linked patient are excluded.'
-      WHEN g.rule IN ('chronology','protein_chronology') THEN 'Tests outside the recorded lifespan are excluded.'
+      WHEN g.rule IN ('chronology','protein_chronology') THEN 'Events outside the recorded lifespan are excluded.'
       WHEN g.rule IN ('unit','index') THEN 'Results with unsupported or missing units cannot be compared.'
       WHEN g.rule IN ('range','count','protein') THEN 'We left out lab values with questionable units or measurements.'
       WHEN g.rule='number' THEN 'Missing or invalid numbers cannot be compared.'
@@ -66,9 +67,12 @@ WITH requested AS (
       (g.source='patients' AND CASE WHEN g.rule='sex' THEN p->>'sex' IS NOT NULL
         ELSE p->>'min_age' IS NOT NULL OR p->>'max_age' IS NOT NULL END)
       OR EXISTS (SELECT FROM requested q WHERE
-        (g.source='medications' AND ((q.kind='drug' AND g.rule IN ('drug','start','parent')) OR (q.kind='product' AND g.code=q.term)))
+        (g.source='medications' AND ((q.kind='drug' AND g.rule IN ('drug','start','parent','chronology','conflict')) OR (q.kind='product' AND g.code=q.term)))
         OR (g.source='observations' AND q.kind='lab' AND g.code=q.term)
         OR (g.source='conditions' AND q.kind='diagnosis' AND g.code=q.term)))
+    UNION
+    SELECT 'First and latest comparisons use the first or last usable day in the window. Every usable reading that day must pass.'
+    WHERE EXISTS (SELECT FROM jsonb_array_elements((p->'all') || (p->'any')) e WHERE e->>'op' IS NOT NULL AND ((e->>'first')::boolean OR (e->>'latest')::boolean))
     UNION
     SELECT 'An exclusion means no matching event was recorded during the time you chose.'
     WHERE EXISTS (SELECT FROM jsonb_array_elements((p->'all') || (p->'any')) e WHERE (e->>'exclude')::boolean)

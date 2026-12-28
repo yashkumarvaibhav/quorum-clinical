@@ -106,6 +106,10 @@ def public_plan(payload, audit, labels):
             ("within_days", None),
             ("exclude", False),
             ("latest", False),
+            ("first", False),
+            ("distinct_days", False),
+            ("upper_op", None),
+            ("upper_value", None),
             ("min_count", 1),
         ):
             if e.get(key, default) != default:

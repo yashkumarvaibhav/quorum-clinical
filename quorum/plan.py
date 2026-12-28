@@ -45,6 +45,11 @@ class Event(Strict):
     lab: str | None = None
     op: Literal["<", "<=", "=", ">=", ">"] | None = None
     value: str | int | Decimal | None = None
+    upper_op: Literal["<", "<="] | None = Field(
+        None,
+        description="Optional upper comparison on the same reading. Requires > or >= below.",
+    )
+    upper_value: str | int | Decimal | None = None
     unit: str | None = None
     when: Literal["any", "before", "after", "same", "on_or_before", "on_or_after"] = (
         "any"
@@ -58,8 +63,17 @@ class Event(Strict):
     min_count: int = Field(
         1, ge=1, le=100000, description="Minimum matching nonduplicate records."
     )
+    distinct_days: bool = Field(
+        False,
+        description="Require min_count separate written days with matching events.",
+    )
+    first: bool = Field(
+        False,
+        description="Compare all usable readings on the earliest usable day in the window.",
+    )
     latest: bool = Field(
-        False, description="Compare only the last usable lab in the time window."
+        False,
+        description="Compare all usable readings on the latest usable day in the window.",
     )
     exclude: bool = Field(False, description="Require no matching event on record.")
 
@@ -97,6 +111,28 @@ class Event(Strict):
             n = numeric(str(self.value))
             require(n is not None and n.copy_abs() <= 10**12)
             self.value = str(n)
+        if self.model_fields_set & {"upper_op", "upper_value"}:
+            require(
+                self.op in (">", ">=")
+                and self.upper_op
+                and self.upper_value is not None
+            )
+            high = numeric(str(self.upper_value))
+            require(
+                high is not None
+                and high.copy_abs() <= 10**12
+                and Decimal(self.value) < high
+            )
+            self.upper_value = str(high)
+        if self.distinct_days:
+            require(self.min_count > 1 and self.when != "same")
+        if self.first:
+            require(
+                self.kind == "lab"
+                and self.op
+                and not self.latest
+                and self.min_count == 1
+            )
         if self.within_days is not None:
             require(self.when not in ("any", "same"))
         if self.latest:
@@ -120,6 +156,10 @@ class Event(Strict):
             "within_days": self.within_days,
             "min_count": self.min_count,
             "latest": self.latest,
+            "first": self.first,
+            "distinct_days": self.distinct_days,
+            "upper_op": self.upper_op,
+            "upper_value": self.upper_value,
             "exclude": self.exclude,
         }
 
@@ -142,7 +182,15 @@ class Plan(Strict):
         events = self.all + self.any
         require(len(events) <= 8 and (self.anchor or events or self.sex))
         require("any" not in self.model_fields_set or self.any)
+        # Do not let separate witnesses masquerade as one bounded measurement.
+        seen = set()
+        for e in self.all:
+            if e.op and not e.exclude:
+                scope = (e.term, e.when, e.within_days, e.first, e.latest)
+                require(scope not in seen)
+                seen.add(scope)
         if self.anchor:
+            require(not self.anchor.first)
             require(
                 not self.anchor.model_fields_set.intersection(
                     {"when", "within_days", "exclude", "min_count"}

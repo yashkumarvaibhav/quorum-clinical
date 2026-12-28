@@ -490,6 +490,8 @@ def check(data, raw):
     result = check_draft(question, raw, data.pop("unit_reply", None))
     for key in ("partial", "sources", "matches", "hints"):
         data.pop(key, None)
+    if "unsupported filter combination" in result.errors:
+        return decline(data)
     if result.plan:
         # Two independent existentials cannot express a single in-range
         # reading. Require separate, explicit time scopes for repeated labs.

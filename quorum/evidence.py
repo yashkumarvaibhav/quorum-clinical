@@ -738,7 +738,12 @@ def check_draft(question, raw, unit_reply=None, *, proposal=False):
         result.sources[f"all.{len(required)}"] = result.sources.pop("any.0")
         required.extend(p.pop("any"))
     if p:
-        result.plan = Plan.parse(p).model_dump(mode="json", exclude_unset=True)
+        try:
+            result.plan = Plan.parse(p).model_dump(mode="json", exclude_unset=True)
+        except ValidationError:
+            result.plan = {}
+            errors.append("unsupported filter combination")
+            return result
     else:
         errors.append("provide at least one supported filter")
     events = (

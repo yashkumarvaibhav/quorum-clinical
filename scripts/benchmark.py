@@ -17,6 +17,25 @@ lab = {"lab": "4548-4"}
 high = dict(lab, op=">", value="5.7", unit="%")
 cases = {
     "brief": BRIEF,
+    "first systolic": {
+        "anchor": {"drug": "lisinopril"},
+        "all": [
+            {
+                "lab": "8480-6",
+                "when": "after",
+                "first": True,
+                "op": "<",
+                "value": "130",
+                "unit": "mm[Hg]",
+            }
+        ],
+    },
+    "band": {"all": [dict(high, op=">=", value="6", upper_op="<=", upper_value="6.5")]},
+    "first HbA1c": {
+        "anchor": met,
+        "all": [dict(high, first=True, when="after", value="6")],
+    },
+    "separate days": {"all": [dict(lab, min_count=2, distinct_days=True)]},
     "metformin": {"all": [met]},
     "insulin": {"all": [ins]},
     "exclusion": {"all": [dict(ins, exclude=True)]},
@@ -69,7 +88,7 @@ def measure(port):
             ["brief"] * 6,
             ["metformin"] * 6,
             list(cases)[:6],
-            list(cases)[6:],
+            list(cases)[6:12],
         ):
             gate = Barrier(6)
             jobs = [workers.submit(request, port, name, gate) for name in names]

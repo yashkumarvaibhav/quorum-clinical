@@ -228,3 +228,91 @@ def test_hemoglobin_is_not_glycated_hemoglobin():
     for name in ("a1c", "HbA1c", "hemoglobin A1c"):
         assert search(name)[0]["term"] == "4548-4"
     assert search("smokers")[0]["term"] == "449868002"
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"first": True, "latest": True},
+        {"first": True, "min_count": 2},
+        {"upper_op": "<="},
+        {"upper_value": 130},
+        {"upper_op": "<", "upper_value": 100},
+        {"upper_op": "<=", "upper_value": 150, "op": "<"},
+        {"distinct_days": True},
+        {"upper_value": False, "upper_op": "<"},
+    ],
+)
+def test_invalid_selection(options):
+    with pytest.raises(ValueError):
+        Plan.parse({"all": [dict(GLU, **options)]})
+
+
+def test_one_witness():
+    with pytest.raises(ValueError):
+        Plan.parse({"all": [GLU, dict(GLU, op="<", value=130)]})
+    with pytest.raises(ValueError):
+        Plan.parse({"anchor": dict(GLU, first=True)})
+
+
+def test_ordered_measurements_and_day_counts(tmp_path, monkeypatch):
+    monkeypatch.setenv("QUORUM_HOME", str(tmp_path / "home"))
+    for key in ("DATABASE_URL", "QUORUM_KEY_FILE", "QUORUM_API_DATABASE_URL"):
+        monkeypatch.delenv(key, raising=False)
+    data = generate(tmp_path, 12)
+    site = uuid4()
+    for i, days in enumerate(
+        [
+            [[80], [160]],
+            [[100], [130]],
+            [[110, 150], [120]],
+            [[115, 125]],
+            [[120], [150, 115]],
+            [[150], [110]],
+            [[110], [125]],
+        ]
+    ):
+        row = dict(data["observations"][i], CODE="2339-0", UNITS="mg/dL")
+        for day, values in enumerate(days, 2):
+            for hour, value in enumerate(values, 8):
+                data["observations"].append(
+                    dict(row, DATE=f"2024-03-0{day}T{hour:02}:00:00Z", VALUE=str(value))
+                )
+        data["observations"].extend(
+            [dict(row, DATE=d, UNITS="wrong") for d in ("2024-03-01", "2024-04-01")]
+        )
+    data["observations"].append(data["observations"][-4])
+    band = dict(GLU, op=">=", upper_op="<=", upper_value="130")
+    for shift in (True, False):
+        save(tmp_path, data)
+        load.load(tmp_path, site, shift)
+
+        def check(want, **options):
+            both(
+                site,
+                {"anchor": MET, "all": [dict(band, when="after", **options)]},
+                want,
+            )
+
+        check([1, 2, 3, 4, 5, 6])
+        check([2, 3, 4, 5, 6], op=">", upper_op="<")
+        check([1, 3, 4, 6], first=True)
+        check([1, 2, 3, 5, 6], latest=True)
+        check([1, 3, 4, 6], latest=True, within_days=2)
+        check([1, 2, 3, 4, 6], min_count=2)
+        check([1, 2, 4, 6], min_count=2, distinct_days=True)
+        check([0, 2, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15], first=True, exclude=True)
+        both(
+            site,
+            {"anchor": band, "all": [dict(MET, when="before", within_days=2)]},
+            [1, 2, 3, 4, 6],
+        )
+        both(
+            site,
+            {"any": [dict(band, first=True), dict(band, latest=True)]},
+            [1, 2, 3, 4, 5, 6],
+        )
+        for rows in data.values():
+            rows.reverse()
+        # Keep both()'s fixture position mapping constant.
+        data["patients"].reverse()
