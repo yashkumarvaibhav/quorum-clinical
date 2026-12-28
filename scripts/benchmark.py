@@ -9,6 +9,7 @@ from time import perf_counter
 from uuid import UUID
 
 from quorum.api import Server
+from quorum.clean import UNITS
 from quorum.plan import BRIEF
 
 met = {"drug": "metformin"}
@@ -46,6 +47,28 @@ cases = {
     "latest after": {"anchor": met, "all": [dict(high, when="after", latest=True)]},
     "sex": {"sex": "F"},
     "diagnosis": {"all": [{"diagnosis": "44054006"}]},
+    "eight latest": {
+        "any": [
+            dict(lab=c, op=">", value=1, unit=UNITS[c], latest=True)
+            for c in (
+                "8480-6",
+                "8462-4",
+                "29463-7",
+                "39156-5",
+                "8302-2",
+                "4548-4",
+                "8867-4",
+                "9279-1",
+            )
+        ]
+    },
+    "eight first": {
+        "any": [
+            dict(lab="8480-6", op="<", unit="mm[Hg]", first=True, value=n)
+            for n in range(120, 128)
+        ]
+    },
+    "duplicate selectors": {"any": [ins] * 8},
     "combined": {
         "anchor": met,
         "all": [dict(lab, min_count=2, when="after"), dict(ins, exclude=True)],

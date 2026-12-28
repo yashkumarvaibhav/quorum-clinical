@@ -320,3 +320,23 @@ def test_ordered_measurements_and_day_counts(tmp_path, monkeypatch):
             rows.reverse()
         # Keep both()'s fixture position mapping constant.
         data["patients"].reverse()
+
+
+def test_first_recount_bypasses_projection(group):
+    # Damage only the primary lifetime index. A recount that used the
+    # same index would silently authorize the wrong answer.
+    with connect() as db, db.transaction(force_rollback=True):
+        db.execute(
+            "DELETE FROM quorum_private.events WHERE hospital=%s AND kind='first_lab' AND term='2339-0'",
+            (group,),
+        )
+        p = Jsonb(Plan.parse({"all": [dict(GLU, first=True)]}).payload())
+        assert db.execute(
+            "SELECT quorum_private.decide(%s,%s,'check')", (group, p)
+        ).fetchone()[0] == {"status": "unavailable"}
+
+
+def test_identical_clauses_are_idempotent(group):
+    assert len(Plan.parse({"any": [INS] * 8}).payload()["any"]) == 1
+    both(group, {"any": [INS] * 8}, range(30))
+    both(group, {"all": [INS], "any": [INS, MET]}, range(30))

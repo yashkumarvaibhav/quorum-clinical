@@ -211,6 +211,10 @@ def run(folder, site, shift):
         )
         progress("Indexing verified events and checking both count paths")
         db.execute("SELECT quorum_private.project(%s)", (site,))
+        db.execute(
+            "UPDATE quorum_private.sites SET count_revision=2 WHERE hospital=%s",
+            (site,),
+        )
         report.released = seed(db, site, expected_members)
         if not os.getenv("DATABASE_URL"):
             grant_reader(db, site)

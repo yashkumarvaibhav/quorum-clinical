@@ -226,7 +226,7 @@ def test_units_do_not_hide_private_markers():
 def select_plan(question, event, anchor=None):
     plan = {"all": [dict(event, words=question)]}
     if anchor:
-        plan["anchor"] = dict(drug=anchor, words="first " + anchor)
+        plan["anchor"] = {"drug": anchor, "words": "first " + anchor}
     data = {"question": question, "steps": []}
     state = planner.interpret(
         data, json.dumps({"action": "plan", "topic": None, "intent": intent(plan)})
@@ -245,7 +245,7 @@ def select_plan(question, event, anchor=None):
 def test_first_lab_selection(term, drug, op, word, value, code):
     q = f"first {term} after the first {drug} {word} {value}"
     assert screen(q)
-    event = dict(lab=term, op=op, value=value, first=True, when="after")
+    event = {"lab": term, "op": op, "value": value, "first": True, "when": "after"}
     plan = select_plan(q, event, drug)
     assert plan["anchor"] == {"drug": drug}
     assert plan["all"] == [
@@ -267,7 +267,13 @@ def test_first_lab_selection(term, drug, op, word, value, code):
 def test_bound_evidence():
     q = "one HbA1c between 6 and 6.5"
     assert screen(q)
-    event = dict(lab="HbA1c", op=">=", value="6", upper_op="<=", upper_value="6.5")
+    event = {
+        "lab": "HbA1c",
+        "op": ">=",
+        "value": "6",
+        "upper_op": "<=",
+        "upper_value": "6.5",
+    }
     assert select_plan(q, event)["all"] == [dict(event, lab="4548-4", unit="%")]
     for change in [
         {"upper_value": "6.6"},
@@ -283,7 +289,7 @@ def test_bound_evidence():
     assert select_plan(strict, dict(event, op=">", upper_op="<"))
     assert not select_plan(
         "Count patients whose first two HbA1c results were above 6",
-        dict(lab="HbA1c", op=">", value=6, min_count=2),
+        {"lab": "HbA1c", "op": ">", "value": 6, "min_count": 2},
     )
     assert (
         select_plan(
@@ -295,7 +301,7 @@ def test_bound_evidence():
 
 
 def test_separate_day_evidence():
-    event = dict(drug="insulin", min_count=2, distinct_days=True)
+    event = {"drug": "insulin", "min_count": 2, "distinct_days": True}
     q = "Count patients with insulin on two distinct days"
     assert screen(q)
     assert select_plan(q, event) == {"all": [event]}

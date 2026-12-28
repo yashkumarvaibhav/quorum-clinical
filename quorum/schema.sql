@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS quorum_private.records (
 );
 -- Upgrade the first release in place without touching the identity map.
 ALTER TABLE quorum_private.sites ADD COLUMN IF NOT EXISTS snapshot_digest bytea;
+ALTER TABLE quorum_private.sites ADD COLUMN IF NOT EXISTS count_revision integer;
 ALTER TABLE quorum_private.records ADD COLUMN IF NOT EXISTS sex text CHECK(sex IN ('F','M','O','U'));
 ALTER TABLE quorum_private.records DROP CONSTRAINT IF EXISTS records_check;
 DO $upgrade$

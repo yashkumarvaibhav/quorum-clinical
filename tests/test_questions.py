@@ -509,3 +509,14 @@ def test_three_way_subtraction(tmp_path, order, overlap):
             port, condition("999")
         )
     assert history(hospital)[-2][1] == "small_combination"
+
+
+def test_reject_stale_count_rules(site):
+    with connect() as db:
+        db.execute(
+            "UPDATE quorum_private.sites SET count_revision=NULL WHERE hospital=%s",
+            (site,),
+        )
+    with serving(site) as port:
+        assert post(port, BRIEF, 503)["status"] == "unavailable"
+    assert history(site) == [("load", "released", None)]

@@ -209,10 +209,20 @@ class Plan(Strict):
         return cls.model_validate(obj)
 
     def payload(self):
+        # Repeating an identical clause within a Boolean group changes no
+        # votes. Repetition requirements belong in min_count.
+        def clauses(group):
+            result = []
+            for event in group:
+                clause = event.payload()
+                if clause not in result:
+                    result.append(clause)
+            return result
+
         return {
             "anchor": self.anchor.payload() if self.anchor else None,
-            "all": [e.payload() for e in self.all],
-            "any": [e.payload() for e in self.any],
+            "all": clauses(self.all),
+            "any": clauses(self.any),
             "min_age": self.min_age,
             "max_age": self.max_age,
             "sex": self.sex,

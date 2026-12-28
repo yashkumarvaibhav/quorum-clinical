@@ -178,7 +178,11 @@ DECLARE a quorum_private.accounts;
 BEGIN
     PERFORM pg_advisory_xact_lock_shared(hashtext('quorum.publish'));
     a := quorum_private.authorize(token,'researcher');
-    RETURN quorum_private.decide(a.hospital,p,'api',NULL,a.id);
+    -- Upgrading shared functions does not rebuild another site's projection.
+    IF NOT EXISTS (SELECT FROM quorum_private.sites WHERE hospital=a.hospital AND count_revision=2) THEN
+        RETURN '{"status":"unavailable"}';
+    END IF;
+    RETURN quorum_private.decide(a.hospital,p,'api',NULL,a.id) || '{"count_revision":2}'::jsonb;
 END $$;
 
 -- Return structured selectors only. Never expose a refusal's size, delta,

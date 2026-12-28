@@ -141,4 +141,8 @@ def ask(url, site, plan, token, mode, draft=None):
         answer = db.execute(
             "SELECT quorum_api.ask(%s,%s)", (token, Jsonb(plan.payload()))
         ).fetchone()[0]
+        # An older database would silently ignore new selectors. Roll back
+        # its decision and draft consumption instead of returning that count.
+        if answer.pop("count_revision", None) != 2:
+            raise ValueError("reload the hospital for current counting rules")
     return answer

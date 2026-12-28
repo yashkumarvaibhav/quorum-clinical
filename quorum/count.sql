@@ -3,7 +3,11 @@ CREATE OR REPLACE FUNCTION quorum_private.cohort(site uuid,p jsonb)
 RETURNS uuid[] LANGUAGE plpgsql STABLE SET jit=off SET plan_cache_mode=force_custom_plan AS $$
 BEGIN
 RETURN (WITH rules AS MATERIALIZED (
-    SELECT i, e->>'kind' kind, ARRAY(SELECT jsonb_array_elements_text(e->'terms')) terms,
+    SELECT i, CASE WHEN i>1 AND e->>'when'='any' AND e->>'op' IS NOT NULL
+                AND e->>'term' NOT IN ('2885-2','10834-0')
+             THEN CASE WHEN (e->>'first')::boolean THEN 'first_lab'
+                       WHEN (e->>'latest')::boolean THEN 'last_lab' ELSE e->>'kind' END
+             ELSE e->>'kind' END kind, ARRAY(SELECT jsonb_array_elements_text(e->'terms')) terms,
         e->>'when' timing, (e->>'within_days')::int span, (e->>'min_count')::int minimum,
         (e->>'exclude')::boolean negative, (e->>'latest')::boolean latest,
         (e->>'first')::boolean earliest, (e->>'distinct_days')::boolean separate,
@@ -127,6 +131,8 @@ DECLARE
     high_ int;
     span int;
     signs int[];
+    remaining uuid[];
+    fast boolean;
 BEGIN
     IF a='null'::jsonb THEN
         SELECT array_agg(patient) INTO ids FROM quorum_private.records
@@ -134,9 +140,9 @@ BEGIN
           AND (p->>'sex' IS NULL OR sex=p->>'sex');
     ELSE
         WITH starts AS (
-            SELECT person, (array_agg(d ORDER BY d))[1] first_day, max(d) last_day,
-                (array_agg(years ORDER BY d))[1] first_age,
-                (array_agg(years ORDER BY d DESC))[1] last_age
+            SELECT person, min(d) first_day, max(d) last_day,
+                min(years) first_age,
+                max(years) last_age
             FROM quorum_private.history(site,a)
             WHERE d IS NOT NULL AND (a->>'upper_op' IS NULL
                 OR reading < (a->>'upper_value')::numeric
@@ -167,15 +173,44 @@ BEGIN
         high_ := CASE e->>'when' WHEN 'before' THEN -1 WHEN 'on_or_before' THEN 0 WHEN 'same' THEN 0 ELSE span END;
         signs := CASE e->>'op' WHEN '<' THEN ARRAY[-1] WHEN '>' THEN ARRAY[1]
             WHEN '=' THEN ARRAY[0] WHEN '>=' THEN ARRAY[0,1] WHEN '<=' THEN ARRAY[-1,0] END;
-        WITH tests AS (
+        -- Required failures and already satisfied alternatives cannot
+        -- change this vote. Restrict index walks to the remaining people.
+        IF i<=jsonb_array_length(p->'all') THEN
+            remaining := allowed;
+        ELSE
+            remaining := ARRAY(SELECT unnest(allowed) EXCEPT SELECT unnest(alternatives));
+        END IF;
+        EXIT WHEN cardinality(remaining)=0;
+        fast := e->>'kind'='lab' AND e->>'op' IS NOT NULL AND e->>'when'='any'
+          AND ((e->>'latest')::boolean OR (e->>'first')::boolean)
+          AND e->>'term' NOT IN ('2885-2','10834-0');
+        WITH readings AS (
+            SELECT person,reading,d FROM quorum_private.history(site,e)
+            JOIN unnest(ids,days) AS anchors(id,anchor_date) ON person=id
+            WHERE NOT fast AND (e->>'when'='any' OR d-anchor_date BETWEEN low_ AND high_)
+            UNION ALL
+            -- For a global boundary, group the original measurements by
+            -- date. An interval must contain both extremes to cover a day.
+            SELECT id,v,edge.day FROM unnest(remaining) people(id)
+            CROSS JOIN LATERAL (
+                SELECT r.day,min(r.measurement) lo,max(r.measurement) hi
+                FROM quorum_private.records r
+                WHERE r.hospital=site AND r.source='observations' AND r.code=e->>'term'
+                  AND r.patient=id AND r.disposition='kept'
+                  AND r.measurement IS NOT NULL AND r.unit=e->>'unit'
+                GROUP BY r.day
+                ORDER BY CASE WHEN (e->>'latest')::boolean THEN r.day END DESC,
+                         CASE WHEN (e->>'first')::boolean THEN r.day END
+                LIMIT 1
+            ) edge CROSS JOIN LATERAL (VALUES(edge.lo),(edge.hi)) extrema(v)
+            WHERE fast
+        ), tests AS (
             SELECT person, d, signs IS NULL OR (
                  sign(reading-(e->>'value')::numeric)::int=ANY(signs)
                  AND (e->>'upper_op' IS NULL OR reading < (e->>'upper_value')::numeric
                     OR (e->>'upper_op'='<=' AND reading=(e->>'upper_value')::numeric))
                  ) AS passed
-            FROM quorum_private.history(site,e)
-            JOIN unnest(ids,days) AS anchors(id,anchor_date) ON person=id
-            WHERE e->>'when'='any' OR d-anchor_date BETWEEN low_ AND high_
+            FROM readings
         )
         -- A boundary day passes exactly when no failed reading lies on it.
         SELECT ARRAY(SELECT person FROM tests GROUP BY person HAVING
@@ -184,7 +219,7 @@ BEGIN
                  WHEN (e->>'distinct_days')::boolean THEN count(DISTINCT d) FILTER (WHERE passed)>=(e->>'min_count')::int
                  ELSE sum(passed::int)>=(e->>'min_count')::int END) INTO matches;
         IF (e->>'exclude')::boolean THEN
-            matches := ARRAY(SELECT unnest(ids) EXCEPT SELECT unnest(matches));
+            matches := ARRAY(SELECT unnest(remaining) EXCEPT SELECT unnest(matches));
         END IF;
         IF i<=jsonb_array_length(p->'all') THEN
             allowed := ARRAY(SELECT unnest(allowed) INTERSECT SELECT unnest(matches));

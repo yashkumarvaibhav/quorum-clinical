@@ -132,7 +132,7 @@ def quantitative(text, start, end):
     before, after = text[:start], text[end:]
     return bool(
         BEFORE_NUMBER.search(before)
-        or re.search(r"\bbetween \d{1,4}(?:\.\d{1,4})?%? and $", before, re.I)
+        or re.search(r"\bbetween \d{1,4}(?:\.\d{1,4})?%? and $", before, re.IGNORECASE)
         or re.search(r"\b(?:age[d]? |between )?\d{1,3} to $", before, re.IGNORECASE)
         or AFTER_NUMBER.match(after)
         or UNIT.match(after.lstrip())

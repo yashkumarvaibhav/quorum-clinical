@@ -32,7 +32,25 @@ BEGIN
     FROM quorum_private.records CROSS JOIN LATERAL unnest(string_to_array(ingredients,'+')) ingredient
     WHERE hospital=site AND source='medications' AND disposition='kept' AND patient IS NOT NULL
     ORDER BY 2,3,4,5,7;
+    -- Index just the first and last usable days for lifetime comparisons.
+    -- Preserve every tied value, and always resolve mutable panels live.
+    INSERT INTO quorum_private.events
+    SELECT site,edge.kind,r.term,r.patient,r.day,r.age,r.position,r.measurement,r.unit
+    FROM (
+        SELECT term,patient,day,age,position,measurement,unit,
+            min(day) OVER history first_day,max(day) OVER history last_day
+        FROM quorum_private.events
+        WHERE hospital=site AND kind='lab' AND measurement IS NOT NULL
+          AND term NOT IN ('2885-2','10834-0')
+        WINDOW history AS (PARTITION BY term,patient)
+    ) r CROSS JOIN LATERAL (VALUES ('first_lab',first_day),('last_lab',last_day)) edge(kind,d)
+    WHERE r.day=edge.d ORDER BY 2,3,4;
     ANALYZE quorum_private.events;
     ANALYZE quorum_private.records;
 END $$;
 REVOKE ALL ON FUNCTION quorum_private.project(uuid) FROM PUBLIC;
+
+-- Locate usable days directly in the original records for the verifier.
+CREATE INDEX IF NOT EXISTS ordered_originals ON quorum_private.records
+    (hospital,code,patient,day) INCLUDE (measurement,unit)
+    WHERE source='observations' AND disposition='kept' AND measurement IS NOT NULL;

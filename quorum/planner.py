@@ -525,11 +525,8 @@ def selection_supported(question, raw):
         e.get("upper_op") for e in rows + [raw.get("anchor", {})]
     ):
         return False
-    if bool(
-        re.search(r"\b(?:separate|different|distinct) (?:days|dates)\b", text)
-    ) != any(e.get("distinct_days") for e in rows):
-        return False
-    return True
+    days = re.search(r"\b(?:separate|different|distinct) (?:days|dates)\b", text)
+    return bool(days) == any(e.get("distinct_days") for e in rows)
 
 
 def check(data, raw):
@@ -557,7 +554,9 @@ def check(data, raw):
             for event in raw.get("all", [])
             + raw.get("any", [])
             + [raw.get("anchor", {})]
-        ) or re.search(r"\b(?:latest|last|earliest|between)\b", question, re.I):
+        ) or re.search(
+            r"\b(?:latest|last|earliest|between)\b", question, re.IGNORECASE
+        ):
             return decline(data)
         if (
             "age" not in data.get("topics", [])
