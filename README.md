@@ -32,6 +32,8 @@ One command loads a folder, answers the research question and opens the website 
 uv run quorum --data /path/to/folder --open
 ```
 
+<p align="center"><img src="docs/pictures/run.gif" width="760" alt="One command loads the folder, shows the research question with 66, offers to skip the AI key and opens the website on localhost"></p>
+
 On **Windows, macOS or Linux**, install [uv](https://docs.astral.sh/uv/) and run from this checkout as a regular user. Point to the four synthetic CSVs. In PowerShell, for example, use `uv run quorum --data "C:\Sample data" --open`. Quorum uses Python 3.11–3.13. uv can install Python and the dependencies on the first run, including local PostgreSQL. The website is bundled.
 
 The terminal shows the research question and answer and prints the local address. If a browser doesn’t open, follow that address. If port 8080 is busy, add `--port 0` for a free port. Keep the terminal open. Press **Ctrl+C** to stop. Running the same command again skips the import when the latest verified load still matches the files and settings. Omit `--open` for a full verification and terminal report only.
@@ -68,7 +70,7 @@ The AI never sees a patient and never counts. It only turns the words of the que
 </tr>
 <tr>
 <td><img src="docs/pictures/decisions.jpg" alt="Decision log with a refused and an answered question"><br><strong>The privacy officer sees why.</strong> Which question was refused, and which earlier answer was too close.</td>
-<td><img src="docs/pictures/dates.jpg" alt="Slider that shifts both dates of an invented patient by the same number of days"><br><strong>Dates move together.</strong> The time in between stays the same, and so does the answer.</td>
+<td><img src="docs/pictures/dates.gif" alt="Slider that shifts both dates of an invented patient by the same number of days"><br><strong>Dates move together.</strong> The time in between stays the same, and so does the answer.</td>
 </tr>
 </table>
 
@@ -84,6 +86,13 @@ The AI never sees a patient and never counts. It only turns the words of the que
 <td valign="top"><strong>Questions in your words</strong><br>Ask in plain language. Before you run the count, see which words led to each filter.</td>
 <td valign="top"><strong>Four roles with undo</strong><br>Researchers count and privacy officers review decisions. Managers can undo unit corrections and admins can restore access.</td>
 <td valign="top"><strong>Date shifting · Bonus</strong><br>We calculate age first, then shift each person’s dates together across all four files. The time between visits stays the same.</td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td width="50%"><img src="docs/pictures/units.jpg" alt="Unit review with a gap of 65.28 before and 0.67 after swapping the units"><br><strong>Swapped units, found in the data.</strong> 25,544 results look swapped. A person sees the evidence and decides.</td>
+<td width="50%"><img src="docs/pictures/ai.jpg" alt="AI permissions with no AI or an outside service"><br><strong>The hospital decides about AI.</strong> Off, in-house or an approved service. Unknown words are never sent.</td>
 </tr>
 </table>
 
@@ -153,6 +162,13 @@ QUORUM_HOME="$(mktemp -d)" uv run quorum --data /path/to/folder --no-shift
 
 ## Check with invented data only
 
+<table>
+<tr>
+<td width="50%"><img src="docs/pictures/badinputs.jpg" alt="Bad input checks with their result"><br><strong>Bad input checks run with every load.</strong> Kept, set aside, removed or stopped, always with the reason.</td>
+<td width="50%"><img src="docs/pictures/terminal.jpg" alt="Terminal output with file, line and column of each fault"><br><strong>A broken folder.</strong> Quorum names the file, the line and the column.</td>
+</tr>
+</table>
+
 The small test files are invented and follow the layout, codes and units of the supplied files. We looked up drug names and unit conversions on public medical sites.
 
 ```sh
@@ -178,6 +194,8 @@ When upgrading, stop older writers and API processes, preserve the private home,
 See [capacity and operations](docs/reports/capacity.md) for burst timings, failure handling, event meanings and reproduction.
 
 ### Reviewer demo
+
+<p align="center"><img src="docs/pictures/landing.jpg" width="760" alt="The start page with one-click demo roles"></p>
 
 ```sh
 uv run quorum-api --demo
@@ -218,6 +236,8 @@ The [API docs](http://127.0.0.1:8080/docs) also support these actions on the sam
 Researchers can use the same docs to run `GET /search?q=insulin`, `POST /questions` or `GET /history`. The default example in the question endpoint runs the brief. Officers use `GET /decisions`. See [the engine guide](docs/reports/engine.md) for the plan language, [the product report](docs/reports/product.md) for verification and security limits, and [the disclosure policy](docs/decisions.md#known-populations) for known groups across loads.
 
 ### Ask in plain language
+
+<p align="center"><img src="docs/pictures/name.gif" width="560" alt="A question with a name is stopped before anything is sent"></p>
 
 The manual builder works without any key. Fresh normal hospitals start with AI off. The local reviewer demo has its own read-only OpenAI approval. Use the `--open` prompt or set `OPENAI_API_KEY` in the server environment. A missing key never selects a different service. After loading, start the entire demo with `uv run quorum-api --demo`. Existing local installations install the policy functions on startup if absent. For an existing external database, stop the API and run `uv run quorum-api --provision` as operator for each hospital before restarting. Schema 14 uses draft format 6. The upgrade expires earlier approvals. Submit older questions again and review the new filters before counting.
 
