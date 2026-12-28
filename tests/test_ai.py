@@ -249,7 +249,9 @@ def test_stop_while_connecting(team, monkeypatch):
     class Delay(httpx.AsyncBaseTransport):
         async def handle_async_request(self, request):
             connected.set()
-            assert release.wait(8)
+            import asyncio
+
+            assert await asyncio.to_thread(release.wait, 8)
             async for chunk in request.stream:
                 written.append(chunk)
             return httpx.Response(200, json=response("ask", topic="timing"))
@@ -444,3 +446,47 @@ def test_stop_on_stale_tab_never_restores_old_limits(team, wire):
     state = officer.call("/officer/ai/stop", {"version": previous["version"]})
     assert state["chosen"] is None and state["sent_hours"] == state["draft_hours"] == 1
     assert start(user)["reason"] == "offline" and not wire
+
+
+def test_slow_dispatch_releases_worker_and_connection(team, monkeypatch):
+    import asyncio
+
+    import anyio
+
+    _, admin, officer, user, *_ = team
+    monkeypatch.setenv("OPENAI_API_KEY", "simulation")
+    change(admin, "openai")
+    choose(officer, "openai")
+    d = start(user, "Count people with diabetes")
+    waiting, finish = Event(), Event()
+    workers = []
+
+    async def stall(request):
+        workers.append(anyio.to_thread.current_default_thread_limiter().borrowed_tokens)
+        waiting.set()
+        while not finish.is_set():
+            await asyncio.sleep(0.01)
+        return httpx.Response(503)
+
+    base = httpx.AsyncClient
+    monkeypatch.setattr(
+        httpx,
+        "AsyncClient",
+        lambda **kw: base(transport=httpx.MockTransport(stall), **kw),
+    )
+    with ThreadPoolExecutor(1) as pool:
+        task = pool.submit(step, user, d)
+        assert waiting.wait(6)
+        try:
+            assert workers == [0]
+            with connect() as db:
+                assert not db.execute(
+                    "SELECT FROM pg_stat_activity WHERE datname=current_database() AND state='idle in transaction' AND usename LIKE 'quorum_reader_%'"
+                ).fetchall()
+            assert user.call("/questions", {"all": [{"diagnosis": "44054006"}]})[
+                "status"
+            ] in {"released", "refused"}
+            officer.call("/officer/ai/stop", {})
+        finally:
+            finish.set()
+        assert task.result()["state"] == "gave_up"

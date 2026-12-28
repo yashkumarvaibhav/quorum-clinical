@@ -1,12 +1,12 @@
 """One browser request advances at most one model step."""
 
-import asyncio
 import time
 from uuid import UUID
 
-from fastapi import Request
+from fastapi import HTTPException, Request
 from psycopg.types.json import Jsonb
 from pydantic import Field
+from starlette.concurrency import run_in_threadpool
 
 from . import planner
 from .access import reader
@@ -143,8 +143,7 @@ def install_drafts(app):
         authenticated(request, "researcher")
         return view(which, query(request, "SELECT quorum_api.draft(%s,%s)", which))
 
-    @app.post("/drafts/{which}/step")
-    def step(which: UUID, body: Step, request: Request):
+    def prepare(which: UUID, body: Step, request: Request):
         authenticated(request, "researcher")
         policy = settings(request)
         route = policy["active"]
@@ -202,28 +201,48 @@ def install_drafts(app):
             return read(which, request)
         if row["policy_version"] != policy["version"]:
             return FALLBACK
-        seconds = float(row["seconds"]) - (time.monotonic() - before)
-        if body.confirm:
-            row["data"]["question"] = row["data"]["question"].rsplit("\n", 1)[0]
-            state, cost = planner.confirm(row["data"])
-        else:
-            state, cost = asyncio.run(
-                planner.advance(
+        return row, route, policy["version"], before
+
+    app.state.steps = 0
+
+    @app.post("/drafts/{which}/step")
+    async def step(which: UUID, body: Step, request: Request):
+        # Reject excess work before claiming a revision or reserving spend.
+        if app.state.steps >= 24:
+            raise HTTPException(
+                503,
+                "Draft service busy. Try again shortly.",
+                headers={"Retry-After": "2"},
+            )
+        app.state.steps += 1
+        try:
+            pending = await run_in_threadpool(prepare, which, body, request)
+            if isinstance(pending, dict):
+                return pending
+            row, route, version, before = pending
+            seconds = float(row["seconds"]) - (time.monotonic() - before)
+            if body.confirm:
+                row["data"]["question"] = row["data"]["question"].rsplit("\n", 1)[0]
+                state, cost = await run_in_threadpool(planner.confirm, row["data"])
+            else:
+                state, cost = await planner.advance(
                     row["data"],
                     seconds,
                     service=resolve(route),
                     dispatch=Dispatch(
-                        request, which, row["revision"], policy["version"], route
+                        request, which, row["revision"], version, route
                     ).send,
                 )
+            row = await run_in_threadpool(
+                query,
+                request,
+                "SELECT quorum_api.finish_draft(%s,%s,%s,%s,%s,%s)",
+                which,
+                row["revision"],
+                state,
+                Jsonb(row["data"]),
+                cost,
             )
-        row = query(
-            request,
-            "SELECT quorum_api.finish_draft(%s,%s,%s,%s,%s,%s)",
-            which,
-            row["revision"],
-            state,
-            Jsonb(row["data"]),
-            cost,
-        )
-        return view(which, row)
+            return view(which, row)
+        finally:
+            app.state.steps -= 1

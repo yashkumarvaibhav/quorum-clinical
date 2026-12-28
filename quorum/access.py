@@ -1,7 +1,7 @@
 """Provision separate, hospital-bound logins for each trust boundary."""
 
 import os
-from contextlib import contextmanager
+from contextlib import asynccontextmanager, contextmanager
 
 import psycopg
 from psycopg import sql
@@ -132,24 +132,44 @@ def reader_url():
     return get_server(home() / "pg").get_uri()
 
 
-@contextmanager
-def reader(url, site, mode="reader"):
-    if mode == "auth":
-        url = os.getenv("QUORUM_AUTH_DATABASE_URL") or url
-    with psycopg.connect(url, user=login(site, mode), connect_timeout=5) as db:
-        db.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
-        db.execute("SET LOCAL search_path=pg_catalog,pg_temp")
-        db.execute("SET LOCAL statement_timeout='30s'")
-        if not db.execute(
-            """
+SETUP = """
+    SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
+    SET LOCAL search_path=pg_catalog,pg_temp;
+    SET LOCAL statement_timeout='30s'
+"""
+SAFE_ROLE = """
             SELECT 1 FROM pg_roles r WHERE rolname=session_user AND session_user=%s
             AND current_user=session_user AND NOT (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication)
             AND NOT EXISTS(SELECT FROM pg_auth_members WHERE member=r.oid)
             AND NOT has_schema_privilege('quorum_private','USAGE')
             AND has_function_privilege(%s,'EXECUTE')
-        """,
-            (login(site, mode), "quorum_api." + GRANTS[mode][0]),
-        ).fetchone():
+        """
+
+
+def role_check(site, mode):
+    return login(site, mode), "quorum_api." + GRANTS[mode][0]
+
+
+@asynccontextmanager
+async def handoff(url, site, mode):
+    async with await psycopg.AsyncConnection.connect(
+        url, user=login(site, mode), connect_timeout=3
+    ) as db:
+        await db.execute(SETUP)
+        await db.execute("SET LOCAL statement_timeout='2s'")
+        cursor = await db.execute(SAFE_ROLE, role_check(site, mode))
+        if not await cursor.fetchone():
+            raise PermissionError("unsafe database role")
+        yield db
+
+
+@contextmanager
+def reader(url, site, mode="reader"):
+    if mode == "auth":
+        url = os.getenv("QUORUM_AUTH_DATABASE_URL") or url
+    with psycopg.connect(url, user=login(site, mode), connect_timeout=5) as db:
+        db.execute(SETUP)
+        if not db.execute(SAFE_ROLE, role_check(site, mode)).fetchone():
             raise PermissionError("unsafe database role")
         yield db
 

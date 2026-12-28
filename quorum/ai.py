@@ -11,9 +11,10 @@ from uuid import UUID
 import httpx
 from fastapi import HTTPException, Query, Request
 from pydantic import Field
+from starlette.concurrency import run_in_threadpool
 
 from . import planner
-from .access import reader
+from .access import handoff, reader
 from .accounts import Body, authenticated, session
 from .plan import parse_json, require
 from .screening import screen
@@ -214,7 +215,8 @@ class Dispatch:
         )
         encoded = raw.encode()
         require(len(encoded) <= 27000)
-        n = call(
+        n = await run_in_threadpool(
+            call,
             self.request,
             "ai_record",
             self.draft,
@@ -232,10 +234,11 @@ class Dispatch:
         async def checked_body():
             # The provider may still be connecting when the officer suspends it.
             # The shared row lock covers only handing the bytes to the socket.
-            with reader(*self.request.app.state.connection) as db:
-                if not db.execute(
+            async with handoff(*self.request.app.state.connection) as db:
+                cursor = await db.execute(
                     "SELECT quorum_api.ai_dispatch(%s,%s)", (session(self.request), n)
-                ).fetchone()[0]:
+                )
+                if not (await cursor.fetchone())[0]:
                     raise Cancelled()
                 yield encoded
 
@@ -272,4 +275,4 @@ class Dispatch:
             outcome = "cancelled"
             raise
         finally:
-            call(self.request, "ai_outcome", n, outcome)
+            await run_in_threadpool(call, self.request, "ai_outcome", n, outcome)
