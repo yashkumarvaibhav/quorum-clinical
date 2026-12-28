@@ -14,8 +14,9 @@ AGE_DIAGNOSES = {name for name, code in NAMES.items() if ("diagnosis", code) in 
 # arbitrary text before a comma, which could include an exclusion.
 INTRODUCTION = re.compile(
     r"^(?:for (?:my|a|our) (?:class(?: project)?|homework|assignment|coursework|study|research|project|startup|presentation|report|dashboard)|"
-    r"quick (?:q|question|check)|doctor here|as a (?:student|founder|doctor)|hey there)"
-    r"\s*[,!:?-]?\s+(?=(?:how|what|count|number|can|could|give|show|patients|people|do|i need|who)\b)",
+    r"(?:(?:hi|hello|hey)[,!]? )?(?:i'm|i am) a (?:(?:med|medical) )?student|"
+    r"our startup wants to know|quick (?:q|question|check)|doctor here|as a (?:student|founder|doctor)|hey there)"
+    r"\s*[,!.:?-]?\s+(?=(?:how|what|count|number|can|could|give|show|patients|people|do|i need|who)\b)",
     re.IGNORECASE,
 )
 

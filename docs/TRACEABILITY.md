@@ -87,3 +87,4 @@
 | Untimed medicine and one-sided lab selectors, independent original prescription lookup | indexes.sql, count.sql | test_compact_occurrences_match_detailed_events, test_family_and_exclusion | Built |
 | Private offline import, operator reset, retained decisions during a reload and committed release guard | server/quorum, server/release, public.py, exhibit.py | test_reconcile_activity_during_replacement, test_imported_demo_cross_browser_and_reset, scripts/public_release.py | Built |
 | Six equal cards, direct threshold comparison and source label | Landing.tsx, Story.tsx, Threshold.tsx, README.md | web/tests/product.mjs, web/tests/public.mjs | Built |
+| Visitor introductions, group wording and everyday names | phrases.py, screening.py | test_everyday.py | [Full catalog](reports/everyday.md) |

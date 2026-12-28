@@ -89,7 +89,7 @@ INTRO = (
 MODIFIERS = r"how|what|which|under|over|with|without|any|both|one|two|three|every|each|male|female|aged|older|younger|our|this|that|their|such|a|an|the|either|high|low|known|current|first|latest|recent|treatment|medication|blood|heart|type|daily|diagnosed|more|less|above|below|taller|heavier|only|total|taking|using"
 ENDINGS = (
     TAILS
-    + r"|diagnos[ie]s|prescriptions?|treatment|measured|recorded|checked|once|records|times|readings|tests?|results?|medications?|levels?|status|measurements?|use|users|together|diagnosed|currently|prescribed|given|cases|history|daily|group|cohort|onset|only|too|now|today|documented|start|date|drugs?|occurrences|episodes|doses|days"
+    + r"|dx|diagnos[ie]s|prescriptions?|treatment|measured|recorded|checked|once|records|times|readings|tests?|results?|medications?|levels?|status|measurements?|use|users|together|diagnosed|currently|prescribed|given|cases|history|daily|group|cohort|onset|only|too|now|today|documented|start|date|drugs?|occurrences|episodes|doses|days"
 )
 
 
@@ -331,7 +331,7 @@ def risk(text, *, reply=False):
         return "screen"
     text = re.sub(r"\bpatient (?:hai|hain)\b", "patients", text, flags=re.IGNORECASE)
     if possible or re.search(
-        r"\b(?:(?:except|excluding) (?!for |patients |men\b|women\b|males?\b|females?\b|ladies\b)|(?:patient|person|individual|like)\s+)(?!with\b|who\b|has\b|had\b|on\b|taking\b|aged?\b|under\b|over\b|count\b)[a-z]+\b",
+        r"\b(?:(?:except|excluding) (?!for |patients |men\b|women\b|males?\b|females?\b|ladies\b)|(?:patient|person|individual|like)\s+)(?!with\b|who\b|whose\b|has\b|had\b|on\b|taking\b|aged?\b|under\b|over\b|count\b)[a-z]+\b",
         text,
         re.IGNORECASE,
     ):
