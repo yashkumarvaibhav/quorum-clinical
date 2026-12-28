@@ -3,13 +3,13 @@
 import re
 import unicodedata
 
-from .catalog import entries
+from .catalog import SPELLINGS, entries
 from .evidence import NAMES, REVIEWED
 from .language import MENTION, UNRESOLVED_CLINICAL, WORDS, unknown
 from .phrases import INTRODUCTION, render
 from .quantities import UNIT
 
-REPHRASE = "Could that be a person’s name? Please rephrase using only group criteria."
+REPHRASE = "Could that be a person’s name? I couldn’t match it safely in the data catalog. Please rephrase using only group criteria."
 MONTH = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*"
 PERSONAL = re.compile(
     r"@|https?://|\b\w+\s+(?:at|\[at\])\s+\w+\s+dot\s+\w+"
@@ -100,7 +100,7 @@ LOCATION = re.compile(
     r"\b(?:in|from|at|around)\s+(?:(?:the|our|this|their) )?+"
     r"(?!(?:city|some point|twenties|thirties|forties|fifties|sixties|seventies|eighties|nineties|least|most|or|age[d]?|first|last|earliest|latest|any|same|start|time|"
     r"diagnosis|prescription|baseline|onset|between|past|under|over|all|both|"
-    r"sample|cohort|group|study|data(?:set|base)?|records|chart|history|"
+    r"sample|cohort|group|study|data(?:set|base)?|records?|chart|history|"
     r"naïve|naive|patients|participants|people|individuals|adults|children|men|women|"
     r"males?|females?|diabetics|asthmatics|smokers|whom|those|one|two|three|four|five|six|seven|eight|nine|ten)\b)"
     r"[a-z]+\b",
@@ -112,6 +112,159 @@ AMBIGUOUS_PRODUCT = re.compile(
     r"\b(?:camila|mirena|kyleena|errin|yaz|levora|liletta|natazia|jolivette|trinessa)\b",
     re.IGNORECASE,
 )
+
+
+# A reviewed complete expression can contain a location preposition
+# ("protein in urine") or a name-like brand plus its device noun. Check
+# personal grammar around that entire noun, never exempt a bare brand.
+CLINICAL_PHRASE = re.compile(
+    r"\b(?:"
+    + "|".join(
+        re.escape(word)
+        for word in sorted(SPELLINGS, key=len, reverse=True)
+        if " " in word
+    )
+    + r")\b",
+    re.IGNORECASE,
+)
+
+
+def noun_slots(text):
+    return CLINICAL_PHRASE.sub("clinicalterm", text)
+
+
+def personal_role(text):
+    """Look at the original grammar before a clinical alias can replace a name."""
+    for match in re.finditer(
+        r"\b(?:asma|allegra|lyrica|savella|leiden|maine|reading|normal)\b",
+        text,
+        re.IGNORECASE,
+    ):
+        word = match[0].lower()
+        before, after = text[: match.start()].lower(), text[match.end() :].lower()
+        if word == "asma" and re.search(
+            r"\b(?:pacientes|personas|mujeres|hombres|tienen|con|com|de|sin|ou|há|cuántos|cuántas|quantos|quantas)\b",
+            before,
+        ):
+            continue
+        if (
+            word in {"allegra", "lyrica", "savella"}
+            and re.search(
+                r"\b(?:prescribed|taking|received|given|took|prescription for) $",
+                before,
+            )
+            and not re.match(r" (?:has|had|is|was|who|takes|took|with)\b", after)
+        ):
+            continue
+        if word == "reading" and (
+            re.search(
+                r"\b(?:latest|first|earliest|most recent|last|a|the|any|one|pressure|glucose|bmi|a1c|hba1c|weight|temperature|pulse|systolic|diastolic) $",
+                before,
+            )
+            or any(m.end() == len(before.rstrip()) for m in MENTION.finditer(before))
+        ):
+            continue
+        if word == "normal" and re.match(
+            r" (?:range|level|test|result|reading|weight|blood|glucose|bmi|hba1c)\b",
+            after,
+        ):
+            continue
+        if word == "leiden" and re.match(r" (?:an|unter)\b", after):
+            continue
+        if word == "maine" and re.match(r" (?:kitne|kitni|dekha)\b", after):
+            continue
+        return True
+    # Callers can address another person or identify an individual using
+    # words that happen to be valid in another language. Require the
+    # grammatical role of a group question, including in short replies.
+    for slot in re.finditer(
+        r"\b(hey|hi|hello|thanks|please|pls|thx|tell|give|show|could|can|would|by)\s+([a-z]+)\b",
+        text,
+        re.IGNORECASE,
+    ):
+        cue, word = slot[1].lower(), slot[2].lower()
+        if (
+            word == "an"
+            and not re.match(
+                r" (?:adult|individual|example|estimate|answer|event|episode|entry|occurrence|clinicalterm)\b",
+                text[slot.end() :],
+                re.IGNORECASE,
+            )
+            and not MENTION.match(text, slot.end() + 1)
+        ):
+            return True
+        if cue in {"could", "can", "would"}:
+            if word not in {
+                "you",
+                "we",
+                "i",
+                "any",
+                "anyone",
+                "there",
+                "this",
+                "it",
+                "the",
+            }:
+                return True
+        elif cue == "by":
+            if not (
+                GROUP.fullmatch(word)
+                or MENTION.match(text, slot.start(2))
+                or word
+                in {
+                    "clinicalterm",
+                    "the",
+                    "a",
+                    "an",
+                    "their",
+                    "age",
+                    "first",
+                    "day",
+                    "prescription",
+                    "diagnosis",
+                    "sex",
+                    "gender",
+                    "weight",
+                    "test",
+                    "count",
+                    "automated",
+                }
+            ):
+                return True
+        elif not (
+            GROUP.fullmatch(word)
+            or re.fullmatch(
+                INTRO
+                + r"|me|us|you|i|we|a|an|there|can|could|would|quick|kindly|please|just|tell|show|get|what|check|answer|unique|distinct|different|only|list|calculate|include|exclude|how|in|my|help|need|use|add|no|of|which|anyone|share|return|stop|estimate",
+                word,
+            )
+        ):
+            return True
+    for m in re.finditer(
+        r"(?:^|[,;:!?] *|\b(?:like|for|about|by|except|including) )([a-z]+) "
+        r"(has|had|took|takes|uses|was given|was prescribed|was diagnosed|lives|is on|treated|received|diagnosed|please|today|among|in)\b",
+        text,
+        re.IGNORECASE,
+    ):
+        word = m[1].lower()
+        if GROUP.fullmatch(word) or re.fullmatch(
+            INTRO
+            + "|those|that|he|she|we|it|anyone|they|i|you|ever|also|both|please|just|already|never|not|first|previously|recently|when|where|who|how|what|any|once|twice|on|presented",
+            word,
+        ):
+            continue
+        if m[2].lower() in {"please", "today", "among", "in", "diagnosed"} and (
+            word in NAMES or word in SPELLINGS or word == "clinicalterm"
+        ):
+            continue
+        if (
+            word in WORDS
+            or word in NAMES
+            or word in SPELLINGS
+            or word == "clinicalterm"
+        ):
+            return True
+    return False
 
 
 def isolated_person(line):
@@ -136,7 +289,7 @@ def isolated_person(line):
         r"\b(?:please|thanks|only|pls|plz|thx)\b[.!? ]*$", "", line, flags=re.IGNORECASE
     ).strip()
     for match in re.finditer(
-        r"(?:^|[.?!;,]\s*)(?:count |how many |number of )?([a-z]+)(?=\s+(?:with|has|takes|had|got|took|uses|is|on|was prescribed|was diagnosed|has been|and others|patients?|above|below|over|under)\b|:)",
+        r"(?:^|[.?!;,]\s*)(?:count (?:of )?|how many |number of )?([a-z]+)(?=\s+(?:with|has|takes|had|got|took|uses|is|on|was prescribed|was diagnosed|has been|and others|patients?|above|below|over|under)\b|:)",
         line,
         re.IGNORECASE,
     ):
@@ -212,6 +365,10 @@ def isolated_person(line):
     ):
         return True
     final = re.search(r"\s+([a-z]+)[.?!]*$", line, re.IGNORECASE)
+    if re.search(r"\b(?:yes|no)\W*$", line, re.IGNORECASE):
+        prior = re.search(r"\s([a-z]+) (?:yes|no)\W*$", line, re.IGNORECASE)
+        if prior and suspicious(prior[1], ENDINGS):
+            return True
     endings = ENDINGS
     if re.search(
         r"\b(?:kitn[aei]|ko|hai|ne|mein|kya|ka|ke|ki|aur|wali|wale|liya|hui|tha|se|logon)\b",
@@ -226,7 +383,7 @@ def isolated_person(line):
 
 def risk(text, *, reply=False):
     # Match personal details on a folded copy only. Keep accented excerpts intact.
-    if not text or len(text) > 500:
+    if not text or len(text) > 500 or re.search("[İıſK]", text):
         return "screen"
     if reply and UNIT.fullmatch(text) and text not in WORDS:
         return None
@@ -241,7 +398,20 @@ def risk(text, *, reply=False):
     )
 
     original = INTRODUCTION.sub("Please ", original)
+    original = re.sub(
+        r"\bcame in with\b", "presented with", original, flags=re.IGNORECASE
+    )
+    original = re.sub(
+        r"\bcount each (?:person|patient) once\b",
+        "count distinct patients",
+        original,
+        flags=re.IGNORECASE,
+    )
+    original = noun_slots(original)
     if AMBIGUOUS_PRODUCT.search(original) or LOCATION.search(original):
+        return "name"
+
+    if personal_role(original):
         return "name"
 
     def clinical_initial(match):
@@ -262,7 +432,7 @@ def risk(text, *, reply=False):
     ):
         return "screen"
     text = render(text).text
-    if LOCATION.search(text) or AMBIGUOUS_PRODUCT.search(text):
+    if LOCATION.search(noun_slots(text)) or AMBIGUOUS_PRODUCT.search(text):
         return "name"
     # Match complete, approved units only, after a number. Do this before
     # accent folding so that °F and µmol/L retain their spelling for review.
@@ -310,7 +480,7 @@ def risk(text, *, reply=False):
             re.IGNORECASE,
         ):
             return "name"
-        if isolated_person(line):
+        if isolated_person(noun_slots(line)):
             return "name"
     if len(NAME.findall(text)) > 1:
         return "screen"

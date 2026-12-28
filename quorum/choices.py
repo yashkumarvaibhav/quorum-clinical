@@ -2,8 +2,10 @@
 
 import re
 
+from .catalog import ALTERNATIVES, SPOKEN
 from .evidence import MENTION
 from .language import unknown_spans
+from .phrases import FORM
 from .screening import screen
 
 STAGES = [f"chronic kidney disease stage {n}" for n in (1, 2, 3)]
@@ -33,7 +35,69 @@ DEFINITIONS = (
 )
 
 
-def definitions(question):
+BROAD = re.compile(
+    r"\b(?:"
+    + "|".join(map(re.escape, sorted(ALTERNATIVES, key=len, reverse=True)))
+    + r")\b",
+    re.IGNORECASE,
+)
+LABEL = {term: label for (_, term), label in SPOKEN.items()}
+
+
+def broad_names(question):
+    # An ambiguous word inside a longer reviewed name is already resolved.
+    # e.g. "arthritis" in "arthritis of the knee" or "cancer" in "breast cancer".
+    if not BROAD.search(question):
+        return
+    spans = [m.span() for regex in (FORM, MENTION) for m in regex.finditer(question)]
+    for match in BROAD.finditer(question):
+        if not any(
+            a <= match.start() and match.end() <= b and (a, b) != match.span()
+            for a, b in spans
+        ):
+            yield match
+
+
+def catalog_choice(question, reply=False):
+    names = list(broad_names(question))
+    if not names:
+        return None
+    match = names[0]
+    key = match[0].casefold()
+    # Screen a representative version of subsequent choices without
+    # rewriting them in the proposed question.
+    suffix = question[match.end() :]
+    for other in reversed(names[1:]):
+        start = other.start() - match.end()
+        suffix = (
+            suffix[:start]
+            + LABEL[ALTERNATIVES[other[0].casefold()][0]]
+            + suffix[start + len(other[0]) :]
+        )
+    choices = []
+    for term in ALTERNATIVES[key]:
+        label = LABEL[term]
+        # A high result still needs a cutoff if a measurement is chosen.
+        if key.startswith("high ") and ("lab", term) in SPOKEN:
+            label = "high " + label
+        candidate = question[: match.start()] + label + question[match.end() :]
+        probe = question[: match.start()] + label + suffix
+        if len(candidate) <= 500 and screen(probe, reply=reply):
+            choices.append(candidate)
+    if len(choices) >= 2:
+        return {
+            "prompt": f"Which record do you mean by “{match[0]}”? Choose one or revise your question.",
+            "choices": choices,
+        }
+    return {
+        "prompt": "No complete match in the reviewed data catalog. Check the clinical names and use group criteria only. Nothing was sent.",
+        "choices": [],
+    }
+
+
+def definitions(question, reply=False):
+    if options := catalog_choice(question, reply):
+        return options
     spans = list(unknown_spans(question))
     if not spans:
         # "Since" does not say whether to include the starting day.

@@ -8,7 +8,7 @@ from difflib import get_close_matches
 
 from pydantic import ValidationError
 
-from .catalog import BRANDS, entries, key, search
+from .catalog import BRANDS, SPOKEN, entries, key, search
 from .plan import Event, Plan
 from .quantities import canonical, read_unit
 
@@ -17,6 +17,10 @@ REVIEWED = [
     {k: row[k] for k in ("kind", "name", "term", "unit") if row.get(k)}
     for row in entries()
 ]
+# The provider receives formulation labels, never name-like brands.
+for row in REVIEWED:
+    if row["kind"] == "product":
+        row["name"] = SPOKEN.get(("product", row["term"]), row["name"])
 BY_ID = {(row["kind"], row["term"]): row for row in REVIEWED}
 # Unambiguous short names. Do not silently take the first fuzzy search result.
 ALIASES = {
@@ -112,6 +116,8 @@ ALIASES = {
     **{name.lower(): code for code, name in BRANDS.items()},
 }
 NAMES = {r["name"].lower(): r["term"] for r in REVIEWED if r["kind"] != "product"}
+for (_, term), phrase in SPOKEN.items():
+    ALIASES.setdefault(phrase.lower(), term)
 NAMES.update(ALIASES)
 MENTION = re.compile(
     r"\b(?:" + "|".join(map(re.escape, sorted(NAMES, key=len, reverse=True))) + r")\b",
@@ -126,9 +132,9 @@ def resolve(kind, name):
     needle = key(name)
     if not needle:
         raise ValueError("empty clinical term")
-    rows = search(name, kind)
     if (kind, SHORT.get(needle)) in BY_ID:
         return BY_ID[kind, SHORT[needle]]
+    rows = search(name, kind)
     exact = [r for r in rows if key(r["name"]) == needle]
     if len(exact) == 1:
         return BY_ID[kind, exact[0]["term"]]

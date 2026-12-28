@@ -6,6 +6,7 @@
 !quorum/limit.html
 !quorum/*.py
 !quorum/*.json
+!quorum/*.txt
 !quorum/*.sql
 !quorum/static/
 !quorum/static/**

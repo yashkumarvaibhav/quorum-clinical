@@ -1,0 +1,461 @@
+diagnosis|162864005|obesity diagnosis|diagnosed obesity|obesity code
+diagnosis|15777000|prediabetes|pre diabetes|pre-diabetes|borderline diabetes
+diagnosis|271737000|anemia|anaemia|low red blood cell diagnosis
+diagnosis|59621000|hypertension|high blood pressure|high bp
+diagnosis|70704007|wrist sprain|sprained wrist|twisted wrist|wrist sprains
+diagnosis|230265002|familial early onset Alzheimer's disease|inherited early onset Alzheimer's|early onset familial Alzheimer's|familial early-onset Alzheimer's
+diagnosis|201834006|hand osteoarthritis|arthritis of the hand|hand arthritis|osteoarthritis of the hand|osteoarthritis of hand
+diagnosis|444814009|viral sinusitis|viral sinus infection
+diagnosis|195662009|acute viral pharyngitis|viral sore throat|viral pharyngitis|viral throat infection
+diagnosis|284551006|foot laceration|cut on the foot|cut foot|foot cut|foot cuts
+diagnosis|233604007|pneumonia
+diagnosis|19169002|first trimester miscarriage|miscarriage|miscarriages|early miscarriage|pregnancy loss in the first trimester|first-trimester miscarriage
+diagnosis|44054006|type 2 diabetes|type two diabetes
+diagnosis|302870006|hypertriglyceridemia|high triglycerides diagnosis|diagnosed high triglycerides|hypertriglyceridaemia
+diagnosis|237602007|metabolic syndrome|syndrome x
+diagnosis|446096008|perennial allergic rhinitis|year round hay fever|year-round hay fever|year round nasal allergies
+diagnosis|301011002|E coli UTI|E. coli UTI|E coli urinary tract infection|E. coli urinary tract infection|E coli bladder infection
+diagnosis|72892002|normal pregnancy|uncomplicated pregnancy
+diagnosis|79586000|tubal pregnancy|ectopic pregnancy in the tube|tubal ectopic pregnancy|ectopic pregnancy
+diagnosis|10509002|acute bronchitis|bronchitis|chest cold
+diagnosis|156073000|unknown fetal complication|unspecified fetal complication|unexplained fetal complication
+diagnosis|68496003|colon polyp|colon polyps|polyp in the colon|polyps in the colon|colonic polyps|colonic polyp|polyps of the colon|polyp of the colon|polyps in colon|polyps of colon
+diagnosis|197927001|recurrent UTI|recurrent UTIs|repeat urinary tract infections|recurrent urinary tract infections|recurring UTIs|repeated UTIs|recurring urinary tract infections
+diagnosis|284549007|hand laceration|cut hand|cut on the hand|hand cut|hand cuts
+diagnosis|65966004|forearm fracture|broken forearm|fractured forearm|broken lower arm
+diagnosis|65363002|middle ear infection|ear infection|middle ear infections|ear infections
+diagnosis|262574004|gunshot wound|gunshot injury|bullet wounds|gunshot wounds
+diagnosis|40055000|chronic sinusitis|chronic sinus infection|long term sinusitis
+diagnosis|80394007|hyperglycemia|high blood sugar diagnosis|diagnosed high blood sugar|hyperglycaemia
+diagnosis|185086009|chronic obstructive bronchitis|obstructive bronchitis
+diagnosis|55822004|hyperlipidemia|high cholesterol|raised cholesterol|elevated cholesterol|high lipids|high blood fats|hypercholesterolemia|dyslipidemia|hypercholesterolaemia|hyperlipidaemia|high cholesterol diagnosis
+diagnosis|239873007|knee osteoarthritis|arthritis of the knee|arthritis of knee|knee arthritis|osteoarthritis of the knee|knee OA|OA of knee|OA of the knee|arthritic knee|arthritis in the knee|arthritis in knee
+diagnosis|431855005|chronic kidney disease stage 1|stage 1 kidney disease|stage 1 CKD
+diagnosis|127013003|diabetic renal disease|diabetic kidney disease|diabetic nephropathy|kidney disease due to diabetes
+diagnosis|126906006|prostate neoplasm|prostate tumor|prostate tumour|prostatic neoplasm
+diagnosis|92691004|prostate carcinoma in situ|prostate cancer in situ|in situ prostate cancer
+diagnosis|44465007|ankle sprain|sprained ankle|twisted ankle|ankle sprains
+diagnosis|43878008|strep throat|streptococcal pharyngitis|strep infection of the throat
+diagnosis|88805009|chronic congestive heart failure|heart failure|congestive heart failure|chronic heart failure|CHF|chronic CHF|congestive cardiac failure
+diagnosis|230690007|stroke|strokes|CVA
+diagnosis|75498004|acute bacterial sinusitis|bacterial sinus infection|bacterial sinusitis
+diagnosis|6072007|rectal bleeding|anal bleeding|bleeding from the rectum
+diagnosis|236077008|prolonged diarrhea|persistent diarrhea|prolonged diarrhoea|long lasting diarrhea
+diagnosis|363406005|malignant tumor of colon|malignant colon tumor|malignant tumour of colon|malignant tumor of the colon
+diagnosis|403190006|first degree burn|first-degree burn|first degree burns|first-degree burns|superficial burn
+diagnosis|128613002|seizure disorder|seizure disorders
+diagnosis|703151001|history of single seizure|single seizure history|history of a single seizure|one previous seizure
+diagnosis|27942005|shock|medical shock
+diagnosis|410429000|cardiac arrest|heart stopped|sudden cardiac arrest
+diagnosis|429007001|history of cardiac arrest|past cardiac arrest|previous cardiac arrest
+diagnosis|370247008|facial laceration|cut on the face|cut face|face cut|facial cut
+diagnosis|35999006|blighted ovum|empty pregnancy sac|anembryonic pregnancy
+diagnosis|398254007|preeclampsia|pre-eclampsia|pre eclampsia
+diagnosis|49436004|atrial fibrillation|afib|a-fib|a fib
+diagnosis|249944006|arm monoparesis|weakness of one arm|one arm weakness|weakness in one arm
+diagnosis|386806002|cognitive impairment|impaired thinking|cognition problems
+diagnosis|22325002|abnormal gait|walking problems|abnormal walking|gait abnormality
+diagnosis|723857007|silent brain microbleed|silent brain bleed|silent cerebral microbleed
+diagnosis|64859006|osteoporosis|brittle bones|bone thinning diagnosis
+diagnosis|359817006|closed hip fracture|broken hip|hip fracture|fractured hip|broken hips
+diagnosis|443165006|osteoporotic fracture|fracture due to osteoporosis|osteoporosis fracture|osteoporosis related fracture
+diagnosis|39848009|neck whiplash|whiplash|whiplash injury
+diagnosis|53741008|coronary heart disease|coronary artery disease|CAD|CHD|coronary disease
+diagnosis|283385000|thigh laceration|cut thigh|thigh cut|cut on the thigh
+diagnosis|93761005|primary colon cancer|primary cancer of the colon|primary colon tumour
+diagnosis|24079001|atopic dermatitis|eczema|atopic eczema
+diagnosis|232353008|perennial allergic rhinitis with seasonal variation|year round allergies with seasonal flares|year round hay fever with seasonal flares
+diagnosis|36971009|sinusitis|sinusitis diagnosis
+diagnosis|283371005|forearm laceration|cut forearm|forearm cut|cut on the forearm
+diagnosis|198992004|antepartum eclampsia|eclampsia before delivery|eclampsia during pregnancy|eclampsia
+diagnosis|84757009|epilepsy
+diagnosis|309557009|facial numbness|numb face|face numbness|numbness of the face
+diagnosis|26929004|Alzheimer's disease|Alzheimers|Alzheimers disease|Alzheimer disease
+diagnosis|449868002|daily tobacco smoking|daily smoker|daily smokers|smoked every day|smoking daily|daily cigarette smoking
+diagnosis|196416002|impacted molars|impacted wisdom teeth|impacted molar
+diagnosis|368581000119106|type 2 diabetic neuropathy|diabetic neuropathy|diabetic nerve damage|neuropathy from diabetes
+diagnosis|422034002|type 2 diabetic retinopathy|diabetic retinopathy diagnosis|diabetic eye disease diagnosis
+diagnosis|444448004|knee MCL injury|MCL injury|injured MCL|medial collateral ligament injury
+diagnosis|263102004|wrist fracture with subluxation|broken wrist with partial dislocation|wrist fracture dislocation|broken wrist
+diagnosis|275272006|traumatic brain damage|brain damage from injury|brain damage after trauma
+diagnosis|110030002|brain concussion|concussion injury
+diagnosis|87433001|pulmonary emphysema|emphysema
+diagnosis|7200002|alcoholism|alcohol dependence|alcohol addiction
+diagnosis|162573006|suspected lung cancer|possible lung cancer
+diagnosis|254637007|non-small cell lung cancer|NSCLC|non small cell lung cancer|non-small-cell lung cancer
+diagnosis|424132000|stage 1 non-small cell lung cancer|stage 1 NSCLC|stage one non small cell lung cancer|stage I NSCLC
+diagnosis|38822007|cystitis|bladder infection|bladder inflammation
+diagnosis|254837009|breast cancer|cancer of the breast|breast carcinoma|malignant breast tumor|malignant breast tumour|breast malignancy|breast tumour malignancy
+diagnosis|55680006|drug overdose|overdose|medication overdose
+diagnosis|74400008|appendicitis
+diagnosis|428251008|history of appendectomy|appendix removed|appendectomy|appendicectomy|appendix removal
+diagnosis|90560007|gout
+diagnosis|16114001|ankle fracture|broken ankle|fractured ankle|broken ankles|ankle break|fracture of the ankle
+diagnosis|1551000119108|nonproliferative diabetic retinopathy|NPDR|non-proliferative diabetic retinopathy
+diagnosis|62106007|concussion without loss of consciousness|concussion without passing out|concussion with no blackout|concussion without blackout
+diagnosis|83664006|idiopathic atrophic hypothyroidism|underactive thyroid|hypothyroidism|low thyroid
+diagnosis|124171000119105|chronic intractable migraine without aura|chronic migraine without aura|migraine without aura|chronic migraines without aura|migraine|migraines
+diagnosis|713197008|recurrent rectal polyp|recurrent rectal polyps|recurring rectal polyps|rectal polyps|rectal polyp
+diagnosis|97331000119101|diabetic macular edema with retinopathy|diabetic macular edema|diabetic macular oedema|diabetic eye swelling with retinopathy
+diagnosis|1501000119109|proliferative diabetic retinopathy|PDR
+diagnosis|307731004|rotator cuff tendon injury|rotator cuff injury|injured rotator cuff|shoulder rotator cuff injury
+diagnosis|403191005|second degree burn|second-degree burn|second degree burns|second-degree burns|partial thickness burn
+diagnosis|444470001|ACL injury|injured ACL|anterior cruciate ligament injury|knee ACL injury
+diagnosis|82423001|chronic pain|long term pain|long-term pain|persistent pain
+diagnosis|314994000|metastatic prostate cancer|prostate cancer that spread|prostate cancer spread
+diagnosis|370143000|major depression|depression|major depressive disorder|clinical depression|MDD
+diagnosis|58150001|collarbone fracture|broken collarbone|broken collar bone|fractured collarbone|broken clavicle|clavicle fracture|fractured clavicle|fracture of the collarbone
+diagnosis|233678006|childhood asthma|pediatric asthma|paediatric asthma
+diagnosis|69896004|rheumatoid arthritis|rheumatoid joint disease
+diagnosis|22298006|myocardial infarction|heart attack|heart attacks|acute heart attack
+diagnosis|399211009|history of myocardial infarction|previous heart attack|past heart attack|history of heart attack|history of a heart attack|old heart attack
+diagnosis|62564004|concussion with loss of consciousness|concussion with blackout|concussion with passing out|concussion with a blackout
+diagnosis|109838007|overlapping colon cancer|overlapping malignant tumor of colon|overlapping cancer of the colon
+diagnosis|47693006|ruptured appendix|burst appendix|perforated appendix|appendix rupture
+diagnosis|239872002|hip osteoarthritis|arthritis of the hip|arthritis of hip|hip arthritis|osteoarthritis of the hip|hip OA|arthritis in the hip|arthritis in hip
+diagnosis|239720000|torn meniscus|meniscus tear|meniscal tear|torn knee meniscus|knee meniscus tear
+diagnosis|408512008|severe obesity diagnosis|morbid obesity|severe obesity|severely obese|morbidly obese
+diagnosis|33737001|rib fracture|broken rib|fractured rib|broken ribs|rib fractures
+diagnosis|8011004|dysarthria|slurred speech|speech articulation disorder
+diagnosis|5602001|opioid abuse|opioid misuse|opiate abuse
+diagnosis|192127007|childhood attention deficit disorder|childhood ADD|child ADD|attention deficit disorder in children|attention deficit disorder
+diagnosis|95417003|fibromyalgia|fibromyalgia syndrome
+diagnosis|30832001|ruptured patellar tendon|torn patellar tendon|patellar tendon rupture|torn kneecap tendon
+diagnosis|65275009|acute cholecystitis|inflamed gallbladder|gallbladder inflammation|cholecystitis
+diagnosis|235919008|gallstones|gallstone|gall stones|gallstone disease
+diagnosis|367498001|seasonal allergic rhinitis|seasonal allergies|seasonal hay fever
+diagnosis|40275004|contact dermatitis|contact rash
+diagnosis|254632001|small cell lung cancer|SCLC|small-cell lung cancer
+diagnosis|67811000119102|stage 1 small cell lung cancer|stage one small cell lung cancer|stage 1 SCLC|stage I SCLC
+diagnosis|94260004|secondary colon cancer|secondary cancer of the colon|metastasis to the colon
+diagnosis|431856006|chronic kidney disease stage 2|stage 2 CKD|stage 2 kidney disease
+diagnosis|90781000119102|diabetic microalbuminuria|microalbuminuria due to diabetes|diabetic urine albumin diagnosis
+diagnosis|241929008|acute allergic reaction|allergic reaction|sudden allergic reaction
+drug|acetaminophen|acetaminophen|Tylenol
+drug|albuterol|albuterol|salbutamol|Ventolin
+drug|alendronic acid|alendronic acid|alendronate|Fosamax
+drug|allopurinol|allopurinol|Zyloprim
+drug|alteplase|alteplase|Activase
+drug|amiodarone|amiodarone|Cordarone
+drug|amlodipine|amlodipine|Norvasc
+drug|amoxicillin|amoxicillin|amoxycillin|Amoxil
+drug|aspirin|aspirin|acetylsalicylic acid
+drug|astemizole|astemizole|Hismanal
+drug|atorvastatin|atorvastatin|Lipitor
+drug|calcium carbonate|calcium carbonate|calcium carbonate supplement
+drug|captopril|captopril|Capoten
+drug|carvedilol|carvedilol|Coreg
+drug|cefuroxime|cefuroxime|Ceftin
+drug|chlorpheniramine|chlorpheniramine|chlorphenamine
+drug|cholecalciferol|cholecalciferol|vitamin D3|vitamin D 3
+drug|clavulanate|clavulanate|clavulanic acid
+drug|clonazepam|clonazepam|Klonopin
+drug|clopidogrel|clopidogrel|Plavix
+drug|colchicine|colchicine|Colcrys
+drug|dextromethorphan|dextromethorphan|DXM
+drug|diazepam|diazepam|Valium
+drug|digoxin|digoxin|Lanoxin
+drug|diphenhydramine|diphenhydramine|Benadryl
+drug|docetaxel|docetaxel|Taxotere
+drug|donepezil|donepezil|Aricept
+drug|doxylamine|doxylamine|doxylamine succinate
+drug|duloxetine|duloxetine|Cymbalta
+drug|epinephrine|epinephrine|adrenaline
+drug|epoetin alfa|epoetin alfa|epoetin alpha
+drug|ethinyl estradiol|ethinyl estradiol|ethinylestradiol
+drug|ferrous sulfate|ferrous sulfate|ferrous sulphate|iron supplement|iron supplements
+drug|fexofenadine|fexofenadine|Allegra
+drug|fluoxetine|fluoxetine|Prozac
+drug|furosemide|furosemide|Lasix|frusemide
+drug|galantamine|galantamine|Razadyne
+drug|hydrochlorothiazide|hydrochlorothiazide|HCTZ
+drug|ibuprofen|ibuprofen|Advil|Motrin
+drug|isophane human insulin|isophane human insulin|NPH insulin|human NPH insulin|isophane insulin
+drug|leucovorin|leucovorin|folinic acid
+drug|leuprolide|leuprolide|leuprorelin
+drug|levothyroxine|levothyroxine|Synthroid|levothyroxine sodium
+drug|lisinopril|lisinopril|Zestril|Prinivil
+drug|loratadine|loratadine|Claritin
+drug|losartan|losartan|Cozaar
+drug|memantine|memantine|Namenda
+drug|meperidine|meperidine|pethidine|Demerol
+drug|milnacipran|milnacipran|Savella
+drug|naproxen|naproxen|Aleve
+drug|nitrofurantoin|nitrofurantoin|Macrodantin
+drug|nitroglycerin|nitroglycerin|glyceryl trinitrate|GTN
+drug|norethindrone|norethindrone|norethisterone
+drug|ondansetron|ondansetron|Zofran
+drug|oxaliplatin|oxaliplatin|Eloxatin
+drug|paclitaxel|paclitaxel|Taxol
+drug|penicillin v|penicillin v|penicillin VK|phenoxymethylpenicillin
+drug|phenazopyridine|phenazopyridine|Pyridium
+drug|pregabalin|pregabalin|Lyrica
+drug|propofol|propofol|Diprivan
+drug|regular human insulin|regular human insulin|regular insulin
+drug|sertraline|sertraline|Zoloft
+drug|simvastatin|simvastatin|Zocor
+drug|sodium chloride|sodium chloride|saline
+drug|tamoxifen|tamoxifen|Nolvadex
+drug|valsartan|valsartan|Diovan
+drug|vitamin b12|vitamin b12|vitamin B 12|B12
+drug|vitamin k|vitamin k|vit K
+drug|warfarin|warfarin|Coumadin
+product|2001499|vitamin B12 injection|B12 shot|vitamin B12 shot|B12 injection
+product|310965|ibuprofen 200 mg tablet|ibuprofen 200 mg|200 mg ibuprofen|200 mg ibuprofen tablets
+product|314076|lisinopril 10 mg tablet|lisinopril 10 mg|10 mg lisinopril|10 mg lisinopril tablets
+product|310436|galantamine 4 mg tablet|galantamine 4 mg|4 mg galantamine
+product|849574|naproxen sodium 220 mg tablet|naproxen 220 mg|220 mg naproxen|naproxen sodium 220 mg
+product|562251|amoxicillin clavulanate tablet|amoxicillin with clavulanate|amoxicillin-clavulanate|co-amoxiclav|Augmentin|amoxicillin and clavulanate combination|amoxicillin plus clavulanate|amoxicillin/clavulanate|amoxicillin clavulanate|combination amoxicillin and clavulanate tablets|combination amoxicillin and clavulanate tablet|amoxicillin and clavulanate tablets|amoxicillin and clavulanate tablet|amoxicillin-clavulanate tablets
+product|996740|memantine oral solution|liquid memantine|memantine solution
+product|310325|ferrous sulfate 325 mg tablet|ferrous sulfate 325 mg|iron tablets|iron pills
+product|310798|hydrochlorothiazide 25 mg tablet|HCTZ 25 mg|25 mg hydrochlorothiazide
+product|665078|loratadine chewable tablet|chewable loratadine|loratadine 5 mg
+product|1870230|epinephrine auto injector|EpiPen|epinephrine auto-injector|adrenaline auto-injector
+product|308136|amlodipine 2.5 mg tablet|amlodipine 2.5 mg|2.5 mg amlodipine
+product|311989|nitrofurantoin suspension|liquid nitrofurantoin|nitrofurantoin liquid
+product|1094107|phenazopyridine 100 mg tablet|phenazopyridine 100 mg|100 mg phenazopyridine
+product|311995|nitrofurantoin 50 mg capsule|nitrofurantoin capsules|nitrofurantoin 50 mg
+product|748879|levonorgestrel combination 28 day pack|Levora pack|Levora pills
+product|748856|drospirenone combination pack|Yaz pack|Yaz pills
+product|751905|norgestimate combination pack B|TriNessa pack|TriNessa pills
+product|748962|norethindrone pill pack A|Camila pack|Camila pills
+product|313782|acetaminophen 325 mg tablet|acetaminophen 325 mg|325 mg acetaminophen|paracetamol 325 mg
+product|243670|aspirin 81 mg tablet|baby aspirin|low dose aspirin|low-dose aspirin|aspirin 81 mg|81 mg aspirin|81 mg aspirin tablet
+product|477045|chlorpheniramine solution|liquid chlorpheniramine|chlorpheniramine liquid
+product|860975|metformin 500 mg extended release tablet|extended release metformin|metformin XR|metformin ER|metformin 500 mg|500 mg metformin|metformin extended release
+product|896209|fluticasone salmeterol inhaler|Advair|combination fluticasone salmeterol inhaler|fluticasone and salmeterol inhaler
+product|314231|simvastatin 10 mg tablet|simvastatin 10 mg|10 mg simvastatin
+product|1049221|acetaminophen oxycodone tablet|Percocet|oxycodone with acetaminophen|oxycodone acetaminophen|oxycodone/acetaminophen|acetaminophen with oxycodone
+product|106892|Humulin|Humulin 70/30|mixed human insulin|premixed human insulin
+product|1860480|docetaxel injection|docetaxel infusion
+product|752899|leuprolide syringe|leuprolide shot|leuprolide injection
+product|834102|penicillin V 500 mg tablet|penicillin V 500 mg|500 mg penicillin V
+product|313988|furosemide 40 mg tablet|furosemide pills|furosemide 40 mg
+product|1719286|furosemide injection|injectable furosemide|IV furosemide
+product|807283|levonorgestrel 52 mg device A|Mirena IUD|Mirena device
+product|1043400|acetaminophen dextromethorphan doxylamine liquid|acetaminophen dextromethorphan doxylamine syrup
+product|997488|fexofenadine 30 mg tablet|fexofenadine 30 mg|30 mg fexofenadine
+product|1803932|leucovorin injection|IV leucovorin
+product|1736776|oxaliplatin injection|oxaliplatin infusion
+product|757594|norethindrone pill pack C|Jolivette pack|Jolivette pills
+product|978950|estradiol valerate dienogest pack|Natazia pack|Natazia pills
+product|855332|warfarin 5 mg tablet|warfarin 5 mg|5 mg warfarin
+product|197604|digoxin 0.125 mg tablet|digoxin 0.125 mg|0.125 mg digoxin
+product|897718|verapamil 40 mg product|verapamil 40 mg|40 mg verapamil
+product|1362805|calcium vitamin D3 vitamin K chewable|calcium with vitamins D and K|calcium vitamin D and K chewable
+product|904419|alendronic acid 10 mg tablet|alendronate 10 mg|10 mg alendronate
+product|861467|meperidine 50 mg tablet|meperidine 50 mg|50 mg meperidine
+product|312961|simvastatin 20 mg tablet|simvastatin 20 mg|20 mg simvastatin
+product|197361|amlodipine 5 mg tablet|amlodipine 5 mg|5 mg amlodipine
+product|705129|nitroglycerin spray|nitro spray|GTN spray
+product|309362|clopidogrel 75 mg tablet|clopidogrel 75 mg|75 mg clopidogrel
+product|197378|astemizole 10 mg tablet|astemizole 10 mg|10 mg astemizole
+product|895994|fluticasone inhaler|Flovent|fluticasone propionate inhaler
+product|2123111|albuterol inhaler|salbutamol inhaler|Ventolin inhaler|albuterol rescue inhaler
+product|1804799|alteplase injection|IV alteplase
+product|1049630|diphenhydramine 25 mg tablet|diphenhydramine 25 mg|25 mg diphenhydramine
+product|389221|etonogestrel implant|birth control implant|contraceptive implant|Nexplanon
+product|1000126|medroxyprogesterone shot|birth control shot|Depo-Provera|contraceptive injection
+product|313185|tacrine 10 mg capsule|tacrine 10 mg|10 mg tacrine
+product|198031|nicotine patch|nicotine patches|nicotine skin patch
+product|308192|amoxicillin 500 mg tablet|amoxicillin 500 mg|500 mg amoxicillin
+product|1660014|epinephrine injection vial|injectable epinephrine vial|epinephrine 1 ml injection
+product|834357|amiodarone syringe|amiodarone injection|IV amiodarone
+product|1190795|atropine injection|injectable atropine
+product|200033|carvedilol 25 mg tablet|carvedilol 25 mg|25 mg carvedilol
+product|314077|lisinopril 20 mg tablet|lisinopril 20 mg|20 mg lisinopril|20 mg lisinopril tablets|lisinopril 20 mg tablets
+product|979492|losartan 50 mg tablet|losartan 50 mg|50 mg losartan
+product|1599803|donepezil memantine capsule|Namzaric|donepezil with memantine
+product|831533|norethindrone pill pack B|Errin pack|Errin pills
+product|312938|sertraline 100 mg tablet|sertraline 100 mg|100 mg sertraline
+product|1736854|cisplatin injection|cisplatin infusion
+product|583214|paclitaxel injection|paclitaxel infusion
+product|749762|Seasonique|Seasonique pack|Seasonique pills
+product|106258|hydrocortisone cream|topical hydrocortisone
+product|997223|donepezil 10 mg tablet|donepezil 10 mg|10 mg donepezil
+product|1100184|donepezil 23 mg tablet|donepezil 23 mg|23 mg donepezil
+product|198014|naproxen 500 mg tablet|naproxen 500 mg|500 mg naproxen
+product|197319|allopurinol 100 mg tablet|allopurinol 100 mg|100 mg allopurinol
+product|1534809|ethinyl estradiol norelgestromin patch|birth control patch|contraceptive patch
+product|1656354|sacubitril valsartan tablet|Entresto|sacubitril/valsartan|sacubitril with valsartan
+product|834061|penicillin V 250 mg tablet|penicillin V 250 mg|250 mg penicillin V
+product|966222|levothyroxine 75 mcg tablet|levothyroxine 75 mcg|75 mcg levothyroxine
+product|197541|colchicine 0.6 mg tablet|colchicine 0.6 mg|0.6 mg colchicine
+product|1367439|NuvaRing|vaginal contraceptive ring|birth control ring|contraceptive ring
+product|857005|hydrocodone acetaminophen 7.5 mg combination|hydrocodone 7.5 mg with acetaminophen
+product|310385|fluoxetine 20 mg capsule|fluoxetine 20 mg|20 mg fluoxetine
+product|309097|cefuroxime 250 mg tablet|cefuroxime 250 mg|250 mg cefuroxime
+product|308971|Tegretol|Tegretol prescription
+product|204892|clonazepam 0.25 mg tablet|clonazepam 0.25 mg|0.25 mg clonazepam
+product|197591|diazepam 5 mg tablet|diazepam 5 mg|5 mg diazepam
+product|235389|Enovid|Enovid pills
+product|205923|Epogen|Epogen shot
+product|1856546|levonorgestrel 19.5 mg device|Kyleena IUD|Kyleena device
+product|259255|atorvastatin 80 mg tablet|atorvastatin 80 mg|80 mg atorvastatin
+product|833036|captopril 25 mg tablet|captopril 25 mg|25 mg captopril
+product|198240|tamoxifen 10 mg tablet|tamoxifen 10 mg|10 mg tamoxifen
+product|198405|ibuprofen 100 mg tablet|ibuprofen 100 mg|100 mg ibuprofen
+product|313820|acetaminophen 160 mg chewable|chewable acetaminophen|chewable paracetamol
+product|749882|Norinyl 1+50|Norinyl pack|Norinyl pills
+product|749785|Ortho Tri-Cyclen|Ortho Tri-Cyclen pills
+product|1605257|levonorgestrel 52 mg device B|Liletta IUD|Liletta device
+product|856987|hydrocodone acetaminophen 5 mg combination|hydrocodone 5 mg with acetaminophen
+product|833135|milnacipran 100 mg tablet|milnacipran 100 mg|100 mg milnacipran
+product|1860154|extended release oxycodone|oxycodone ER|oxycodone XR|oxycodone 15 mg|OxyContin
+product|856980|hydrocodone acetaminophen unspecified strength|hydrocodone with acetaminophen unspecified strength
+product|596926|duloxetine 20 mg capsule|duloxetine 20 mg|20 mg duloxetine
+product|483438|pregabalin 100 mg capsule|pregabalin 100 mg|100 mg pregabalin
+product|1659263|heparin injection|injectable heparin
+product|313002|sodium chloride injection|saline injection|normal saline|IV saline
+product|1740467|ondansetron injection|IV ondansetron
+product|1732136|morphine injection|injectable morphine|IV morphine
+product|1659149|piperacillin tazobactam injection|Zosyn|piperacillin/tazobactam|piperacillin with tazobactam
+product|1808217|propofol injection|IV propofol
+product|1234995|rocuronium injection|IV rocuronium
+product|1734340|etoposide injection|etoposide infusion
+product|1946840|Verzenio|Verzenio tablets
+product|312617|prednisone 5 mg tablet|prednisone 5 mg|5 mg prednisone
+lab|8302-2|height|body height
+lab|72514-3|pain score|pain rating|pain level|pain severity|pain scale
+lab|29463-7|body weight|weight
+lab|39156-5|BMI|body mass index
+lab|8462-4|diastolic blood pressure|bottom blood pressure number|diastolic BP
+lab|8480-6|systolic blood pressure|top blood pressure number|systolic BP
+lab|8867-4|heart rate|pulse rate|pulse|heart beat rate
+lab|9279-1|respiratory rate|breathing rate|breaths per minute|respiration rate
+lab|2093-3|total cholesterol|cholesterol test|cholesterol level|total cholesterol test|cholesterol|total cholesterol level
+lab|2571-8|triglycerides|triglyceride level|triglyceride test|triglyceride
+lab|2339-0|glucose|blood glucose
+lab|18262-6|LDL|bad cholesterol|LDL cholesterol
+lab|2085-9|HDL|good cholesterol|HDL cholesterol
+lab|6299-2|blood urea nitrogen|whole blood BUN|whole blood urea nitrogen
+lab|6690-2|automated white blood cell count|automated WBC|WBC by automated count|white blood cell count by automated method|white cell count by automated method|leukocyte count|WBC count
+lab|38483-4|whole blood creatinine|blood creatinine|blood creatinine test
+lab|49765-1|whole blood calcium|blood calcium
+lab|789-8|automated red blood cell count|automated RBC|RBC by automated count|erythrocyte count
+lab|2947-0|whole blood sodium|blood sodium
+lab|718-7|hemoglobin|haemoglobin|Hgb|blood hemoglobin|blood haemoglobin
+lab|6298-4|whole blood potassium|blood potassium
+lab|4544-3|automated hematocrit|automated HCT|automated haematocrit
+lab|2069-3|whole blood chloride|blood chloride
+lab|20565-8|whole blood carbon dioxide|blood CO2|whole blood CO2
+lab|787-2|automated MCV|automated mean cell volume|automated mean corpuscular volume
+lab|72166-2|smoking status|tobacco use status|tobacco smoking status
+lab|785-6|MCH|mean corpuscular hemoglobin|mean cell hemoglobin
+lab|4548-4|HbA1c|A1c|glycated hemoglobin|hemoglobin A1c|Hb A1c test|glycosylated hemoglobin|glycated haemoglobin
+lab|786-4|MCHC|mean corpuscular hemoglobin concentration|mean cell hemoglobin concentration
+lab|32465-7|prostate exam|prostate examination|prostate exam findings
+lab|21000-5|RDW volume|RDW-SD|red cell distribution width volume
+lab|2857-1|PSA|prostate specific antigen|prostate-specific antigen
+lab|777-3|automated platelet count|automated platelets|automated PLT|platelets by automated count
+lab|32207-3|platelet distribution width|PDW
+lab|32623-1|mean platelet volume|MPV
+lab|46288-7|prostate biopsy ultrasound|ultrasound guided prostate biopsy|ultrasound guidance for prostate biopsy
+lab|72106-8|MMSE score|MMSE|mini mental state exam|mini mental score|mini mental state examination|mini-mental state exam
+lab|8310-5|body temperature|temperature|body temp
+lab|QALY|QALY|quality adjusted life years|quality-adjusted life years
+lab|DALY|DALY|disability adjusted life years|disability-adjusted life years
+lab|QOLS|QOLS|quality of life score
+lab|69453-9|cause of death record|cause of death|recorded cause of death
+lab|14959-1|microalbumin creatinine ratio|urine albumin creatinine ratio|albumin to creatinine ratio|UACR|microalbumin to creatinine ratio
+lab|33914-3|eGFR|kidney filtration rate|estimated GFR|GFR|estimated glomerular filtration rate
+lab|59576-9|BMI percentile|body mass index percentile
+lab|33756-8|polyp size|colon polyp size|largest polyp dimension
+lab|57905-2|fecal immunochemical test|stool blood test|FIT test|stool hemoglobin|faecal immunochemical test|blood in stool test
+lab|77606-2|weight for length|weight-for-length
+lab|9843-4|head circumference|head size
+lab|19926-5|FEV1 FVC ratio|FEV1/FVC ratio|FEV1/FVC|lung function ratio|FEV1 to FVC ratio
+lab|2885-2|total protein|serum protein|blood protein|serum total protein
+lab|1751-7|serum albumin|albumin|blood albumin
+lab|10834-0|serum globulin|globulin|blood globulin
+lab|1975-2|total bilirubin|serum bilirubin|blood bilirubin|serum total bilirubin
+lab|6768-6|alkaline phosphatase|ALP|alk phos
+lab|1742-6|alanine aminotransferase|ALT|SGPT
+lab|1920-8|aspartate aminotransferase|AST|SGOT
+lab|5767-9|urine odor|urine smell|urine odour
+lab|32167-9|urine clarity|urine appearance
+lab|5778-6|urine color|urine colour
+lab|5792-7|urine glucose level|urine sugar level|urine glucose concentration
+lab|25428-4|urine glucose presence|sugar in urine test|presence of glucose in urine
+lab|20505-4|urine bilirubin level|urine bilirubin concentration
+lab|5770-3|urine bilirubin presence|presence of bilirubin in urine
+lab|5797-6|urine ketone level|urine ketones level|urine ketone concentration
+lab|2514-8|urine ketone presence|presence of ketones in urine|urine ketones presence
+lab|5811-5|urine specific gravity|specific gravity of urine
+lab|5803-2|urine pH|pH of urine
+lab|5804-0|urine protein level|urine protein concentration
+lab|20454-5|urine protein presence|presence of protein in urine
+lab|5802-4|urine nitrite|urine nitrites|nitrite test
+lab|5794-3|urine hemoglobin|blood in urine test|urine blood test|urine haemoglobin
+lab|5799-2|urine leukocyte esterase|leukocyte esterase|leucocyte esterase
+lab|75325-1|symptom record|symptom entry|symptom
+lab|33762-6|NT-proBNP|NT pro BNP|NT proBNP|NTproBNP
+lab|788-0|RDW ratio|RDW-CV|red cell distribution width ratio
+lab|2345-7|serum glucose|plasma glucose|serum blood sugar|plasma blood sugar
+lab|3094-0|serum urea nitrogen|serum BUN|plasma urea nitrogen
+lab|2160-0|serum creatinine|plasma creatinine
+lab|17861-6|serum calcium|plasma calcium
+lab|2951-2|serum sodium|plasma sodium
+lab|2823-3|serum potassium|plasma potassium
+lab|2075-0|serum chloride|plasma chloride
+lab|2028-9|serum total carbon dioxide|serum CO2|serum carbon dioxide|total CO2
+lab|19123-9|serum magnesium|magnesium|blood magnesium
+lab|89579-7|high sensitivity troponin I|troponin I|cardiac troponin I|troponin|hs troponin I|hs-cTnI
+lab|2276-4|serum ferritin|ferritin|blood ferritin
+lab|2498-4|serum iron|iron level|blood iron|iron test
+lab|2500-7|iron binding capacity|TIBC|total iron binding capacity
+lab|2502-3|iron saturation|transferrin saturation|TSAT
+lab|29303009|electrocardiogram|ECG|EKG|heart tracing
+lab|88020-3|NYHA functional class|NYHA functional capacity|heart failure functional class
+lab|88021-1|NYHA objective assessment|NYHA heart assessment
+lab|10230-1|left ventricular ejection fraction|ejection fraction|LVEF
+lab|2708-6|arterial oxygen saturation|oxygen saturation|blood oxygen|O2 saturation|oxygen sats|oxygen saturation level|blood oxygen saturation|arterial oxygen level
+lab|6206-7|peanut allergy test|peanut IgE|peanut IgE test|peanut allergy blood test|peanut IgE allergy test
+lab|6273-7|walnut allergy test|walnut IgE|walnut IgE test|walnut IgE allergy test
+lab|6082-2|codfish allergy test|cod allergy test|codfish IgE|cod IgE|codfish IgE allergy test|codfish IgE test|cod IgE allergy test|cod IgE test
+lab|6246-3|shrimp allergy test|shrimp IgE|shrimp IgE test|shrimp IgE allergy test
+lab|6276-0|wheat allergy test|wheat IgE|wheat IgE test|wheat IgE allergy test
+lab|6106-9|egg white allergy test|egg allergy test|egg white IgE|egg white IgE allergy test|egg white IgE test
+lab|6248-9|soy allergy test|soybean allergy test|soy IgE|soybean IgE|soy IgE allergy test|soy IgE test|soybean IgE allergy test|soybean IgE test
+lab|7258-7|cow milk allergy test|milk allergy test|cow's milk allergy test|milk IgE|milk IgE allergy test|milk IgE test
+lab|6189-5|white oak allergy test|oak allergy test|white oak IgE|white oak IgE allergy test|white oak IgE test
+lab|6085-5|ragweed allergy test|ragweed IgE|common ragweed allergy test|ragweed IgE allergy test|ragweed IgE test
+lab|6833-8|cat dander allergy test|cat allergy test|cat dander IgE|cat dander IgE allergy test|cat dander IgE test
+lab|6095-4|dust mite allergy test|house dust mite allergy test|dust mite IgE|dust mite IgE allergy test|dust mite IgE test
+lab|6075-6|Cladosporium allergy test|Cladosporium IgE|mold allergy test|mould allergy test|Cladosporium IgE allergy test|Cladosporium IgE test
+lab|6844-5|honey bee allergy test|bee allergy test|honey bee IgE|honey bee IgE allergy test|honey bee IgE test
+lab|6158-0|latex allergy test|latex IgE|latex IgE test|latex IgE allergy test
+lab|76690-7|sexual orientation|sexual orientation record
+lab|55277-8|HIV status|HIV status record
+lab|28245-9|abuse status|abuse status record
+lab|71802-3|housing status|housing situation
+lab|63513-6|health insurance status|health coverage|insurance coverage|health insurance|insurance status
+lab|46240-8|hospital and outpatient visit history|hospital visit history|hospitalization history|hospital and outpatient visits
+lab|38265-5|bone density T score|bone density test|bone density T-score|DXA scan|DEXA scan|bone density|DXA T score|bone-density T-score|bone-density test|bone density scan
+lab|21907-1|distant metastasis stage|distant spread stage|cancer M stage
+lab|33728-7|tumor size|tumour size|tumor diameter
+lab|21905-5|primary tumor stage|primary tumour stage|cancer T stage
+lab|85344-0|lymph node micrometastasis count|nodes with micrometastases|lymph nodes with micrometastases
+lab|21906-3|regional lymph node stage|regional node stage|cancer N stage
+lab|85319-2|HER2 immune stain|HER2 IHC|HER2 immunostain
+lab|85318-4|HER2 FISH|HER2 by FISH|HER2 FISH test
+lab|85337-4|estrogen receptor test|estrogen receptor status|oestrogen receptor test|ER status
+lab|85339-0|progesterone receptor test|progesterone receptor status|PR status
+lab|21908-9|cancer stage|cancer staging|tumor stage|tumour stage
+lab|88040-1|cancer treatment response|response to cancer therapy
+lab|59557-9|cancer treatment status|treatment status for cancer
+lab|20570-8|blood hematocrit|blood HCT|blood haematocrit
+lab|74006-8|dialysis weight difference|dialysis weight change|weight difference after dialysis
+lab|44667-4|breast cancer metastasis site|site of breast cancer spread|breast cancer spread site
+lab|85352-3|lymph node isolated tumor cell count|nodes with isolated tumor cells|lymph nodes with isolated tumor cells
+lab|10480-2|combined hormone receptor test by LOINC|ER and PR test|estrogen and progesterone receptor test|ER PR test
+lab|26464-8|elevated white blood cell test|elevated WBC test|elevated white blood cell count test
+lab|26453-1|red blood cell test|red cell test|RBC test
+lab|30428-7|mean corpuscular volume|mean cell volume
+lab|30385-9|red cell distribution width|RBC distribution width
+lab|26515-7|platelet count unspecified method|platelets|platelet test|PLT
+lab|42719-5|elevated total bilirubin test|elevated bilirubin test
+lab|33037-3|anion gap|anion gap test
+lab|80271-0|abdominal palpation|abdominal exam|abdominal palpation exam|belly exam
+lab|85343-2|lymph node macrometastasis count|nodes with macrometastases|lymph nodes with macrometastases
+lab|417181009|combined hormone receptor test by SNOMED

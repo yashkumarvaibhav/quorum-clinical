@@ -1,6 +1,7 @@
 """Reviewed public vocabulary only. No live labels, frequencies or patient data."""
 
 import re
+from pathlib import Path
 
 from .clean import DRUGS, INSULINS, PARTNERS, UNITS, vocabulary
 
@@ -57,10 +58,27 @@ BRANDS = {
 }
 
 
+# Static, reviewed whole phrases only. A row gives a selector, a unique
+# spoken label, then optional synonyms. Never learn terms from CSV text.
+SPOKEN = {}
+SPELLINGS = {}
+for line in (
+    Path(__file__).with_name("everyday.txt").read_text(encoding="utf-8").splitlines()
+):
+    kind, term, label, *variants = line.split("|")
+    SPOKEN[kind, term] = label
+    for spelling in [label, *variants]:
+        if SPELLINGS.setdefault(spelling.casefold(), (kind, term)) != (kind, term):
+            raise ValueError("Ambiguous everyday name needs an explicit choice")
+
+
 def entries():
     for code, name in DIAGNOSES.items():
         yield {"kind": "diagnosis", "term": code, "name": name}
     for code, name in LABS.items():
+        # The same display label is published under two code systems.
+        if code in {"10480-2", "417181009"}:
+            name = SPOKEN["lab", code]
         yield {"kind": "lab", "term": code, "name": name, "unit": UNITS.get(code)}
     for term in sorted(DRUG_NAMES):
         yield {
@@ -73,6 +91,8 @@ def entries():
         name = ingredients.replace("+", " + ")
         if code in BRANDS:
             name = f"{BRANDS[code]} ({name})"
+        if ("product", code) in SPOKEN and code not in BRANDS:
+            name = SPOKEN["product", code]
         yield {"kind": "product", "term": code, "name": name}
 
 
@@ -101,6 +121,22 @@ ALIASES = {
     "bmi": ("39156-5",),
     "totalprotein": ("2885-2",),
 }
+
+
+for spelling, (_, term) in SPELLINGS.items():
+    ALIASES.setdefault(key(spelling), (term,))
+
+
+ALTERNATIVES = {}
+for line in (
+    Path(__file__)
+    .with_name("alternatives.txt")
+    .read_text(encoding="utf-8")
+    .splitlines()
+):
+    phrase, terms = line.split("|")
+    ALTERNATIVES[phrase.casefold()] = tuple(terms.split())
+    ALIASES[key(phrase)] = ALTERNATIVES[phrase.casefold()]
 
 
 def search(q, kind=None):

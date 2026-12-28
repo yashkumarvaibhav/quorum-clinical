@@ -109,6 +109,10 @@ CURRENT = re.compile(
 def payload(service, data):
     question = data["question"]
     if service in SERVICES:
+        # Validate the source as well as the exported rendering. A name
+        # must not acquire a clinical meaning through normalization.
+        for i, line in enumerate(question.split("\n")):
+            require(bool(line) and screen(line, reply=i > 0) == line)
         question = outbound(question)
         for i, line in enumerate(question.split("\n")):
             require(bool(line) and screen(line, reply=i > 0) == line)
@@ -760,7 +764,7 @@ UNSUPPORTED = re.compile(
 
 
 COMPLEX = re.compile(
-    r"\b(?:second|third|fourth|fifth)\b|"
+    r"\b(?:second|third|fourth|fifth)\b(?![ -]degree burns?\b)|"
     # The first 30 days after a start are a window. The first two
     # readings are an ordered sequence, which this engine cannot express.
     r"\b(?!first \w+ (?:days?|weeks?) (?:after|following)\b)"

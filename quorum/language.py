@@ -255,38 +255,26 @@ def suggestion(text):
     word = text[start:end].lower()
     if len(word) < 4 or not word.isalpha():
         return None
-    # Never turn arbitrary near names into diseases, drugs or brands.
-    # Only offer an explicit edit for a repeated final key or an adjacent
-    # swap in a long word in a clinical slot. Never auto-apply an edit.
-    terms = set()
-    if text[start:end].islower() and re.search(
-        r"\b(?:with|have|had|on|taking|prescribed|diagnosed with) $",
-        text[:start],
-        re.IGNORECASE,
+    # Extending the catalog must never extend the spelling corrector.
+    # Only these independently reviewed input mistakes are eligible.
+    corrections = {"goutt": "gout", "metfromin": "metformin"}
+    if (
+        text[start:end].islower()
+        and re.search(
+            r"\b(?:with|have|had|on|taking|prescribed|diagnosed with) $",
+            text[:start],
+            re.IGNORECASE,
+        )
+        and word in corrections
     ):
-        for row in REVIEWED:
-            name = row["name"].lower()
-            if (
-                row["kind"] not in {"diagnosis", "drug", "lab"}
-                or not name.isalpha()
-                or len(name) < 4
-            ):
-                continue
-            repeated = word == name + name[-1]
-            swapped = (
-                len(word) >= 8 and sorted(name) == sorted(word) and one_edit(word, name)
-            )
-            if repeated or swapped:
-                terms.add(name)
-    if not terms and len(word) >= 6:
+        label = corrections[word]
+        return label, text[:start] + label + text[end:]
+    if len(word) >= 6:
         matches = {candidate for candidate in EDIT_WORDS if one_edit(word, candidate)}
         if len(matches) == 1:
             replacement = matches.pop()
             return replacement, text[:start] + replacement + text[end:]
-    if len(terms) != 1:
-        return None
-    label = terms.pop()
-    return label, text[:start] + label + text[end:]
+    return None
 
 
 def outbound(question):

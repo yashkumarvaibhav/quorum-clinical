@@ -99,7 +99,7 @@ def install_drafts(app):
         problem = None if inside else risk(question)
         if not problem and planner.COMPLEX.search(question):
             return {**FALLBACK, "reason": "unsupported"}
-        if not problem and (options := definitions(question)):
+        if (options := definitions(question)) and (not problem or options["choices"]):
             return dict(
                 state="needs_answer",
                 reason="word",
@@ -133,7 +133,7 @@ def install_drafts(app):
                 "reason": "word",
                 "unrecognized": spans,
                 "question": question,
-                "prompt": "Please rephrase the unfamiliar words using group criteria. Nothing was sent.",
+                "prompt": "No matching entry for that wording in this data’s reviewed catalog. Check the name or search the filters. Nothing was sent.",
                 "steps": [],
             }
         if problem == "name":
@@ -187,6 +187,12 @@ def install_drafts(app):
             if not reply or "\0" in reply:
                 return FALLBACK
             problem = None if inside else risk(reply, reply=True)
+            options = definitions(reply, reply=True)
+            if options and (not problem or options["choices"]):
+                current = read(which, request)
+                if current["state"] == "needs_answer":
+                    current.update(options, unrecognized=[])
+                return current
             if not inside and not problem and unknown(reply):
                 current = read(which, request)
                 if current["state"] == "needs_answer":
@@ -202,8 +208,6 @@ def install_drafts(app):
                         choices=[proposed[0]] if proposed else [],
                         unrecognized=list(unknown_spans(reply)),
                     )
-                    if options := definitions(reply):
-                        current.update(options, unrecognized=[])
                 return current
             if problem == "name":
                 current = read(which, request)

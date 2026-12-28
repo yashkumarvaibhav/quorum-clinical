@@ -7,6 +7,7 @@ pass the closed outbound vocabulary and the independent personal-data screen.
 import re
 from dataclasses import dataclass
 
+from .catalog import SPELLINGS, SPOKEN
 from .evidence import BY_ID, NAMES
 
 AGE_DIAGNOSES = {name for name, code in NAMES.items() if ("diagnosis", code) in BY_ID}
@@ -15,7 +16,7 @@ AGE_DIAGNOSES = {name for name, code in NAMES.items() if ("diagnosis", code) in 
 INTRODUCTION = re.compile(
     r"^(?:for (?:my|a|our) (?:class(?: project)?|homework|assignment|coursework|study|research|project|startup|presentation|report|dashboard)|"
     r"(?:(?:hi|hello|hey)[,!]? )?(?:i'm|i am) a (?:(?:med|medical) )?student|"
-    r"our startup wants to know|quick (?:q|question|check)|doctor here|as a (?:student|founder|doctor)|hey there)"
+    r"our startup wants to know|(?:i'm|i am) curious|for a quick (?:check|estimate|sizing estimate)|quick (?:q|question|check)|doctor here|as a (?:student|founder|doctor)|hey there)"
     r"\s*[,!.:?-]?\s+(?=(?:how|what|count|number|can|could|give|show|patients|people|do|i need|who)\b)",
     re.IGNORECASE,
 )
@@ -23,7 +24,13 @@ INTRODUCTION = re.compile(
 # Each line starts with a canonical phrase followed by complete spellings.
 # Do not stem arbitrary words or apply approximate matching to user input.
 _TERMS = """
-count|cnt
+count|cnt|count of
+who have|who've
+recorded|logged
+presented with|came in with
+count distinct patients|count each patient once|count each person once
+/min|beats per minute|bpm
+asthma|asma
 how many|hw many|how mny|how mnay|how manyy|hw mny
 patients have|patients hav|pts hav|patients hv|pts hv|ppl hav|ppl hv
 patients|pateints|patinets|ptients|patints
@@ -323,6 +330,14 @@ for line in _TERMS.strip().splitlines():
     canonical, *variants = line.split("|")
     for variant in variants:
         FORMS[variant.casefold()] = canonical
+# Keep longer clinical phrases intact (including strengths and specimen
+# type). A partial translation could change a filter or leave a number.
+for spelling, selector in SPELLINGS.items():
+    if spelling not in NAMES:
+        FORMS[spelling] = SPOKEN[selector]
+for name in NAMES:
+    if " " in name:
+        FORMS.setdefault(name, name)
 # German compound prescriptions retain the ingredient as a separate
 # reviewed concept instead of adding every possible concatenation by hand.
 for drug in (

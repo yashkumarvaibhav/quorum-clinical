@@ -648,3 +648,35 @@ def test_previous_filter_checks_cannot_authorize_a_count(user, fake):
     assert user.call("/drafts/" + ready["id"])["reason"] == "expired"
     user.call("/questions?draft=" + ready["id"], ready["plan"], 409)
     assert user.call("/history")["items"] == []
+
+
+def test_one_tap_catalog_choices_and_no_match(user, fake):
+    queue, sent = fake
+    for q in ["patients with dengue", "patients with arthritis and newword"]:
+        d = start(user, q)
+        assert "id" not in d and not d.get("choices") and not d.get("correction")
+    d = start(user, "women with arthritis and gout")
+    assert len(d["choices"]) == 4 and "id" not in d and not sent
+    chosen = next(q for q in d["choices"] if "knee" in q)
+    queue.append(
+        response(
+            "plan",
+            plan={
+                "sex": "F",
+                "sex_words": "women",
+                "all": [
+                    {
+                        "diagnosis": "knee osteoarthritis",
+                        "words": "knee osteoarthritis",
+                    },
+                    {"diagnosis": "gout", "words": "gout"},
+                ],
+            },
+        )
+    )
+    ready = step(user, start(user, chosen))
+    assert ready["plan"]["all"] == [
+        {"diagnosis": "239873007"},
+        {"diagnosis": "90560007"},
+    ]
+    assert len(sent) == 1
