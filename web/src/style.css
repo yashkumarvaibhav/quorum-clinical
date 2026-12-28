@@ -1008,3 +1008,43 @@ footer > a {
     height: 725px;
   }
 }
+
+.quick-roles {
+  max-width: 425px;
+  margin-top: 32px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+}
+.quick-roles small {
+  display: block;
+  font-size: 14px;
+  color: var(--muted);
+  margin: 4px 0 12px;
+}
+.quick-roles > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.quick-roles button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  padding: 8px 12px;
+  min-height: 44px;
+  border: 1px solid #cfdaf1;
+  border-radius: 12px;
+  background: #ffffffbd;
+  font-weight: 560;
+  color: #1743bd;
+}
+.quick-roles button:hover {
+  background: #eef4ff;
+  border-color: var(--blue);
+}
+@media (max-width: 500px) {
+  .quick-roles { margin-top: 24px; font-size: 14px }
+  .quick-roles button { padding: 8px; }
+}

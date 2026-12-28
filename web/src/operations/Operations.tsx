@@ -11,6 +11,7 @@ import {
   TestTubes,
   Users,
 } from 'lucide-react'
+import { invented, source } from '../source'
 import { Brand } from '../shared'
 import { roles, type Role } from './sample'
 import { Manager } from './Manager'
@@ -171,8 +172,8 @@ export function Operations({
       <main className="op-width" tabIndex={-1}>
         <div className="op-source">
           <Database size={15} />{' '}
-          {document.documentElement.hasAttribute('data-public')
-            ? role === 'officer' ? 'Invented patients · Import examples only' : 'Invented hospital · Read only'
+          {invented
+            ? role === 'officer' ? 'Invented patients · Import examples only' : source
             : connected
             ? role === 'officer'
               ? 'Synthetic data · Hospital decisions'

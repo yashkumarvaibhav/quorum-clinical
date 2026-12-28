@@ -9,7 +9,7 @@
     "test:browser": "node tests/browser.mjs && node tests/motion.mjs && node tests/operations.mjs",
     "capture": "node tests/browser.mjs --capture",
     "audit:workspace": "node tests/accessibility.mjs",
-    "product": "tsc --noEmit && vite build --mode connected --outDir ../quorum/static --emptyOutDir"
+    "product": "tsc --noEmit && vite build --mode connected --outDir ../quorum/static --emptyOutDir && node server/prerender.mjs"
   },
   "type": "module",
   "private": true,

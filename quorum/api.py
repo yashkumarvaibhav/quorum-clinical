@@ -2,6 +2,8 @@
 
 import argparse
 import asyncio
+import base64
+import hashlib
 import json
 import os
 import socket
@@ -143,8 +145,11 @@ class PublicCompression(GZipMiddleware):
             await self.app(scope, receive, send)
 
 
-def application(site, url, port, demo=False, *, public_host=None):
+def application(site, url, port, demo=False, *, public_host=None, invented=False):
     public = public_host is not None
+    invented = invented or public
+    if invented and not demo:
+        raise ValueError("invented hospital requires demo mode")
     app = FastAPI(
         title="Quorum · synthetic research counts",
         version="1.0",
@@ -184,7 +189,7 @@ def application(site, url, port, demo=False, *, public_host=None):
         tokens.append(token)
         return (await asyncio.shield(task))[index]
 
-    install(app, url, site, demo, public)
+    install(app, url, site, demo, public, invented)
     install_manager(app, demo)
     install_ai(app, demo)
     install_drafts(app)
@@ -377,19 +382,22 @@ def application(site, url, port, demo=False, *, public_host=None):
     static = files("quorum") / "static"
     app.mount("/assets", StaticFiles(directory=static / "assets"), name="assets")
 
-    @app.get("/app" if public else "/", include_in_schema=False)
-    def product():
-        html = (static / "index.html").read_text()
-        if public:
-            html = html.replace(
-                '<html lang="en">', '<html lang="en" data-demo data-public>'
-            )
-        elif demo:
-            html = html.replace('<html lang="en">', '<html lang="en" data-demo>')
+    page = "invented" if invented else "demo" if demo else "index"
+    html = (static / (page + ".html")).read_text()
+    early = (files("quorum") / "early.js").read_text()
+    digest = base64.b64encode(hashlib.sha256(early.encode()).digest()).decode()
+    html = html.replace("</body>", "<script>" + early + "</script></body>")
+    if demo:
+        attributes = "data-demo data-invented" if invented else "data-demo"
+        html = html.replace('<html lang="en">', f'<html lang="en" {attributes}>')
+
+    @app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
+    @app.get("/app", include_in_schema=False)
+    async def product():
         return HTMLResponse(
             html,
             headers={
-                "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'"
+                "Content-Security-Policy": f"default-src 'self'; script-src 'self' 'sha256-{digest}'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'"
             },
         )
 
@@ -411,11 +419,11 @@ def application(site, url, port, demo=False, *, public_host=None):
 class Server:
     """Pre-bind the socket so tests and operators can request a free port."""
 
-    def __init__(self, site, port, demo=False):
+    def __init__(self, site, port, demo=False, *, invented=False):
         url = reader_url()
         if demo and os.getenv("DATABASE_URL"):
             raise ValueError("local demo only")
-        connection = (url, site, "demo" if demo else "reader")
+        connection = (url, site, "public" if invented else "demo" if demo else "reader")
         initialized = False
         try:
             try:
@@ -431,7 +439,7 @@ class Server:
             incident("database")
         self.socket = socket.create_server(("127.0.0.1", port))
         self.server_port = self.socket.getsockname()[1]
-        self.app = application(site, url, self.server_port, demo)
+        self.app = application(site, url, self.server_port, demo, invented=invented)
         self.app.state.initialized = initialized
         self.server = uvicorn.Server(
             uvicorn.Config(
@@ -478,6 +486,39 @@ class Server:
         self.socket.close()
 
 
+def reviewer_site(site):
+    """Only default local --demo may fall back. Never use a failed read as absence."""
+    from .exhibit import MARKER, SITE, prepare
+    from .store import connect, home
+
+    if site.int or any(
+        os.getenv(name)
+        for name in (
+            "DATABASE_URL",
+            "QUORUM_API_DATABASE_URL",
+            "QUORUM_AUTH_DATABASE_URL",
+        )
+    ):
+        return site, False
+    root = home()
+    if (root / "pg").exists():
+        with connect() as db:
+            if (
+                db.execute("SELECT to_regclass('quorum_private.sites')").fetchone()[0]
+                and db.execute(
+                    "SELECT 1 FROM quorum_private.sites WHERE hospital=%s AND snapshot_digest IS NOT NULL",
+                    (site,),
+                ).fetchone()
+            ):
+                return site, False
+    # Separate directory, key, install marker, users and ledger. The regular
+    # loader in another process keeps the operator's original QUORUM_HOME.
+    os.environ["QUORUM_HOME"] = str(root / MARKER)
+    os.environ.pop("QUORUM_KEY_FILE", None)
+    prepare()
+    return SITE, True
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--hospital", type=UUID, default=UUID(int=0))
@@ -513,7 +554,10 @@ def main():
             provision(args.hospital)
             print("Hospital reader provisioned.")
         else:
-            with Server(args.hospital, args.port, args.demo) as server:
+            site, invented = (
+                reviewer_site(args.hospital) if args.demo else (args.hospital, False)
+            )
+            with Server(site, args.port, args.demo, invented=invented) as server:
                 print(
                     f"Local synthetic question API on port {server.server_port}",
                     flush=True,

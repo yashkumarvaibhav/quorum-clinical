@@ -39,7 +39,7 @@ export function RoleScreen({ role }: { role: Role }) {
             </div>
             <div>
               <dt>Unknown units</dt>
-              <dd>{sample.kind === 'released' && sample.held} held</dd>
+              <dd>{sample.kind === 'released' && sample.held ? sample.held+' held' : 'Held for review'}</dd>
             </div>
           </dl>
           <details>

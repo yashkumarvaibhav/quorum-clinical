@@ -2,9 +2,7 @@
 
 import argparse
 import asyncio
-import base64
 import fcntl
-import hashlib
 import ipaddress
 import logging
 import os
@@ -18,7 +16,7 @@ import httpx
 import psycopg
 import uvicorn
 from fastapi import Request
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import JSONResponse
 
 from .access import reader_url, reuse_public_connections
 from .ai import cleanup
@@ -74,19 +72,6 @@ def protect_public(app, host):
     domain(host)
     limits = Limits()
     key = secret()
-    page = Path(__file__).with_name("showcase").joinpath("index.html").read_text()
-
-    script = page.split("<script>")[1].split("</script>")[0]
-    policy_hash = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
-
-    @app.api_route("/", methods=["GET", "HEAD"])
-    async def home():
-        return HTMLResponse(
-            page,
-            headers={
-                "Content-Security-Policy": f"default-src 'none'; script-src 'sha256-{policy_hash}'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
-            },
-        )
 
     @app.middleware("http")
     async def edge(request: Request, call_next):

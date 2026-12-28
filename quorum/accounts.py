@@ -117,9 +117,10 @@ def authenticated(request, role=None):
         raise HTTPException(401, "Sign in again.") from None
 
 
-def install(app, url, site, demo, public=False):
-    mode = "public" if public else "demo" if demo else "reader"
-    cookie = PUBLIC_COOKIE if public else COOKIE
+def install(app, url, site, demo, public=False, invented=False):
+    mode = "public" if invented else "demo" if demo else "reader"
+    cookie = PUBLIC_COOKIE if public else "quorum_invented" if invented else COOKIE
+    allowance = ALLOWANCE if public else "quorum_visitor"
     app.state.cookie = cookie
     app.state.connection = (url, site, mode)
 
@@ -131,7 +132,7 @@ def install(app, url, site, demo, public=False):
             cookie,
             token,
             secure=public,
-            max_age=1200 if public else None,
+            max_age=1200 if invented else None,
             httponly=True,
             samesite="strict",
             path="/",
@@ -145,8 +146,8 @@ def install(app, url, site, demo, public=False):
     @app.get("/config")
     def config():
         return (
-            {"demo": True, "public": True, "invented": True}
-            if public
+            {"demo": True, "public": public, "invented": True}
+            if invented
             else {"demo": demo}
         )
 
@@ -176,8 +177,8 @@ def install(app, url, site, demo, public=False):
         def enter(body: Choice, request: Request, response: Response):
             token = secrets.token_urlsafe(32)
             with reader(url, site, mode) as db:
-                if public:
-                    visitor = request.cookies.get(ALLOWANCE, "")
+                if invented:
+                    visitor = request.cookies.get(allowance, "")
                     if not re.fullmatch(r"[A-Za-z0-9_-]{43}", visitor):
                         visitor = secrets.token_urlsafe(32)
                     db.execute(
@@ -186,13 +187,13 @@ def install(app, url, site, demo, public=False):
                             body.role,
                             digest(token),
                             digest(visitor),
-                            request.state.network,
+                            request.state.network if public else digest("loopback"),
                         ),
                     )
                     response.set_cookie(
-                        ALLOWANCE,
+                        allowance,
                         visitor,
-                        secure=True,
+                        secure=public,
                         httponly=True,
                         samesite="strict",
                         path="/",

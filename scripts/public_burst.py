@@ -53,7 +53,7 @@ async def burst():
             assert all(r.status_code == 200 for r in responses)
             if route == "/":
                 assert duration + 0.6 < 2
-                assert all("2,000 invented patients" in r.text for r in responses)
+                assert all("data-demo data-invented" in r.text for r in responses)
             elif route == "/questions":
                 for r in responses:
                     answer = r.json()

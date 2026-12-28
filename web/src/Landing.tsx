@@ -10,6 +10,8 @@ import {
   Plus,
   ShieldCheck,
 } from 'lucide-react'
+import { roleKeys, roles, type Role } from './operations/sample'
+import { invented } from './source'
 import { Cloud } from './Cloud'
 import { Brand, Decision, Definition, DemoLink } from './shared'
 import { examples, standard, refusal } from './demo'
@@ -43,7 +45,7 @@ function Population() {
       </div>
       <div className="switcher">
         <div>
-          <small>Sample data · Separate from your files</small>
+          <small>Invented patients · Illustration</small>
           <div aria-live="polite">{examples[index]}</div>
         </div>
         <button
@@ -146,19 +148,25 @@ const faq = [
   ],
   [
     'Where does the data come from?',
-    'This page uses its own fictional histories. Signed-in questions use the synthetic files loaded by the operator. The unit check comes from the supplied synthetic files. It has no connection to hospital records. Use made-up questions without names or identifying details.',
+    'The examples use 4,000 invented patients. We measured common diagnoses, prescriptions and lab values in the supplied synthetic files, then made new histories so no source rows or IDs are published. Loading a folder locally gives that folder’s own answer. The protein example shows a finding from the supplied files. Use made-up questions only.',
   ],
 ]
 export default function Landing({
   demo = true,
   signedIn = false,
+  enter,
+  opening,
+  generated = invented,
 }: {
   demo?: boolean
   signedIn?: boolean
+  enter?: (role: Role) => void
+  opening?: Role
+  generated?: boolean
 }) {
   const label = signedIn ? 'Open workspace' : demo ? 'Try the demo' : 'Sign in'
   const [ready, finish] = useState(false)
-  const fixture = new URLSearchParams(location.search).get('simulate')
+  const fixture = new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('simulate')
   const phase = ['loading', 'empty', 'error'].find(
     (mode) => fixture === 'landing-' + mode,
   )
@@ -223,6 +231,22 @@ export default function Landing({
                 How it works <ArrowDown size={18} />
               </a>
             </div>
+            {enter && (
+              <div className="quick-roles">
+                <strong>{generated ? '4,000 invented patients' : 'Using your loaded folder'}</strong>
+                <small>{generated
+                  ? 'We use patterns from the supplied files to demonstrate Quorum without sharing rows or IDs. Those files give their own answer.'
+                  : 'These illustrations use invented patients. Open a role to see answers from your own synthetic files.'}</small>
+                <div aria-label="Open a demo role">
+                  {roleKeys.map(role => (
+                    <button key={role} data-role={role} disabled={!!opening}
+                      onClick={() => enter(role)}>
+                      {opening === role ? 'Opening…' : roles[role][0]} <ArrowUpRight size={15} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
           <Population />
         </main>

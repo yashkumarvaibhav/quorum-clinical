@@ -25,43 +25,49 @@ try {
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),label)
       if (process.env.PUBLIC_SHOTS) await page.screenshot({path:process.env.PUBLIC_SHOTS+'/'+width+'-'+label+'.png',fullPage:true})
     }
-    const home=async()=>{await page.goto('https://tour.test/');await page.locator('#question').waitFor()}
-    const choose=key=>page.locator('[data-start='+key+']').first().click()
+    const home=async()=>{
+      await page.goto('https://tour.test/',{waitUntil:'commit'})
+      await page.locator('.quick-roles [data-role=researcher]').waitFor()
+    }
+    const choose=key=>page.locator('[data-role='+key+']').click()
     await home()
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
-    const timing=await page.evaluate(()=>({paint:performance.getEntriesByName('first-contentful-paint')[0]?.startTime, interactive:performance.now(),size:performance.getEntriesByType('navigation')[0].encodedBodySize}))
+    const timing=await page.evaluate(()=>({paint:performance.getEntriesByName('first-contentful-paint')[0]?.startTime, visible:performance.now(),size:performance.getEntriesByType('navigation')[0].encodedBodySize}))
     console.log(width,timing)
-    assert(timing.interactive+600<2000)
+    assert(timing.visible+600<2000)
+    assert.match(await page.locator('.quick-roles').innerText(),/4,000 invented patients/)
     await check('home')
-    await page.locator('#question').fill('How many people had asthma?')
-    await choose('ask')
-    const input=page.getByLabel('Research question')
-    await input.waitFor()
-    assert.equal(await input.inputValue(),'How many people had asthma?')
+    await choose('researcher')
+    await page.getByLabel('Research question').waitFor()
     await check('ask')
-    await page.getByRole('button',{name:'Build a plan'}).click()
-    await page.getByLabel('Find by name or code').waitFor()
-    await check('builder')
-    await home()
-    for (const key of ['standard','rare','near','unsupported']) {
-      await choose(key)
-      if(key==='unsupported') {
-        await page.getByText(/cannot calculate an average/).waitFor()
-      } else {
-        await page.getByRole('button',{name:'Run count'}).click()
-        if(key==='standard') await page.locator('.total strong').getByText('241').waitFor()
-        else await page.getByRole('heading',{name:'Count withheld'}).waitFor()
-      }
-      await check(key)
-      await page.getByLabel('Sign out').click()
-      await page.locator('#question').waitFor()
+    const button=name=>page.getByRole('button',{name,exact:true})
+    await button('Build a plan').click()
+    const find=page.getByLabel('Find by name or code')
+    for(const term of ['metformin','type 2 diabetes','hba1c']){
+      await find.fill(term)
+      await page.locator('.matches button').first().click()
     }
-    for(const [route,label] of [['loads','patients.csv'],['decisions','Too close'],['members','Demo researcher']]){
-      await choose(route)
+    await page.getByLabel('Minimum age').fill('18')
+    await page.getByLabel('Comparison').selectOption('>')
+    await page.getByLabel('HbA1c timing').selectOption('after')
+    await check('builder')
+    for(const threshold of ['5.7','5.8','9']) {
+      if(threshold!=='5.7') await button('Edit plan').click()
+      await page.getByLabel('HbA1c threshold').fill(threshold)
+      await button('Run count').click()
+      if(threshold==='5.7') await page.locator('.total strong').getByText('112').waitFor()
+      else await page.getByRole('heading',{name:'Count withheld'}).waitFor()
+      await check(threshold)
+    }
+    await page.getByLabel('Sign out').click()
+    await page.locator('.roles').waitFor()
+    for(const [role,label] of [['manager','patients.csv'],['officer','Too close'],['admin','Demo researcher']]){
+      await home()
+      await choose(role)
       await page.getByText(label).first().waitFor()
-      await check(route)
+      await check(role)
       await page.getByLabel('Sign out').click()
-      await page.locator('#question').waitFor()
+      await page.locator('.roles').waitFor()
     }
     assert.deepEqual(errors,[])
     await page.close()

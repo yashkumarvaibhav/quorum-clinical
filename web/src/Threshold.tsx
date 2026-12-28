@@ -97,9 +97,9 @@ export function Threshold() {
             </button>
             <button
               className="text"
-              onClick={() => ask(value === 58 ? 65 : 58)}
+              onClick={() => ask(value === 58 ? 54 : 58)}
             >
-              Try {value === 58 ? '6.5' : '5.8'}% <ArrowRight size={16} />
+              Try {value === 58 ? '5.4' : '5.8'}% <ArrowRight size={16} />
             </button>
           </div>
         </div>

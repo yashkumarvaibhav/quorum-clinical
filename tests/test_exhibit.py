@@ -459,3 +459,50 @@ def test_profile_relationships():
             len(values) == 19 and values == sorted(values)
             for values in spec["percentiles"]
         )
+
+
+def test_empty_demo_then_loaded_folder(tmp_path, monkeypatch):
+    from uuid import UUID
+
+    from quorum.api import Server, reviewer_site
+    from quorum.load import load
+    from tests.test_questions import generate
+
+    for name in (
+        "DATABASE_URL",
+        "QUORUM_API_DATABASE_URL",
+        "QUORUM_AUTH_DATABASE_URL",
+        "QUORUM_KEY_FILE",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    root = tmp_path / "operator"
+    monkeypatch.setenv("QUORUM_HOME", str(root))
+    default = UUID(int=0)
+    assert reviewer_site(SITE) == (SITE, False)
+    site, invented = reviewer_site(default)
+    assert (site, invented) == (SITE, True)
+    assert not (root / "pg").exists()
+
+    async def verify(server, expected, marker):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=server.app),
+            base_url=f"http://127.0.0.1:{server.server_port}",
+        ) as c:
+            html = (await c.get("/")).text
+            assert marker in html and 'class="hero wrap"' in html
+            assert ("data-invented" in html) == (expected == 112)
+            assert (
+                await c.post("/demo", json={"role": "researcher"})
+            ).status_code == 200
+            assert (await c.post("/questions", json=BRIEF)).json()["count"] == expected
+
+    with Server(site, 0, True, invented=True) as server:
+        asyncio.run(verify(server, 112, "4,000 invented patients"))
+    monkeypatch.setenv("QUORUM_HOME", str(root))
+    files = tmp_path / "fixture"
+    files.mkdir()
+    generate(files, 40)
+    load(files, default)
+    assert reviewer_site(default) == (default, False)
+    with Server(default, 0, True) as server:
+        asyncio.run(verify(server, 40, "Using your loaded folder"))
