@@ -1,0 +1,166 @@
+{
+  "changed": {
+    "kind": "mismatch"
+  },
+  "published": [
+    {
+      "count": 112,
+      "kind": "released",
+      "recount": 112
+    },
+    {
+      "count": 242,
+      "kind": "released",
+      "recount": 242
+    },
+    {
+      "kind": "withheld"
+    },
+    {
+      "count": 429,
+      "kind": "released",
+      "recount": 429
+    }
+  ],
+  "slider": {
+    "50": {
+      "count": 175,
+      "kind": "released",
+      "recount": 175
+    },
+    "51": {
+      "count": 175,
+      "kind": "released",
+      "recount": 175
+    },
+    "52": {
+      "count": 175,
+      "kind": "released",
+      "recount": 175
+    },
+    "53": {
+      "count": 175,
+      "kind": "released",
+      "recount": 175
+    },
+    "54": {
+      "count": 137,
+      "kind": "released",
+      "recount": 137
+    },
+    "55": {
+      "count": 124,
+      "kind": "released",
+      "recount": 124
+    },
+    "56": {
+      "count": 124,
+      "kind": "released",
+      "recount": 124
+    },
+    "57": {
+      "count": 112,
+      "kind": "released",
+      "recount": 112
+    },
+    "58": {
+      "kind": "withheld"
+    },
+    "59": {
+      "kind": "withheld"
+    },
+    "60": {
+      "kind": "withheld"
+    },
+    "61": {
+      "kind": "withheld"
+    },
+    "62": {
+      "kind": "withheld"
+    },
+    "63": {
+      "kind": "withheld"
+    },
+    "64": {
+      "kind": "withheld"
+    },
+    "65": {
+      "kind": "withheld"
+    },
+    "66": {
+      "kind": "withheld"
+    },
+    "67": {
+      "kind": "withheld"
+    },
+    "68": {
+      "kind": "withheld"
+    },
+    "69": {
+      "kind": "withheld"
+    },
+    "70": {
+      "kind": "withheld"
+    },
+    "71": {
+      "kind": "withheld"
+    },
+    "72": {
+      "kind": "withheld"
+    },
+    "73": {
+      "kind": "withheld"
+    },
+    "74": {
+      "kind": "withheld"
+    },
+    "75": {
+      "kind": "withheld"
+    },
+    "76": {
+      "kind": "withheld"
+    },
+    "77": {
+      "kind": "withheld"
+    },
+    "78": {
+      "kind": "withheld"
+    },
+    "79": {
+      "kind": "withheld"
+    },
+    "80": {
+      "kind": "withheld"
+    },
+    "81": {
+      "kind": "withheld"
+    },
+    "82": {
+      "kind": "withheld"
+    },
+    "83": {
+      "kind": "withheld"
+    },
+    "84": {
+      "kind": "withheld"
+    },
+    "85": {
+      "kind": "withheld"
+    },
+    "86": {
+      "kind": "withheld"
+    },
+    "87": {
+      "kind": "withheld"
+    },
+    "88": {
+      "kind": "withheld"
+    },
+    "89": {
+      "kind": "withheld"
+    },
+    "90": {
+      "kind": "withheld"
+    }
+  }
+}

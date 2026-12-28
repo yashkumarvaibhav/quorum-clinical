@@ -1,4 +1,4 @@
-"""Fixed fictional histories, independent of source files and wall time."""
+"""Invent new histories from rounded group statistics, without source records."""
 
 import csv
 import random
@@ -6,20 +6,81 @@ from contextlib import ExitStack
 from datetime import date, timedelta
 from pathlib import Path
 
-from .clean import HEADERS
+from .clean import HEADERS, UNITS, vocabulary
 
-SIZE = 2000
+SIZE = 4000
+PROFILE = vocabulary("demo_profile")
+CONDITIONS = {
+    "diabetes": ("44054006", "Diabetes"),
+    "prediabetes": ("15777000", "Prediabetes"),
+    "hypertension": ("59621000", "Hypertension"),
+    "lipid": ("55822004", "Hyperlipidemia"),
+    "obesity": ("162864005", "Obesity"),
+    "asthma": ("195967001", "Asthma"),
+    "thyroid": ("83664006", "Hypothyroidism"),
+    "anemia": ("271737000", "Anemia"),
+}
+MEDICINES = {
+    "metformin": ("diabetes", "860975", "Metformin"),
+    "insulin": ("diabetes", "865098", "Insulin lispro"),
+    "lisinopril": ("hypertension", "314076", "Lisinopril"),
+    "atorvastatin": ("lipid", "259255", "Atorvastatin"),
+    "albuterol": ("asthma", "2123111", "Albuterol"),
+    "levothyroxine": ("thyroid", "966222", "Levothyroxine"),
+}
+TESTS = {
+    "39156-5": "BMI",
+    "4548-4": "HbA1c",
+    "2339-0": "Glucose",
+    "8480-6": "Systolic",
+    "8462-4": "Diastolic",
+    "2093-3": "Cholesterol",
+}
 
 
 def groups():
-    # Sixteen sets of ten pathways, each covering 10 to 15 people.
+    # Thirty-two sets of ten pathways, each covering 10 to 15 people.
     sizes = (12, 10, 13, 15, 11, 14, 10, 15, 12, 13)
     first = 0
-    for block in range(160):
+    for block in range(320):
         end = first + sizes[block % len(sizes)]
         yield block, range(first, end)
         first = end
     assert first == SIZE
+
+
+def pathways():
+    """Stratify whole groups, never sample a source person's combination."""
+    rng = random.Random(745661)
+    blocks = [set() for _ in groups()]
+
+    def assign(name, rates, given=None):
+        for present, rate in enumerate(rates):
+            eligible = [b for b in blocks if (given in b) == bool(present)]
+            for block in rng.sample(eligible, round(len(eligible) * rate / 100)):
+                block.add(name)
+
+    for name in ("female", "diabetes", "asthma", "thyroid", "anemia"):
+        assign(name, [PROFILE["population"][name]])
+    for name, rates in PROFILE["with_diabetes"].items():
+        assign(name, rates, "diabetes")
+    for name, rates in PROFILE["treatment"].items():
+        assign(name, rates, MEDICINES[name][0])
+    for code, lab in PROFILE["labs"].items():
+        assign(code, lab["percent"], lab["by"])
+    assign("followup", [0, PROFILE["followup"]], "metformin")
+    # A single test pathway has deliberately different borderline readings.
+    next(b for b in blocks if {"diabetes", "metformin", "4548-4", "followup"} <= b).add(
+        "border"
+    )
+    return blocks
+
+
+def draw(rng, points):
+    # Piecewise interpolation between the 5th and 95th percentiles.
+    position = rng.uniform(-1, len(points))
+    i = max(0, min(len(points) - 2, int(position)))
+    return round(points[i] + (points[i + 1] - points[i]) * (position - i), 1)
 
 
 def generate(folder: Path):
@@ -34,24 +95,26 @@ def generate(folder: Path):
                 stream, fieldnames=fields.split(), lineterminator="\n"
             )
             writers[name].writeheader()
-        for block, people in groups():
+        for (block, people), traits in zip(groups(), pathways(), strict=True):
             for index, number in enumerate(people):
-                history(writers, random.Random(745661 + block), number, block, index)
+                history(
+                    writers, random.Random(745661 + block), number, block, index, traits
+                )
 
 
-def history(writers, rng, number, block, index):
+def history(writers, rng, number, block, index, traits):
     person = f"fiction-{number:04d}"
     start = date(2019, 1, 1) + timedelta(days=rng.randrange(1200))
     age = rng.randrange(12, 84)
     born = date(start.year - age, 1, 1) + timedelta(days=rng.randrange(365))
-    if block == 0:
+    if "border" in traits:
         born = date(1965, 3, 10)
     # Distinct birthdays and encounters. Preserve relative calendar windows.
     displacement = timedelta(days=7 * index)
     born += displacement
     start += displacement
     writers["patients"].writerow(
-        {"Id": person, "BIRTHDATE": born, "GENDER": rng.choice("FM")}
+        {"Id": person, "BIRTHDATE": born, "GENDER": "F" if "female" in traits else "M"}
     )
 
     def event(source, day, code, label, **fields):
@@ -77,77 +140,31 @@ def history(writers, rng, number, block, index):
     def lab(day, code, label, value, unit):
         event("observations", day, code, label, TYPE="numeric", VALUE=value, UNITS=unit)
 
-    # Correlated fictional attributes for demonstrating filters, not clinical estimates.
-    bmi = rng.randrange(185, 380 if age >= 21 else 295)
-    diabetic = rng.randrange(100) < (3 + age // 6 + 15 * (bmi >= 300))
-    pressure = rng.randrange(100) < (age // 2 + 13 * (bmi >= 300))
-    lipid = rng.randrange(100) < (age // 3 + 12 * diabetic)
-    metformin = diabetic and rng.random() < 0.74
-    insulin = diabetic and rng.random() < 0.24
-    if block == 0:
-        diabetic = metformin = True
-    if diabetic:
-        condition("44054006", "Diabetes")
-    elif bmi > 290 and rng.random() < 0.38:
-        condition("15777000", "Prediabetes")
-    if metformin:
-        medicine("860975", "Metformin")
-    if insulin:
-        medicine("865098", "Insulin lispro")
-    if pressure:
-        condition("59621000", "Hypertension")
-        if rng.random() < 0.78:
-            medicine("314076", "Lisinopril")
-    if lipid:
-        condition("55822004", "Hyperlipidemia")
-        if rng.random() < 0.7:
-            medicine("259255", "Atorvastatin")
-    if bmi >= 300:
-        condition("162864005", "Obesity")
-    if rng.random() < 0.105:
-        condition("195967001", "Asthma")
-        medicine("2123111", "Albuterol")
-    if rng.random() < 0.06:
-        condition("83664006", "Hypothyroidism")
-        medicine("966222", "Levothyroxine")
-    if rng.random() < 0.04:
-        condition("271737000", "Anemia")
-    lab(start, "39156-5", "BMI", bmi / 10, "kg/m2")
-    base = rng.randint(64, 93) if diabetic else rng.randint(42, 59)
-    visits = rng.randint(2, 5) if diabetic else rng.randint(1, 3)
-    # Some people have no follow-up in this hospital.
-    if diabetic and block % 8 == 0:
-        visits = 1
-    if block == 0:
+    for name, pair in CONDITIONS.items():
+        if name in traits:
+            condition(*pair)
+    for name, (_, code, label) in MEDICINES.items():
+        if name in traits:
+            medicine(code, label)
+
+    visits = rng.randint(2, 5) if "diabetes" in traits else rng.randint(1, 3)
+    if "border" in traits:
         visits = 2
+    peak = draw(rng, PROFILE["followup_peaks"])
     for visit in range(visits):
         day = start + timedelta(days=visit * 100 + rng.randint(0, 14) if visit else 0)
-        systolic = (
-            rng.randint(133, 165) - min(visit, 2) * 5
-            if pressure
-            else rng.randint(103, 132)
-        )
-        lab(day, "8480-6", "Systolic", systolic, "mm[Hg]")
-        lab(day, "8462-4", "Diastolic", systolic - rng.randint(36, 54), "mm[Hg]")
-        if diabetic or rng.random() < 0.32:
-            value = (
-                base
-                + rng.randint(-4, 4)
-                - min(visit, 2) * (4 * metformin + 2 * insulin)
-            )
-            if block == 0 and visit:
-                # A few borderline readings and outliers exercise both refusal rules.
-                value = 58 if index < 3 else 103 if index < 5 else 65
-            lab(day, "4548-4", "HbA1c", value / 10, "%")
-            lab(day, "2339-0", "Glucose", value * 2 + rng.randint(-8, 10), "mg/dL")
-        if lipid or rng.random() < 0.21:
-            lab(
-                day,
-                "2093-3",
-                "Cholesterol",
-                rng.randint(213, 275) - visit * 9 if lipid else rng.randint(130, 207),
-                "mg/dL",
-            )
+        for code, label in TESTS.items():
+            if code not in traits or (code == "39156-5" and visit):
+                continue
+            spec = PROFILE["labs"][code]
+            value = draw(rng, spec["percentiles"][spec["by"] in traits])
+            if code == "4548-4" and visit and "metformin" in traits:
+                if "followup" not in traits:
+                    continue
+                value = peak if visit == 1 else min(value, peak)
+                if "border" in traits:
+                    value = 5.8 if index < 3 else 10.3 if index < 5 else 6.5
+            lab(day, code, label, value, UNITS[code])
 
     # Deliberate unit anomalies, duplicate rows and missing measurements.
     if block % 11 == 0:

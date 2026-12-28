@@ -20,7 +20,7 @@ def check(client):
         try:
             r = client.get("/history")
             if r.status_code == 200:
-                assert r.json()["items"][0]["count"] == 241
+                assert r.json()["items"][0]["count"] == 112
                 assert r.headers["x-quorum-release"] == current()
                 return
         except httpx.HTTPError:
@@ -32,7 +32,7 @@ def check(client):
 def exercise():
     with fixture() as c:
         c.post("/demo", json={"role": "researcher"}).raise_for_status()
-        assert c.post("/questions", json=BRIEF).json()["count"] == 241
+        assert c.post("/questions", json=BRIEF).json()["count"] == 112
         old = current()
         subprocess.run(["bash", "server/release", "--local", "update"], check=True)
         assert old != current()

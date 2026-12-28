@@ -44,7 +44,7 @@ def test_generated_alone(tmp_path):
         rows = list(csv.DictReader(f))
         assert len({row["Id"] for row in rows}) == len(rows) == SIZE
         assert all(not row["SSN"] and not row["FIRST"] for row in rows)
-    assert reference(a) == 241
+    assert reference(a) == 112
     with pytest.raises(FileExistsError):
         generate(a)
 
@@ -153,7 +153,7 @@ def test_sessions_real_plans_and_history(exhibition):
                 },
             ]
             first = [(await a.post("/questions", json=p)).json() for p in plans]
-            assert first[0]["count"] == 241 and all(
+            assert first[0]["count"] == 112 and all(
                 x["status"] == "released" for x in first
             )
             assert (await b.get("/history")).json()["items"] == []
@@ -295,7 +295,7 @@ def test_public_dispatch_and_daily_ceiling(exhibition, monkeypatch):
                 )
                 assert len(sent) == 2
                 assert (await begin(b))["reason"] == "daily_limit"
-                assert (await b.post("/questions", json=BRIEF)).json()["count"] == 241
+                assert (await b.post("/questions", json=BRIEF)).json()["count"] == 112
             finally:
                 with connect() as db:
                     db.execute(
@@ -333,7 +333,7 @@ def test_network_quota_survives_cookie_deletion(exhibition, monkeypatch):
             c.cookies.clear()
             await role(c)
             assert (await start())["reason"] == "network_limit"
-            assert (await c.post("/questions", json=BRIEF)).json()["count"] == 241
+            assert (await c.post("/questions", json=BRIEF)).json()["count"] == 112
             c.cookies.clear()
             c.headers["x-quorum-peer"] = "2001:db8:2::1"
             await role(c)
@@ -413,3 +413,49 @@ def test_public_network_expiry_and_followups(exhibition):
             db.execute(
                 "DELETE FROM quorum_private.ai_spend WHERE draft=%s", (drafts[0],)
             )
+
+
+def test_landing_matches_real_counter(exhibition):
+    import json
+    from pathlib import Path
+
+    from scripts.demo_landing import examples
+
+    expected = json.loads(Path("web/src/landing.json").read_text())
+    assert examples(exhibition) == expected
+
+
+def test_profile_relationships():
+    from quorum.invented import PROFILE, groups, pathways
+
+    # Measure the generated population, allowing for groups of 10–15.
+    rows = [
+        s for s, (_, people) in zip(pathways(), groups(), strict=True) for _ in people
+    ]
+
+    def frequency(name, group):
+        return 100 * sum(name in row for row in group) / len(group)
+
+    for name, target in PROFILE["population"].items():
+        assert abs(frequency(name, rows) - target) < 3
+    for diabetic in (False, True):
+        subset = [r for r in rows if ("diabetes" in r) == diabetic]
+        for name, rates in PROFILE["with_diabetes"].items():
+            assert abs(frequency(name, subset) - rates[diabetic]) < 5
+        for name in ("insulin", "metformin"):
+            assert (
+                abs(frequency(name, subset) - PROFILE["treatment"][name][diabetic]) < 5
+            )
+    assert set(PROFILE) == {
+        "population",
+        "with_diabetes",
+        "labs",
+        "treatment",
+        "followup",
+        "followup_peaks",
+    }
+    for spec in PROFILE["labs"].values():
+        assert all(
+            len(values) == 19 and values == sorted(values)
+            for values in spec["percentiles"]
+        )

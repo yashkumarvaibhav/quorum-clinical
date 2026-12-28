@@ -18,7 +18,7 @@ from .plan import BRIEF, Plan
 from .store import connect, fingerprint, home, migrate, secret
 
 SITE = UUID("24949ae8-cd10-4458-b72b-6fd8ed53e14c")
-MARKER = "invented-v2"
+MARKER = "invented-v3"
 
 
 def threshold(value):

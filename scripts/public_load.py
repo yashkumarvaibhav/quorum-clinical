@@ -83,7 +83,7 @@ async def exercise():
             result = (
                 (await client.post("/questions", json=BRIEF)).raise_for_status().json()
             )
-            assert result["count"] == result["recount"] == 241
+            assert result["count"] == result["recount"] == 112
 
         start = time.monotonic()
         tasks = [asyncio.create_task(prepare_one(c)) for c in clients]
