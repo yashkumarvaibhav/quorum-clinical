@@ -44,6 +44,14 @@ The generator writes four CSVs into the requested fixture directory. Use an empt
 
 After a load or upgrade, run one command to start PostgreSQL, the loopback API and the browser interface. The Python package includes the built interface and offline API docs. No Node installation is needed to run it. Reload the original folder once when upgrading an older database, keeping its private home and key.
 
+### Operating the API
+
+Open [service health](http://127.0.0.1:8080/health) locally or request JSON with `curl -i http://127.0.0.1:8080/health`. A ready service returns 200. A failed readiness check returns 503. The separate `/health/live` endpoint only checks the process. Health shows the installed and expected schema, projection revision, draft format, database access, cleanup freshness, current load and last AI transport outcome. AI is optional. The probe makes no model request. Keep both probes on loopback.
+
+When upgrading, stop older writers and API processes, preserve the private home, identity key and database together and run the usual loader once with the original options. The operator installs schema updates before processing files. For an existing current counting projection, `uv run quorum-api --provision` can install the service upgrade without a reload. Renew grants for every other existing hospital with the same command and its original `--hospital`. Reload any hospital with an old counting revision before restarting its API. Use PostgreSQL 14 or newer for the parity aggregate, with 16 used locally. Keep external deployment logs free of bodies, headers, identities and query strings.
+
+See [capacity and operations](docs/reports/capacity.md) for burst timings, failure handling, event meanings and reproduction.
+
 ### Reviewer demo
 
 ```sh
