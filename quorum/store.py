@@ -54,8 +54,8 @@ def fingerprint(key, hospital, domain, raw):
     return hmac.digest(key, hospital.bytes + domain + b"\0" + raw.encode(), "sha256")
 
 
-SCHEMA_VERSION = 12
-DRAFT_FORMAT = 4
+SCHEMA_VERSION = 13
+DRAFT_FORMAT = 5
 
 
 def migrate(db):

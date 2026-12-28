@@ -342,3 +342,30 @@ def test_since_cannot_choose_the_starting_day_for_the_visitor():
             "anchor": {"drug": "aspirin", "words": "first aspirin"},
         },
     )
+
+
+def test_scope_around_clinical_names():
+
+    a, b, c = map(dx, ("stroke", "pneumonia", "gout"))
+    for link in ("or a", "or with", "or had", "or patients with", "or diagnosed with"):
+        wrong_plan(f"stroke {link} pneumonia and gout", {"any": [a, b, c]})
+        wrong_plan(f"stroke {link} pneumonia with gout", {"any": [a, c], "all": [b]})
+    for link in ("except", "apart from", "all but", "excluding patients with"):
+        wrong_plan(f"stroke {link} pneumonia", {"all": [a, b]})
+    for link in ("after a", "after their", "after diagnosis of", "following a"):
+        wrong_plan(
+            f"stroke {link} pneumonia",
+            {"anchor": a, "all": [dict(b, when="after")]},
+        )
+        wrong_plan(
+            f"stroke {link} pneumonia and gout",
+            {"anchor": c, "all": [dict(a, when="after"), b]},
+        )
+    wrong_plan(
+        "after pneumonia, patients with gout",
+        {"anchor": c, "all": [dict(b, when="after")]},
+    )
+    wrong_plan(
+        "stroke or pneumonia after gout",
+        {"anchor": c, "any": [a, dict(b, when="after")]},
+    )

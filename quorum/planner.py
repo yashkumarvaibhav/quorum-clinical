@@ -482,7 +482,7 @@ def ambiguity(data):
         prompt = "Which recorded sex should I include? Please state who to include. Missing values make an exclusion different from the opposite group."
     elif (
         re.search(
-            r"\b(?:without|except|excluding|no) [^,.?]+ (?:or|and) (?!more|less|older|younger|above|below|higher|lower)\w+",
+            r"\b(?:without|except|excluding|no|but not|not including|exclude|never) [^,.?]+ (?:or|and) (?!more|less|older|younger|above|below|higher|lower)\w+",
             text,
         )
         and len(list(MENTION.finditer(text))) > 1
@@ -492,7 +492,9 @@ def ambiguity(data):
         prompt = (
             "Should the starting day count too? Please say ‘after’ or ‘on or after’."
         )
-    elif re.search(r"\b(?:except|besides|other than|not both)\b", masked):
+    elif re.search(
+        r"\b(?:except|besides|other than|not both|apart from|all but|and/or)\b", masked
+    ):
         prompt = "Which criteria should I keep and which should I exclude? Please use ‘with’ and ‘without’."
     else:
         return False

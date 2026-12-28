@@ -1122,6 +1122,84 @@ def omissions(text, p, events, labels, hints):
         yield "check anchor and event order"
 
 
+# Do not use the "or" in a comparison as evidence for a choice.
+ALTERNATIVE = re.compile(
+    r"\bor\b(?! (?:above|below|more|less|over|under|older|younger|higher|lower|greater|"
+    r"fewer|later|earlier|equal|after|before)\b)"
+)
+ORDER = re.compile(
+    r"\b(?:on or after|on or before|after|before|prior to|following|then|followed by)\b"
+)
+
+
+def check_connections(text, plan, pairs, matches, links):
+    """Verify joint scope against the full question, independently of excerpts."""
+    terms = [NAMES[m[0]] for m in matches]
+    alternatives = plan.get("any", [])
+    members = {next(e[k] for k in KINDS if k in e) for e in alternatives}
+    if (
+        alternatives
+        and re.search(r"\bor\b", text)
+        and not ALTERNATIVE.search(logic(text))
+    ):
+        yield "check alternatives against comparisons"
+    # Permit intervening articles and verbs, but never admit another
+    # criterion into the alternative group just because an OR exists.
+    either = [i for i, link in enumerate(links) if ALTERNATIVE.search(link)]
+    if either:
+        expected = {term for i in either for term in terms[i : i + 2]}
+        if not expected <= members and not all(
+            e.get("exclude") for e, row in pairs if row["term"] in expected
+        ):
+            yield "check alternatives on both sides of or"
+        if members - expected or any(
+            e.get("exclude") or e.get("min_count", 1) > 1 for e in alternatives
+        ):
+            yield "check alternatives and required groups separately"
+        if any(link == "and" for link in links):
+            yield "check alternatives mixed with and"
+    if not pairs or len(matches) < 2:
+        return
+    # In "X after a diagnosis of Y", Y is the starting event, even
+    # when the model quotes the entire sentence for both events.
+    relations = [
+        (i, m[0]) for i, link in enumerate(links) for m in ORDER.finditer(link)
+    ]
+    starting = pairs[0][1]["term"] if "anchor" in plan else None
+    timed = {row["term"] for e, row in pairs if e.get("when", "any") != "any"}
+    prefix = text[: matches[0].start()]
+    if either and timed:
+        yield "check timing across alternatives"
+    if not relations:
+        # A leading time clause names its reference first, unlike an
+        # infix relationship. Never accept the opposite anchor.
+        if timed and ORDER.search(prefix) and starting != terms[0]:
+            yield "check timing of introductory clause"
+        return
+    if len(relations) > 1:
+        yield "check timing across multiple starting events"
+        return
+    i, cue = relations[0]
+    left, right = terms[i : i + 2]
+    link = links[i]
+    if re.search(r"\bbefore (?:turning |they turned |age |the age of )?\d", link):
+        return
+    if left == right:
+        return
+    prefix = text[matches[i - 1].end() if i else 0 : matches[i].start()]
+    first = re.search(r"\b(?:first|earliest)\b", prefix) and not any(
+        e.get("first") and row["term"] == left for e, row in pairs
+    )
+    if first or cue in ("then", "followed by"):
+        left, right = right, left
+    if starting != right or timed != {left}:
+        yield "check timing and starting event"
+    if i + 1 < len(links) and re.match(
+        r"^(?:(?:diagnosis|prescription) )?[, ]*(?:and|or)\b", links[i + 1]
+    ):
+        yield "check timing of the additional event"
+
+
 def relationships(text, plan, events, labels, matches):
     """Check scope on the whole source independently of provider-selected excerpts."""
     masked = logic(text)
@@ -1139,22 +1217,7 @@ def relationships(text, plan, events, labels, matches):
         )
     ):
         yield "check timing direction and starting event"
-    if any(re.fullmatch(r"or(?: with)?", link) for link in links):
-        # An OR only supports the adjacent choices. A third required
-        # diagnosis must never get folded into the alternatives.
-        members = {
-            NAMES[match[0]]
-            for i, link in enumerate(links)
-            if re.fullmatch(r"or(?: with)?", link)
-            for match in matches[i : i + 2]
-        }
-        alternatives = plan.get("any", [])
-        if "and" in links or any(
-            next(e[k] for k in KINDS if k in e) not in members for e in alternatives
-        ):
-            yield "check alternatives and required groups separately"
-        if any(e.get("min_count", 1) > 1 for e in alternatives):
-            yield "check repetition across alternatives"
+    yield from check_connections(text, plan, pairs, matches, links)
     if re.search(r"\b(?:then|followed by|since)\b", masked) and not any(
         ev.get("when") for ev in events
     ):

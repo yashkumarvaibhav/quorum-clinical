@@ -642,7 +642,7 @@ def test_previous_filter_checks_cannot_authorize_a_count(user, fake):
     assert ready["state"] == "ready"
     with connect() as db:
         db.execute(
-            "UPDATE quorum_private.drafts SET data=jsonb_set(data,'{compiled}','3') WHERE id=%s",
+            "UPDATE quorum_private.drafts SET data=jsonb_set(data,'{compiled}','4') WHERE id=%s",
             (ready["id"],),
         )
     assert user.call("/drafts/" + ready["id"])["reason"] == "expired"
