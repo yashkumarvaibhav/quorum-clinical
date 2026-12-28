@@ -3,9 +3,11 @@
 import argparse
 import asyncio
 import fcntl
+import json
 import logging
 import os
 import re
+import secrets
 import socket
 import sqlite3
 import time
@@ -17,15 +19,17 @@ import psycopg
 import uvicorn
 from fastapi import Request
 from fastapi.responses import JSONResponse, RedirectResponse
+from psycopg.types.json import Jsonb
 
-from .access import reader_url, reuse_public_connections
+from .access import reader, reader_url, reuse_public_connections
 from .accounts import ALLOWANCE
 from .ai import cleanup
 from .api import application
-from .exhibit import QUESTIONS, SITE, backup, prepare
+from .exhibit import QUESTIONS, SITE, backup, prepare, reconcile
 from .health import incident
 from .landing import examples
 from .limits import CATEGORY, Limits, network, refusal
+from .plan import Plan
 from .store import home, secret
 
 SOCKET = Path("/run/quorum/api.sock")
@@ -47,6 +51,7 @@ def protect_public(app, host):
     )
     limits = Limits(folder / "usage.sqlite", secret())
     app.state.limits = limits
+    slot = os.environ.get("QUORUM_SLOT")
 
     @app.middleware("http")
     async def edge(request: Request, call_next):
@@ -116,6 +121,19 @@ def protect_public(app, host):
         # The Unix hop is cleartext. Keep framework-generated redirects on
         # HTTPS, including a slash correction that preserves a POST body.
         request.scope["scheme"] = "https"
+        # A killed installer drops its flock. A candidate routed by Caddy
+        # before the atomic rename must still never serve its own snapshot.
+        if slot and path != "/config" and "x-quorum-check" not in headers:
+            try:
+                active = os.readlink("/run/release/Caddyfile") == slot
+            except OSError:
+                active = False
+            if not active:
+                return JSONResponse(
+                    {"detail": "Update in progress. Please retry shortly."},
+                    503,
+                    headers={"Retry-After": "2"},
+                )
         if (
             path == "/"
             or path.startswith("/assets/")
@@ -170,7 +188,6 @@ def probe(host, full):
             client.get(path).raise_for_status()
         # Compare with the decisions reserved for this installation.
         # Arbitrary supplied folders can legitimately refuse any example.
-        import json
 
         page = client.get("/").raise_for_status().text
         snapshot = json.loads(
@@ -178,17 +195,26 @@ def probe(host, full):
                 "</script>", 1
             )[0]
         )
-        for key, (_, plan) in QUESTIONS.items():
-            if plan is None:
-                continue
-            result = client.post("/questions", json=plan).raise_for_status().json()
-            expected = snapshot["slider"][
-                {"standard": "57", "near": "58", "rare": "90"}[key]
-            ]
-            if result["status"] != (
-                "released" if expected["kind"] == "released" else "refused"
-            ) or result.get("count") != expected.get("count"):
-                raise ValueError("invalid example")
+        # Use the same restricted login and release check in a transaction
+        # that is rolled back. Probes must never appear as visitor activity.
+        with reader(reader_url(), SITE, "public") as db:
+            token = secrets.token_bytes(32)
+            db.execute("SELECT quorum_api.visit('researcher',%s,%s)", (token, token))
+            for key, (_, plan) in QUESTIONS.items():
+                if plan is None:
+                    continue
+                result = db.execute(
+                    "SELECT quorum_api.ask(%s,%s)",
+                    (token, Jsonb(Plan.parse(plan).payload())),
+                ).fetchone()[0]
+                expected = snapshot["slider"][
+                    {"standard": "57", "near": "58", "rare": "90"}[key]
+                ]
+                if result["status"] != (
+                    "released" if expected["kind"] == "released" else "refused"
+                ) or result.get("count") != expected.get("count"):
+                    raise ValueError("invalid example")
+            db.rollback()
         client.post("/logout", json={}).raise_for_status()
 
 
@@ -251,7 +277,16 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "action",
-        choices=["serve", "backup", "check", "probe", "load", "reset-history", "carry"],
+        choices=[
+            "serve",
+            "backup",
+            "check",
+            "probe",
+            "load",
+            "reset-history",
+            "carry",
+            "reconcile",
+        ],
     )
     args = parser.parse_args()
     logging.disable(logging.CRITICAL)
@@ -262,6 +297,9 @@ def main():
                 Path("/source") if args.action == "load" else None,
                 reset=args.action == "reset-history",
             )
+            examples(SITE, True)
+        elif args.action == "reconcile":
+            reconcile()
             examples(SITE, True)
         elif args.action == "carry":
             from .store import connect

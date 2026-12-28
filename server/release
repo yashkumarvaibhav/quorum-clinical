@@ -18,6 +18,10 @@ if [[ ${1:-} = --local ]]; then
     action=${1:-}
     prefix=quorum-local-${UID}
     state="$PWD/.quorum/server-test"
+    if [[ ${QUORUM_TEST_INSTANCE:-} =~ ^[a-z0-9]+$ ]]; then
+        prefix+="-$QUORUM_TEST_INSTANCE"
+        state+="-$QUORUM_TEST_INSTANCE"
+    fi
     port=44483
     plain=44080
     http=127.0.0.1:44080:80
@@ -25,7 +29,18 @@ if [[ ${1:-} = --local ]]; then
 else
     [[ $EUID = 0 ]] || { echo 'Use server/quorum.'; exit 2; }
 fi
-[[ $action = install || $action = update ]] || exit 2
+[[ $action = install || $action = update || $action = reset-history ]] || exit 2
+data=
+args=1
+if [[ $action = install ]]; then args=2; fi
+if (( $# != args )); then
+    [[ $action != reset-history && $# = $((args+2)) && ${@: -2:1} = --data ]] || exit 2
+    data=$(realpath -- "${!#}")
+    [[ -d $data && $data != *,* ]] || exit 2
+    for file in patients conditions medications observations; do
+        [[ -f $data/$file.csv && ! -L $data/$file.csv ]] || { echo 'Supply four regular CSV files.'; exit 2; }
+    done
+fi
 if [[ $action = install ]]; then
     host=${2:-}
     [[ $host =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ && ${#host} -le 253 ]] || {
@@ -49,12 +64,14 @@ current="$state/config/Caddyfile"
 proxy=$prefix-https
 old=
 if [[ -L $current ]]; then
-    [[ $action = update ]] || { echo 'Already installed. Use update.'; exit 1; }
+    [[ $action != install ]] || { echo 'Already installed. Use update.'; exit 1; }
     old=$(readlink "$current")
     [[ $old =~ ^r[0-9]+-[0-9]+$ ]]
     host=$(cat "$state/domain")
     [[ $host =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ ]]
     docker exec "$prefix-$old" python -m quorum.public probe
+    # The committed pointer is authoritative after a killed switch.
+    docker exec "$proxy" caddy reload --config /etc/quorum/Caddyfile --adapter caddyfile >/dev/null
 else
     [[ $action = install ]] || { echo 'Install the hospital first.'; exit 1; }
     printf '%s\n' "$host" >"$state/domain"
@@ -107,6 +124,12 @@ proxy_id="$state/proxy-$slot.cid"
 switched=false
 rollback() {
     trap - EXIT INT TERM
+    # A TERM can arrive after the atomic rename but before trap removal.
+    # Never remove a committed candidate or revert to a stale ledger.
+    if [[ -n $old && $(readlink "$current") = "$slot" ]]; then
+        echo 'Switch committed. Check retired private storage.' >&2
+        exit 1
+    fi
     echo 'Release failed. Keeping the previous installation.' >&2
     if $switched; then
         docker exec "$proxy" caddy reload --config /etc/quorum/Caddyfile --adapter caddyfile || {
@@ -118,26 +141,81 @@ rollback() {
     if [[ -z $old && -L $current && $(readlink "$current") = "$slot" ]]; then rm "$current"; fi
     if [[ -s $proxy_id ]]; then docker rm -f "$(cat "$proxy_id")" >/dev/null; fi
     if $started; then docker rm -f "$app" >/dev/null; fi
+    docker rm -f "$app-loader" >/dev/null 2>&1 || true
     # This staging directory was created exclusively for this attempt.
     helper 'cd /work; rm -rf "releases/$1" "sockets/$1"'
     exit 1
 }
 trap rollback EXIT
 trap 'exit 1' INT TERM
+# Only this network-disabled, short-lived process ever mounts input files.
+# Its verification stream is larger than the web process's temporary RAM disk.
+offline() {
+    docker run --rm --name "$app-loader" --network none --cpus=2 --memory=1100m --memory-swap=1100m \
+        --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 120 \
+        --tmpfs /tmp:rw,nosuid,nodev,size=64m,mode=0700,uid=10001,gid=10001 \
+        --user 10001:10001 -e XDG_RUNTIME_DIR=/tmp -e TMPDIR=/state -e QUORUM_DOMAIN="$host" \
+        -v "$state/releases/$slot:/state" "${@:2}" "$image" "$1"
+}
+invented=true
+if [[ -n $old ]]; then
+    marker=$(docker exec "$prefix-$old" cat /state/home/public.version)
+    case "$marker" in
+        loaded-v1) invented=false ;;
+        "invented-v3 "*) ;;
+        *) echo 'Unknown hospital. Check the active installation.'; exit 1 ;;
+    esac
+fi
+snapshot() {
+    echo 'Taking a consistent private PostgreSQL backup'
+    helper 'cd /work; rm -rf "releases/$2/next"'
+    docker exec "$prefix-$old" python -m quorum.public backup
+    if [[ $1 = home ]]; then
+        helper 'cd /work; mv "releases/$2/next" "releases/$1/home"'
+    else
+        helper 'cd /work; mv "releases/$2/next" "releases/$1/latest"'
+    fi
+}
+staged=false
+if [[ -n $data && $invented = true ]]; then
+    if [[ -n $old ]]; then
+        helper 'cd /work; cp -p "releases/$2/home/identity.key" "releases/$1/previous.key"'
+    fi
+    echo 'Checking supplied files before switching traffic'
+    offline load --mount "type=bind,src=$data,dst=/source,readonly"
+    staged=true
+    invented=false
+elif [[ -n $data ]]; then
+    # Keep the original site available through the long verification pass.
+    snapshot home
+    offline load --mount "type=bind,src=$data,dst=/source,readonly"
+fi
 if [[ -n $old ]]; then
     # Drain writes and model reservations. An exit or rollback releases the lock.
     exec 8<"$state/traffic.lock"
     flock -x -w 45 8
-    echo 'Taking a consistent private PostgreSQL backup'
-    helper 'cd /work; if test -e "releases/$2/next"; then mv "releases/$2/next" "releases/$1/incomplete"; fi'
-    docker exec "$prefix-$old" python -m quorum.public backup
-    helper 'cd /work; mv "releases/$2/next" "releases/$1/home"'
+    if $staged; then
+        # The old generated hospital is unrelated. Preserve its current
+        # spend without copying accounts, questions or generated records.
+        read -r day cost < <(docker exec "$prefix-$old" python -c "from quorum.store import connect
+with connect() as db:
+    print(*db.execute(\"SELECT (now() AT TIME ZONE 'UTC')::date,coalesce(sum(micros),0) FROM quorum_private.ai_spend WHERE charged=(now() AT TIME ZONE 'UTC')::date\").fetchone())")
+        offline carry -e PRIOR_DAY="$day" -e PRIOR_COST="$cost"
+    elif [[ -n $data ]]; then
+        snapshot latest
+        offline reconcile
+        helper 'cd /work; rm -rf "releases/$1/latest"'
+    else
+        snapshot home
+        if [[ $action = reset-history ]]; then offline reset-history; fi
+    fi
 fi
 common=(--restart unless-stopped --read-only --security-opt no-new-privileges --cap-drop ALL
         --log-opt max-size=5m --log-opt max-file=2 --pids-limit 160 --user 10001:10001)
-docker run -d --name "$app" "${common[@]}" --network "$network" --memory=640m --memory-swap=640m \
+docker run -d --name "$app" "${common[@]}" --network "$network" --cpus=2 --memory=640m --memory-swap=640m \
     --tmpfs /tmp:rw,nosuid,nodev,size=64m,mode=0700,uid=10001,gid=10001 --shm-size=64m \
     -v "$state/releases/$slot:/state" -v "$state/sockets/$slot:/run/quorum" \
+    -v "$state/config:/run/release:ro" -e QUORUM_SLOT="$slot" \
     -v "$state/traffic.lock:/run/traffic.lock:ro" -v "$state/secret:/run/secrets:ro" \
     -v "$state/usage:/usage" -e QUORUM_USAGE=/usage \
     -e QUORUM_DOMAIN="$host" -e XDG_RUNTIME_DIR=/tmp \
@@ -178,7 +256,7 @@ for ((i=0;i<attempts;i++)); do
     if curl --noproxy '*' -fsS --max-time 4 "${tls[@]}" --connect-to "$host:443:127.0.0.1:$port" \
         "https://$host/config" -D "$state/headers" -o "$state/config-check" 2>/dev/null &&
         grep -iq "^x-quorum-release: $slot[[:space:]]*$" "$state/headers" &&
-        grep -q '"invented":true' "$state/config-check" &&
+        grep -q "\"invented\":$invented" "$state/config-check" &&
         [[ $(curl --noproxy '*' -sS --max-time 3 --connect-to "$host:80:127.0.0.1:$plain" "http://$host/app" -o /dev/null -w '%{http_code} %{redirect_url}') = "308 https://$host/app" ]]; then ok=true; break; fi
     sleep 2
 done

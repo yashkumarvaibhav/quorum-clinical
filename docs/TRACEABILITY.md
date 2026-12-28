@@ -83,3 +83,5 @@
 | Plain wording for the four roles, older file checks, source, AI location and expiry | Ai.tsx, Workbench.tsx, Builder.tsx, Logbook.tsx, operations/, source.ts | web/tests/product.mjs, browser.mjs, operations.mjs | [Visitor questions](reports/visitor-questions.md) |
 | Folder-backed public demo, per-session history, redacted cross-visitor officer decisions and aggregate-only public manager | exhibit.py, accounts.sql, landing.py, operations.py | test_supplied_demo, test_visitor_grants, test_accounts | Built |
 | Untimed medicine and one-sided lab selectors, independent original prescription lookup | indexes.sql, count.sql | test_compact_occurrences_match_detailed_events, test_family_and_exclusion | Built |
+| Private offline import, operator reset, retained decisions during a reload and committed release guard | server/quorum, server/release, public.py, exhibit.py | test_reconcile_activity_during_replacement, test_imported_demo_cross_browser_and_reset, scripts/public_release.py | Built |
+| Six equal cards, direct threshold comparison and source label | Landing.tsx, Story.tsx, Threshold.tsx, README.md | web/tests/product.mjs, web/tests/public.mjs | Built |

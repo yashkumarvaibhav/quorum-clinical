@@ -8,15 +8,16 @@ publish() {
         echo 'Review local changes before publishing.'; exit 1;
     }
     case "${1:-}" in
-        install) [[ $# = 2 ]] || { echo 'Usage: server/quorum install host.example.org'; exit 2; } ;;
+        install) [[ $# = 2 || ( $# = 4 && $3 = --data ) ]] || { echo 'Usage: server/quorum install host.example.org [--data folder]'; exit 2; } ;;
+        reset-history) [[ $# = 1 ]] || exit 2 ;;
         update)
-            [[ $# = 1 ]] || exit 2
+            [[ $# = 1 || ( $# = 3 && $2 = --data ) ]] || exit 2
             git pull --ff-only origin main
             [[ $(git rev-parse HEAD) = "$(git rev-parse FETCH_HEAD)" ]] || {
                 echo 'Local main differs from origin. Review the clone.'; exit 1;
             }
             ;;
-        *) echo 'Use install with a domain or update.'; exit 2 ;;
+        *) echo 'Use install with a domain, update, or reset-history.'; exit 2 ;;
     esac
     exec sudo bash server/release "$@"
 }

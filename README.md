@@ -32,31 +32,30 @@ Without a loaded folder, just run the second command. Quorum labels the **invent
 
 [Why we added AI controls](docs/reports/ai-control.md) · [How earlier answers affect privacy](docs/decisions.md#research-releases-across-loads)
 
-## Put the invented hospital online
+## Put the demo online
 
-Use a dedicated 2 GB Ubuntu server with Git, sudo and a DNS name pointing directly to it. Allow inbound TCP 80 and 443, keep both ports free and allow outbound HTTPS. Remove any stale IPv6 record. Run these commands as a regular user. Keep the laptop installation and its files separate.
+Use a dedicated two-core Ubuntu server with 2 GB RAM, Git, sudo and a DNS name pointing directly to it. Allow inbound TCP 80 and 443 and outbound HTTPS. Leave room on disk for the working database, private staging copies and Docker images.
 
-1. Get the code once.
+1. As a regular user, clone the project. Keep the supplied folder **outside the checkout**, separate from the submission. The short-lived loader runs as UID 10001 and needs read access to the four CSVs and search access to their directory. Keep the containing parent directory private.
 
    ```sh
    git clone https://github.com/yashkumarvaibhav/quorum-clinical.git
    cd quorum-clinical
+   ./server/quorum install counts.example.org --data /private/path/to/folder
    ```
 
-2. Replace the example host with your lowercase DNS name. Enter the server OpenAI key at the hidden prompt. The installer enables Docker, generates the same 4,000 fictional patients, runs PostgreSQL locally and obtains a certificate. No patient files or laptop configuration are needed.
+2. Replace the host and path above. Enter the server OpenAI key at the hidden prompt. Open the printed HTTPS address, check the source label and choose a role. Omit `--data` to start with the invented hospital.
+3. On an existing installation, use one command from a clean, current `main` checkout for each operation.
 
-   ```sh
-   ./server/quorum install counts.example.org
-   ```
+   | Operator action | Command |
+   |---|---|
+   | Switch to the supplied folder or reload it | `./server/quorum update --data /private/path/to/folder` |
+   | Update the code and keep the installed hospital and history | `./server/quorum update` |
+   | Start fresh on the current hospital | `./server/quorum reset-history` |
 
-3. Open the printed HTTPS address. HTTP should redirect there. Pick any of the four roles directly below the introduction. As **Researcher**, type a fictional group question and choose **Review plan**, or choose **Build a plan**. Check the filters, then select **Run count**.
-4. For later updates, run this from the clean clone on `main`.
+**Reset clears the shared answer history for everyone.** It reserves the research question and page examples again. It keeps the known populations, load reports, traffic limits and AI spending. People may have saved past answers. Use reset only between independent synthetic demonstrations.
 
-   ```sh
-   ./server/quorum update
-   ```
-
-Docker restarts the services on boot. During the database copy and checks, active requests can get a retry message. A failed check keeps or restores the previous site. Fix the reported problem and rerun the same command. Keep `/var/lib/quorum-public` private. Never expose the database or run the laptop demo on a public interface.
+During import the prior installation serves visitors. A brief handover can return a retry message. Refresh open tabs after a switch. Moving from invented to supplied data starts a separate hospital and ends old sessions. Leave `/var/lib/quorum-public` private. Never expose PostgreSQL or serve the laptop API publicly. See [verification and recovery](docs/reports/online.md).
 
 ### Public limits
 
@@ -129,7 +128,7 @@ See [capacity and operations](docs/reports/capacity.md) for burst timings, failu
 uv run quorum-api --demo
 ```
 
-The home page illustrates the invented hospital. Move the HbA1c slider one step to 5.8% and try changing the second count. Neither action sends a research question. Select **Try the demo**, then **Researcher** to use the loaded files.
+The home page uses the same synthetic hospital as the workspace. Move the HbA1c slider one step to 5.8% and try changing the second count. Neither action sends a research question. Select **Try the demo**, then **Researcher** to use the loaded files.
 
 To build the question from scratch, choose **Build a plan**. Search for **metformin** and select the first result for all matching products. Enter **18** for age at first use. Add **type 2 diabetes** and **HbA1c**, select **above**, enter **5.7** and choose **On a later calendar day**. Select **Run count**. You can also pick the first example and choose **Review plan**. The question box recognizes a limited set of phrases locally.
 
@@ -137,7 +136,7 @@ Use the arrow keys and Enter to select search results. Try **high blood pressure
 
 Edit the HbA1c threshold to 5.8 and run again. Check **Earlier questions**, sign out and choose **Privacy officer**. For a close comparison the officer can see the earlier visible question or a known group. Refused totals and exact differences stay hidden. See [the walkthrough and checks](docs/reports/product-pages.md).
 
-Use an isolated private home for reviewer sessions. In a folder-backed local demo the four identities are shared across reviewers in the same home. The invented demo assigns separate research sessions. They use the hospital release ledger and write real decisions against synthetic data. **Data manager** opens the verified file reports. Pick a load, select a file and open a rule count for its logical data rows. **Unit review** explains which panels qualify and **Bad inputs** shows checks run alongside that load in isolation. **Admin** lists the shared demo accounts. Account and unit changes require normal sign-in. The public picker cannot grant those permissions.
+Use an isolated private home for reviewer sessions. Each demo researcher sees the questions from their own signed-in session. All visitors share the hospital’s release history. The officer sees the time, filters, decision and reason across visits. Visitor names, typed questions and refused counts stay hidden. **Data manager** opens the verified file reports. Pick a load and select a file for aggregate rule counts. The private laptop installation with a loaded folder can also show logical row numbers. **Unit review** explains which panels qualify and **Bad inputs** shows checks run alongside that load in isolation. **Admin** lists the shared demo accounts. Account and unit changes require normal sign-in. The public picker cannot grant those permissions or show row positions.
 
 ### Normal startup
 

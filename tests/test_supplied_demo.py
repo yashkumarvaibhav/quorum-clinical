@@ -114,3 +114,71 @@ def test_imported_demo_cross_browser_and_reset(tmp_path, monkeypatch):
             assert (await visitor.post("/questions", json=a)).json() == denied
 
     asyncio.run(run())
+
+
+def test_reconcile_activity_during_replacement(tmp_path, monkeypatch):
+    from quorum.exhibit import backup, reconcile
+    from quorum.store import connect
+
+    for var in (
+        "DATABASE_URL",
+        "QUORUM_API_DATABASE_URL",
+        "QUORUM_AUTH_DATABASE_URL",
+        "QUORUM_KEY_FILE",
+    ):
+        monkeypatch.delenv(var, raising=False)
+    active = tmp_path / "active"
+    monkeypatch.setenv("QUORUM_HOME", str(active))
+    source = tmp_path / "folder"
+    rows = generate(source, 40)
+    for code, size in (("195967001", 11), ("230690007", 12)):
+        for row in rows["conditions"][:size]:
+            rows["conditions"].append(dict(row, CODE=code))
+    save(source, rows)
+    assert not prepare(source)
+    first = examples(SITE, True)
+    backup()
+    (tmp_path / "next").rename(tmp_path / "staged")
+    a, b = ({"all": [{"diagnosis": code}]} for code in ("195967001", "230690007"))
+
+    def app():
+        return application(
+            SITE,
+            reader_url(),
+            0,
+            True,
+            public_host="tour.test",
+            invented=False,
+            landing=first,
+        )
+
+    async def race():
+        async with client(app()) as one:
+            await role(one)
+            assert (await one.post("/questions", json=a)).json()["count"] == 11
+            cookies = one.cookies
+        backup()
+        (tmp_path / "next").rename(tmp_path / "latest")
+        monkeypatch.setenv("QUORUM_HOME", str(tmp_path / "staged"))
+        assert not prepare(source)
+        # Provisional history has no knowledge of the concurrent release.
+        async with client(app()) as probe:
+            await role(probe)
+            assert (await probe.post("/questions", json=b)).json()["count"] == 12
+        reconcile()
+        assert examples(SITE, True) == first
+        async with client(app()) as visitor:
+            visitor.cookies.update(cookies)
+            assert (await visitor.get("/history")).json()["items"][0]["count"] == 11
+            assert (await visitor.post("/questions", json=b)).json()[
+                "status"
+            ] == "refused"
+        with connect() as db:
+            assert db.execute(
+                "SELECT count(*) FROM quorum_private.loads"
+            ).fetchone() == (2,)
+            assert db.execute(
+                "SELECT count(*) FROM quorum_private.decisions WHERE source='api'"
+            ).fetchone() == (2,)
+
+    asyncio.run(race())

@@ -8,6 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import UUID
 
+import psycopg
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
@@ -235,3 +236,79 @@ def backup():
         )
     for name in ("identity.key", "public.version"):
         shutil.copy2(source / name, destination / name)
+
+
+def reconcile():
+    """Bring the staged replacement up to the point when visitors drained.
+
+    Both clusters are disposable copies, mounted only in the offline worker.
+    The second copy owns visitor activity, the first owns the new projection,
+    stable identities, load receipts and accumulated background populations.
+    No requests can reach either copy.
+    """
+    from pixeltable_pgserver import get_server
+
+    validate_environment()
+    latest = home().parent / "latest"
+    if (latest / "public.version").read_text() != LOADED or (
+        latest / "identity.key"
+    ).read_bytes() != secret():
+        raise ValueError("incompatible backup")
+    server = get_server(latest / "pg")
+    with psycopg.connect(server.get_uri()) as live, connect() as staged:
+        migrate(live)
+        if live.execute(
+            "SELECT hospital,key_tag FROM quorum_private.sites"
+        ).fetchall() != [(SITE, fingerprint(secret(), SITE, b"key-check", ""))]:
+            raise ValueError("foreign backup")
+        sync_activity(live, staged)
+
+
+def sync_activity(live, staged):
+    # The public role can only change these tables. Copy in dependency order.
+    # PostgreSQL COPY omits computed masks and sizes and regenerates them.
+    tables = (
+        "accounts",
+        "sessions",
+        "visitors",
+        "drafts",
+        "ai_activity",
+        "ai_spend",
+        "releases",
+        "decisions",
+    )
+    for name in reversed(tables):
+        staged.execute(
+            sql.SQL("DELETE FROM quorum_private.{}").format(sql.Identifier(name))
+        )
+    for name in tables:
+        table = sql.Identifier("quorum_private", name)
+        with (
+            live.cursor().copy(
+                sql.SQL("COPY {} TO STDOUT (FORMAT binary)").format(table)
+            ) as source,
+            staged.cursor().copy(
+                sql.SQL("COPY {} FROM STDIN (FORMAT binary)").format(table)
+            ) as dest,
+        ):
+            for row in source:
+                dest.write(row)
+    for table, column in (
+        ("releases", "id"),
+        ("decisions", "seq"),
+        ("ai_activity", "seq"),
+    ):
+        staged.execute(
+            sql.SQL(
+                "SELECT setval(pg_get_serial_sequence(%s,%s),coalesce(max({}),1),count(*)>0) FROM quorum_private.{}"
+            ).format(sql.Identifier(column), sql.Identifier(table)),
+            ("quorum_private." + table, column),
+        )
+    # Discard all provisional answers. Re-decide the brief before any page
+    # examples, including against new groups released during the import.
+    verified = staged.execute(
+        "SELECT quorum_private.decide(%s,%s,'load')",
+        (SITE, Jsonb(Plan.parse(BRIEF).payload())),
+    ).fetchone()[0]
+    if verified["status"] == "unavailable":
+        raise ValueError("unverified replacement")
