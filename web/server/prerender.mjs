@@ -23,11 +23,15 @@ try {
   for (const type of ['index', 'demo', 'invented']) {
     const demo = type !== 'index'
     const body = renderToStaticMarkup(createElement(Landing,{
-      demo, generated: type === 'invented', enter:demo ? () => {} : undefined,
+      demo, shell:demo, generated: type === 'invented', enter:demo ? () => {} : undefined,
     }))
     const html = template.replace('<div id="root"></div>', () =>
       '<div id="root">' + body + '</div>')
-    await writeFile(dest + type + '.html',html)
+    // Only a non-demo sign-in page needs the offline public example.
+    const illustration = demo ? '' : await readFile('src/landing.json','utf8')
+    const ready = demo ? html : html.replace('</head>', () =>
+      '<script id="illustration" type="application/json">' + illustration.replaceAll('<','\\u003c') + '</script></head>')
+    await writeFile(dest + type + '.html',ready)
   }
 } finally {
   await server.close()

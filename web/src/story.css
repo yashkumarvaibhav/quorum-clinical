@@ -250,7 +250,7 @@ figure {
 }
 .finding i:last-of-type {
   background: #84acff;
-  width: calc(100% * 0.67 / 65.28);
+
 }
 .views {
   margin-top: 52px;

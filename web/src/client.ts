@@ -85,7 +85,7 @@ export type Decision = {
   count?: number
 }
 export type Answer =
-  | { status: 'refused' }
+  | { status: 'refused'; reason?: string }
   | {
       status: 'released'
       count: number

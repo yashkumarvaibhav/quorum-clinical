@@ -56,7 +56,10 @@ GRANTS = {
 
 
 # No mutations to accounts, approvals or clinical data in the public demo.
-GRANTS["public"] = COMMON + ("visit(text,bytea,bytea)", "allowance(bytea)")
+GRANTS["public"] = tuple(fn for fn in COMMON if not fn.startswith("positions(")) + (
+    "visit(text,bytea,bytea)",
+    "allowance(bytea)",
+)
 
 
 def login(site, mode="reader"):

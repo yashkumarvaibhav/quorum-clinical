@@ -13,11 +13,12 @@ import { Badge, SearchBox } from './operations/common'
 
 const reasons: Record<string, string> = {
   released: 'Both counts agree. The group passed the privacy checks.',
+  protected_group: 'This count would split a protected group in the invented data.',
   below_minimum: 'Fewer than 10 patients matched.',
   small_combination:
     'Comparing this count with two other groups could reveal details about a few people.',
   small_difference:
-    'Too close to another group. Subtracting the counts could reveal details about a few people.',
+    'Too close to another group. Comparing the answers could reveal a few people.',
   membership_mismatch: 'The two counts included different people.',
 }
 type Page = { labels?: Concept[]; items: Decision[]; next: number | null }
@@ -77,7 +78,7 @@ export function Logbook({ open }: { open?: (plan: Query) => void }) {
           <div className="op-heading">
             <div>
               <h1>Decision log</h1>
-              <p>Newest first · Your local time</p>
+              <p>Newest first · Times are shown in your time zone</p>
             </div>
             <small className="op-safe">
               <ShieldCheck size={18} /> Refused counts stay hidden

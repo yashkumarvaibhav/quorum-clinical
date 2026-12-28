@@ -25,6 +25,8 @@ def install_manager(app, demo):
             raise HTTPException(404, "Report unavailable.")
         return value
 
+    aggregate_only = app.state.connection[2] == "public"
+
     @app.get("/manager/loads")
     def loads(request: Request):
         return query(request, "SELECT quorum_api.loads(%s)")
@@ -41,6 +43,8 @@ def install_manager(app, demo):
                 if item["source"] == source:
                     item["outcome"] = OUTCOMES[item["outcome"]]
                     counts[item["outcome"]] += item["count"]
+                    if aggregate_only:
+                        item["id"] = None
                     groups.append(item)
             result["files"].append(
                 {
@@ -53,6 +57,9 @@ def install_manager(app, demo):
         for check in result["checks"]:
             check["outcome"] = OUTCOMES.get(check["outcome"], check["outcome"])
         return result
+
+    if aggregate_only:
+        return
 
     @app.get("/manager/loads/{batch}/rules/{group}")
     def positions(request: Request, batch: int, group: int, start: int = 0):

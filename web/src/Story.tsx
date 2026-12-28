@@ -8,11 +8,12 @@ import {
   RotateCcw,
   Terminal,
 } from 'lucide-react'
-import { published, requestCount } from './sample'
+import { published, requestCount, snapshot } from './sample'
 import { DemoLink } from './shared'
 import { People } from './RoleScreen'
 import './story.css'
-import { protein } from './operations/sample'
+import { protein as sampleProtein } from './operations/sample'
+import { invented } from './source'
 
 function DoubleCheck() {
   const [state, setState] = useState<
@@ -172,18 +173,21 @@ function Strip() {
   )
 }
 function Finding() {
+  const protein = snapshot ? snapshot.protein : sampleProtein
+  if (!protein) return null
+  const scale = Math.max(protein.originalGap, protein.proposedGap, 0.001)
   return (
     <section className="finding">
       <div className="wrap">
         <div>
-          <small>Supplied synthetic data · MITRE · CC BY 4.0</small>
+          <small>{snapshot ? (invented ? 'Invented patients' : 'Loaded files') : 'Supplied synthetic data'} · MITRE · CC BY 4.0</small>
           <h2>
             <strong>{(protein.panels * 2).toLocaleString('en-US')}</strong> lab
-            results set aside.
+            results flagged for review.
           </h2>
           <p>
             Two proteins, albumin and globulin, should add up to about the total protein level. In{' '}
-            {protein.panels.toLocaleString('en-US')} sets of tests, the numbers were far apart. Two unit labels may have been swapped.
+            {protein.panels.toLocaleString('en-US')} sets of tests, we checked whether two unit labels had been swapped.
           </p>
         </div>
         <figure>
@@ -191,13 +195,13 @@ function Finding() {
           <div>
             Original units <strong>{protein.originalGap}</strong>
           </div>
-          <i />
+          <i style={{width: (100 * protein.originalGap / scale) + '%'}} />
           <div>
             After swapping units <strong>{protein.proposedGap}</strong>
           </div>
-          <i />
+          <i style={{width: (100 * protein.proposedGap / scale) + '%'}} />
           <p>
-            The gap shrank when we swapped the units. A data manager must approve the change before we use these values.
+            {protein.proposedGap < protein.originalGap ? 'Swapping the units narrowed the gap.' : 'Swapping the units did not help.'} A data manager must approve any change.
           </p>
         </figure>
       </div>
@@ -234,7 +238,7 @@ function Run() {
         </div>
         <small role="status">
           {status ||
-            'Checks and imports the files. This page uses a separate sample.'}
+            'Checks and imports the files. Restart the demo to see the results.'}
         </small>
       </div>
     </section>

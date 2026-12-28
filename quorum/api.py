@@ -59,7 +59,7 @@ class Released(BaseModel):
 class Refused(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     status: Literal["refused"]
-    reason: Literal["Privacy rules prevent release."]
+    reason: Literal["Privacy rules prevent release.", "Too close to another group."]
 
 
 class Concept(BaseModel):
@@ -146,9 +146,11 @@ class PublicCompression(GZipMiddleware):
             await self.app(scope, receive, send)
 
 
-def application(site, url, port, demo=False, *, public_host=None, invented=False):
+def application(
+    site, url, port, demo=False, *, public_host=None, invented=None, landing=None
+):
     public = public_host is not None
-    invented = invented or public
+    invented = public if invented is None else invented
     if invented and not demo:
         raise ValueError("invented hospital requires demo mode")
     app = FastAPI(
@@ -385,6 +387,19 @@ def application(site, url, port, demo=False, *, public_host=None, invented=False
 
     page = "invented" if invented else "demo" if demo else "index"
     html = (static / (page + ".html")).read_text()
+    if landing:
+        # Only verified, typed aggregates. No paths or data labels in page markup.
+        encoded = json.dumps(landing, allow_nan=False, separators=(",", ":")).replace(
+            "<", r"\u003c"
+        )
+        html = html.replace(
+            "DEMO_SIZE",
+            format(landing["population"], ",") if landing["population"] else "Sample",
+        )
+        html = html.replace(
+            "</head>",
+            f'<script id="examples" type="application/json">{encoded}</script></head>',
+        )
     early = (files("quorum") / "early.js").read_text()
     digest = base64.b64encode(hashlib.sha256(early.encode()).digest()).decode()
     html = html.replace("</body>", "<script>" + early + "</script></body>")
@@ -447,7 +462,12 @@ class Server:
             incident("database")
         self.socket = socket.create_server(("127.0.0.1", port))
         self.server_port = self.socket.getsockname()[1]
-        self.app = application(site, url, self.server_port, demo, invented=invented)
+        from .landing import examples
+
+        landing = examples(site, invented) if demo and initialized else None
+        self.app = application(
+            site, url, self.server_port, demo, invented=invented, landing=landing
+        )
         self.app.state.initialized = initialized
         self.server = uvicorn.Server(
             uvicorn.Config(

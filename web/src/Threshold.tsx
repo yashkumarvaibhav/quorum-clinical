@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, RotateCcw } from 'lucide-react'
 import { standard, why, type Answer } from './demo'
-import { published, requestCount } from './sample'
+import { published, requestCount, snapshot } from './sample'
+import { invented } from './source'
 import { Decision } from './shared'
 
 // A fixed stencil replaces the entire plot on refusal. It never encodes a size.
@@ -55,7 +56,7 @@ export function Threshold() {
           count stops.
         </h2>
         <p>
-          Each gold dot is one sample patient. Move the limit from 5.7% to 5.8%
+          Each gold dot represents one patient. Move the limit from 5.7% to 5.8%
           and let go to ask again.
         </p>
         <div className="range">
@@ -106,7 +107,7 @@ export function Threshold() {
       </div>
       <div className={'limit' + (withheld ? ' locked' : '')}>
         <div className="dotgrid" aria-hidden="true">
-          {Array.from({ length: 200 }, (_, i) => (
+          {Array.from({ length: Math.max(200, answer?.kind === 'released' ? answer.count : 0) }, (_, i) => (
             <i
               key={i}
               className={
@@ -131,12 +132,12 @@ export function Threshold() {
           ) : (
             <>
               <Decision answer={result} />
-              {withheld && <span>{why}</span>}
+              {withheld && <span>{snapshot ? 'Quorum hid this count to protect a small group.' : why}</span>}
             </>
           )}
         </div>
         <small>
-          Sample data · Adults with type 2 diabetes tested after starting
+          {snapshot && !invented ? 'Loaded files' : 'Invented patients'} · Adults with type 2 diabetes tested after starting
           metformin
         </small>
       </div>

@@ -121,7 +121,8 @@ def authenticated(request, role=None):
 
 
 def install(app, url, site, demo, public=False, invented=False):
-    mode = "public" if invented else "demo" if demo else "reader"
+    visitor_mode = public or invented
+    mode = "public" if visitor_mode else "demo" if demo else "reader"
     cookie = PUBLIC_COOKIE if public else "quorum_invented" if invented else COOKIE
     allowance = ALLOWANCE if public else "quorum_visitor"
     app.state.cookie = cookie
@@ -135,7 +136,7 @@ def install(app, url, site, demo, public=False, invented=False):
             cookie,
             token,
             secure=public,
-            max_age=1200 if invented else None,
+            max_age=1200 if visitor_mode else None,
             httponly=True,
             samesite="strict",
             path="/",
@@ -149,8 +150,8 @@ def install(app, url, site, demo, public=False, invented=False):
     @app.get("/config")
     def config():
         return (
-            {"demo": True, "public": public, "invented": True}
-            if invented
+            {"demo": True, "public": public, "invented": invented}
+            if visitor_mode
             else {"demo": demo}
         )
 
@@ -180,7 +181,7 @@ def install(app, url, site, demo, public=False, invented=False):
         def enter(body: Choice, request: Request, response: Response):
             token = secrets.token_urlsafe(32)
             with reader(url, site, mode) as db:
-                if invented:
+                if visitor_mode:
                     visitor = request.cookies.get(allowance, "")
                     if not re.fullmatch(r"[A-Za-z0-9_-]{43}", visitor):
                         visitor = secrets.token_urlsafe(32)

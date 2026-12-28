@@ -24,6 +24,7 @@ from .ai import cleanup
 from .api import application
 from .exhibit import QUESTIONS, SITE, backup, prepare
 from .health import incident
+from .landing import examples
 from .limits import CATEGORY, Limits, network, refusal
 from .store import home, secret
 
@@ -167,22 +168,39 @@ def probe(host, full):
                 v.split(";")[0] for v in login.headers.get_list("set-cookie")
             )
             client.get(path).raise_for_status()
+        # Compare with the decisions reserved for this installation.
+        # Arbitrary supplied folders can legitimately refuse any example.
+        import json
+
+        page = client.get("/").raise_for_status().text
+        snapshot = json.loads(
+            page.split('id="examples" type="application/json">', 1)[1].split(
+                "</script>", 1
+            )[0]
+        )
         for key, (_, plan) in QUESTIONS.items():
             if plan is None:
                 continue
             result = client.post("/questions", json=plan).raise_for_status().json()
-            if result["status"] != ("released" if key == "standard" else "refused"):
+            expected = snapshot["slider"][
+                {"standard": "57", "near": "58", "rare": "90"}[key]
+            ]
+            if result["status"] != (
+                "released" if expected["kind"] == "released" else "refused"
+            ) or result.get("count") != expected.get("count"):
                 raise ValueError("invalid example")
         client.post("/logout", json={}).raise_for_status()
 
 
-async def serve(host):
+async def serve(host, invented, landing):
     import anyio
 
     anyio.to_thread.current_default_thread_limiter().total_tokens = 14
     url = reader_url()
     reuse_public_connections(url)
-    app = application(SITE, url, 0, True, public_host=host)
+    app = application(
+        SITE, url, 0, True, public_host=host, invented=invented, landing=landing
+    )
     cleanup(app.state.connection)
     done = Event()
 
@@ -231,22 +249,40 @@ async def serve(host):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["serve", "backup", "check", "probe"])
+    parser.add_argument(
+        "action",
+        choices=["serve", "backup", "check", "probe", "load", "reset-history", "carry"],
+    )
     args = parser.parse_args()
     logging.disable(logging.CRITICAL)
     try:
         host = domain(os.environ["QUORUM_DOMAIN"])
-        if args.action == "backup":
+        if args.action in ("load", "reset-history"):
+            invented = prepare(
+                Path("/source") if args.action == "load" else None,
+                reset=args.action == "reset-history",
+            )
+            examples(SITE, True)
+        elif args.action == "carry":
+            from .store import connect
+
+            with connect() as db:
+                db.execute(
+                    "UPDATE quorum_private.public_limits SET carried_day=%s,carried_cost=%s",
+                    (os.environ["PRIOR_DAY"], int(os.environ["PRIOR_COST"])),
+                )
+        elif args.action == "backup":
             backup()
         elif args.action != "serve":
             probe(host, args.action == "check")
         else:
-            prepare()
+            invented = prepare()
+            landing = examples(SITE, True)
             # Never accept a key from a browser, Docker argument or image.
             os.environ["OPENAI_API_KEY"] = KEY.read_text().strip()
             if not os.environ["OPENAI_API_KEY"] or not GATE.is_file():
                 raise ValueError("missing server configuration")
-            asyncio.run(serve(host))
+            asyncio.run(serve(host, invented, landing))
     except Exception:  # noqa: BLE001 - sanitize even startup and probe failures
         incident("unexpected")
         return 1

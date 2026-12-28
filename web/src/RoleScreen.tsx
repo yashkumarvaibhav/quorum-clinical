@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ArrowRight, Check, LockKeyhole } from 'lucide-react'
-import { published } from './sample'
+import { published, snapshot } from './sample'
 
 import { roles, type Role } from './operations/sample'
 
@@ -8,7 +8,7 @@ export function RoleScreen({ role }: { role: Role }) {
   const sample = published[0]
   return (
     <div className="role-screen">
-      <small>Sample data · {roles[role][0]}</small>
+      <small>Example · {roles[role][0]}</small>
       {role === 'researcher' && (
         <>
           <h3>Your count</h3>
@@ -35,7 +35,7 @@ export function RoleScreen({ role }: { role: Role }) {
           <dl>
             <div>
               <dt>HbA1c in %</dt>
-              <dd>Accepted</dd>
+              <dd>Expected unit</dd>
             </div>
             <div>
               <dt>Unknown units</dt>
@@ -59,12 +59,12 @@ export function RoleScreen({ role }: { role: Role }) {
           <dl>
             <div>
               <dt>Above 5.7%</dt>
-              <dd>Answered</dd>
+              <dd>{sample.kind === 'released' ? 'Answered' : 'Withheld'}</dd>
             </div>
             <div>
               <dt>Above 5.8%</dt>
               <dd>
-                <LockKeyhole size={16} /> Withheld
+                {snapshot?.slider[58].kind === 'released' ? 'Answered' : <><LockKeyhole size={16} /> Withheld</>}
               </dd>
             </div>
           </dl>

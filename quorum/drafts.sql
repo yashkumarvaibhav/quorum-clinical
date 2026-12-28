@@ -51,8 +51,10 @@ BEGIN
     SELECT draft_hours INTO hours FROM quorum_private.ai_policy WHERE hospital=a.hospital AND demo=a.demo
       AND chosen IS NOT NULL AND version=v FOR SHARE;
     IF NOT FOUND THEN RETURN NULL; END IF;
-    PERFORM pg_advisory_xact_lock(hashtext(a.id::text));
-    IF (SELECT count(*) FROM quorum_private.drafts WHERE owner=a.id AND evaluation=trial
+    -- Keep the local demo's existing shared daily allowance across isolated sessions.
+    PERFORM pg_advisory_xact_lock(hashtext(CASE WHEN a.demo THEN a.hospital ELSE a.id END::text));
+    IF (SELECT count(*) FROM quorum_private.drafts WHERE
+        (owner=a.id OR (a.demo AND hospital=a.hospital AND demo_session IS NOT NULL)) AND evaluation=trial
         AND started=(clock_timestamp() AT TIME ZONE 'UTC')::date) >= (CASE WHEN trial THEN 160 ELSE 30 END) THEN RETURN NULL; END IF;
     INSERT INTO quorum_private.drafts(hospital,owner,state,data,deadline,demo_session,evaluation,created,expires,policy_version)
     VALUES(a.hospital,a.id,'thinking',jsonb_build_object('question',question,'steps','[]'::jsonb),
@@ -98,7 +100,7 @@ BEGIN
         ON p.hospital=d.hospital AND p.demo=(d.demo_session IS NOT NULL)
         WHERE d.id=which AND p.version=d.policy_version AND p.chosen='inside') THEN reserve:=0; END IF;
     IF online THEN
-        SELECT budget INTO STRICT daily FROM quorum_private.public_limits;
+        SELECT budget-CASE WHEN carried_day=today THEN carried_cost ELSE 0 END INTO STRICT daily FROM quorum_private.public_limits;
     END IF;
     IF reply='' OR (reserve>0 AND (SELECT (NOT online AND coalesce(sum(micros),0)+trial_micros+6000>5000000) OR
         coalesce(sum(micros) FILTER(WHERE charged=today),0)+6000

@@ -3,6 +3,7 @@
 !uv.lock
 !quorum/
 !quorum/early.js
+!quorum/limit.html
 !quorum/*.py
 !quorum/*.json
 !quorum/*.sql

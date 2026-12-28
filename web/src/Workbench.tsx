@@ -440,7 +440,9 @@ function Research({ route }: { route: string }) {
                 </>
               ) : (
                 <div className="refusal">
-                  <LockKeyhole /> This count could reveal details about a few people, by itself or with earlier answers. Try a broader question.
+                  <LockKeyhole /> {answer.reason === 'Too close to another group.'
+                    ? 'This answer would be too close to an earlier answer or a known group. Together they could reveal a few people. This is privacy protection at work.'
+                    : 'Quorum hid this count to protect a small group. Try a broader question.'}
                 </div>
               )}
               <ul className="definition">

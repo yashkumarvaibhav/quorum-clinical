@@ -233,7 +233,10 @@ def run(folder, site, shift):
             try:
                 db.autocommit = True
                 progress("Publication committed. Updating local index visibility")
+                db.execute("SET max_parallel_maintenance_workers=0")
+                db.execute("SET maintenance_work_mem='32MB'")
                 db.execute("VACUUM (ANALYZE, SKIP_LOCKED) quorum_private.records")
+                db.execute("VACUUM (ANALYZE, SKIP_LOCKED) quorum_private.events")
             except psycopg.Error:
                 progress(
                     "Snapshot committed. Local index maintenance deferred to autovacuum."

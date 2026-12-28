@@ -184,6 +184,28 @@ BEGIN
         fast := e->>'kind'='lab' AND e->>'op' IS NOT NULL AND e->>'when'='any'
           AND ((e->>'latest')::boolean OR (e->>'first')::boolean)
           AND e->>'term' NOT IN ('2885-2','10834-0');
+        -- A single untimed match does not require an anchor join or
+        -- a materialized history. Read the source independently and
+        -- apply both ends of a range to the same record. Reviewed
+        -- protein panels still go through the per-row overlay below.
+        IF e->>'when'='any' AND (e->>'min_count')::int=1
+          AND NOT (e->>'latest')::boolean AND NOT (e->>'first')::boolean
+          AND e->>'kind'='drug' THEN
+            SELECT ARRAY(SELECT DISTINCT patient FROM quorum_private.records
+              WHERE hospital=site AND source='medications' AND disposition='kept'
+                AND string_to_array(ingredients,'+') && ARRAY(SELECT jsonb_array_elements_text(e->'terms')))
+            INTO matches;
+        ELSIF e->>'when'='any' AND (e->>'min_count')::int=1
+          AND NOT (e->>'latest')::boolean AND NOT (e->>'first')::boolean
+          AND e->>'kind'='lab' AND signs IS NOT NULL
+          AND e->>'term' NOT IN ('2885-2','10834-0') THEN
+            SELECT ARRAY(SELECT DISTINCT patient FROM quorum_private.records
+              WHERE hospital=site AND source='observations' AND disposition='kept'
+                AND code=e->>'term' AND unit=e->>'unit' AND measurement IS NOT NULL
+                AND sign(measurement-(e->>'value')::numeric)::int=ANY(signs)
+                AND (e->>'upper_op' IS NULL OR measurement<(e->>'upper_value')::numeric
+                    OR (e->>'upper_op'='<=' AND measurement=(e->>'upper_value')::numeric))) INTO matches;
+        ELSE
         WITH readings AS (
             SELECT person,reading,d FROM quorum_private.history(site,e)
             JOIN unnest(ids,days) AS anchors(id,anchor_date) ON person=id
@@ -218,6 +240,7 @@ BEGIN
                  WHEN (e->>'first')::boolean THEN min(d) IS DISTINCT FROM min(d) FILTER (WHERE NOT passed)
                  WHEN (e->>'distinct_days')::boolean THEN count(DISTINCT d) FILTER (WHERE passed)>=(e->>'min_count')::int
                  ELSE sum(passed::int)>=(e->>'min_count')::int END) INTO matches;
+        END IF;
         IF (e->>'exclude')::boolean THEN
             matches := ARRAY(SELECT unnest(remaining) EXCEPT SELECT unnest(matches));
         END IF;

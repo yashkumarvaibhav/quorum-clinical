@@ -145,7 +145,7 @@ DECLARE a quorum_private.accounts:=quorum_private.authorize(t);
 BEGIN
  IF a.role NOT IN ('officer','researcher') THEN RAISE insufficient_privilege; END IF;
  RETURN coalesce((SELECT jsonb_agg(item ORDER BY seq DESC) FROM (
- SELECT x.seq,jsonb_build_object('id',x.seq,'at',x.happened,'who',u.email,'event',x.event,'target',x.destination,
+ SELECT x.seq,jsonb_build_object('id',x.seq,'at',x.happened,'who',CASE WHEN u.demo THEN 'Visitor' ELSE u.email END,'event',x.event,'target',x.destination,
  'original',x.original,'expires',x.expires,'outcome',x.outcome,
  'available',x.body IS NOT NULL AND x.expires>clock_timestamp() AND (NOT a.demo OR x.visitor=t)) item
  FROM quorum_private.ai_activity x JOIN quorum_private.accounts u ON u.id=x.actor

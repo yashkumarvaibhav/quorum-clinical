@@ -213,7 +213,7 @@ BEGIN
             outcome := 'small_combination';
             reference_id := NULL;
         END IF;
-        IF outcome='released' AND session_user::text LIKE 'quorum_demo_public_%' THEN
+        IF outcome='released' AND (session_user::text LIKE 'quorum_demo_public_%' OR origin='public_example') THEN
             IF NOT quorum_private.whole_families(site,ids) THEN
                 outcome := 'protected_group';
                 reference_id := NULL;
@@ -228,6 +228,9 @@ BEGIN
       FROM quorum_private.sites LEFT JOIN quorum_private.current_review c USING(hospital)
       CROSS JOIN unnest(requesters) requester WHERE hospital=site;
     IF outcome='membership_mismatch' THEN RETURN '{"status":"unavailable"}'; END IF;
+    IF session_user::text LIKE 'quorum_demo_%' AND outcome IN ('small_difference','small_combination') THEN
+        RETURN '{"status":"refused","reason":"Too close to another group."}';
+    END IF;
     IF outcome<>'released' THEN RETURN '{"status":"refused","reason":"Privacy rules prevent release."}'; END IF;
     RETURN jsonb_build_object('status','released','count',n,'recount',cardinality(verified),'verified',true,
         'held_tests',ARRAY(

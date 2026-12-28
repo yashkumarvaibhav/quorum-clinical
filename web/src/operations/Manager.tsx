@@ -25,7 +25,7 @@ import { Badge, Dialog, number } from './common'
 
 type Rule =
   | SampleRule
-  | (Omit<SampleRule, 'first' | 'name'> & { id: number; rule: string })
+  | (Omit<SampleRule, 'first' | 'name'> & { id: number | null; rule: string })
 type FileReport = Omit<SampleFile, 'rules'> & { rules: Rule[] }
 type Load = { id: number; time: string; report: number }
 type Review = {
@@ -306,7 +306,7 @@ function History({
             <p className="op-empty">This file had headings but no records.</p>
           )}
           {current.rules.map((item) => (
-            <div className="op-rule" key={'id' in item ? item.id : item.name}>
+            <div className="op-rule" key={'id' in item ? item.id ?? item.rule + item.reason : item.name}>
               <Badge>{item.outcome}</Badge>
               <div>
                 <strong>{ruleName(item)}</strong>
@@ -323,7 +323,9 @@ function History({
                   </a>
                 )}
               </div>
-              <button
+              {'id' in item && item.id === null ? (
+                <strong>{number(item.count)} {item.count === 1 ? 'row' : 'rows'}</strong>
+              ) : <button
                 className="op-link"
                 onClick={() => show(item)}
                 aria-label={
@@ -332,7 +334,7 @@ function History({
               >
                 <ListOrdered size={17} />
                 {number(item.count)} {item.count === 1 ? 'row' : 'rows'}
-              </button>
+              </button>}
             </div>
           ))}
         </div>

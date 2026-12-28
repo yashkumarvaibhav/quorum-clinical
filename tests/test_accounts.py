@@ -266,6 +266,9 @@ def test_officer_comparison_is_earlier_visible_and_redacted(tmp_path, monkeypatc
         visitor.call("/demo", {"role": "researcher"})
         assert visitor.call("/questions", later)["status"] == "refused"
         assert set(visitor.call("/history")["items"][0]) == {"time", "plan", "status"}
+        second = Client(demo)
+        second.call("/demo", {"role": "researcher"})
+        assert second.call("/history")["items"] == []
         audit = Client(demo)
         audit.call("/demo", {"role": "officer"})
         assert "previous" not in audit.call("/decisions")["items"][0]

@@ -68,6 +68,7 @@ def test_visitor_grants(exhibition):
             "review(bytea,bigint,integer,boolean)",
             "block(bytea,text,boolean)",
             "demo(text,bytea)",
+            "positions(bytea,bigint,bigint,integer)",
             "invite(bytea,text,text,bytea)",
         ):
             assert db.execute(
@@ -172,7 +173,9 @@ def test_sessions_real_plans_and_history(exhibition):
                 "below_minimum",
                 "small_difference",
             }
-            assert all(x["who"] == "Data import" for x in decisions)
+            assert {x["who"] for x in decisions} == {"Data import", "Visitor"}
+            assert all("count" not in x and "question" not in x for x in decisions)
+            assert sum(x["who"] == "Visitor" for x in decisions) == 2 * len(plans) + 1
             await role(a, "admin")
             assert len((await a.get("/admin/members")).json()) == 4
             assert (await a.post("/admin/invite", json={})).status_code == 404

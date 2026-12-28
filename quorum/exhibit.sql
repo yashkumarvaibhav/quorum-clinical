@@ -1,4 +1,4 @@
--- Installed only in the dedicated, generated public hospital.
+-- Only installed in the dedicated demo. Generated patients have an extra family check.
 CREATE TABLE IF NOT EXISTS quorum_private.cells (
     hospital uuid REFERENCES quorum_private.sites, patient uuid, family integer NOT NULL,
     PRIMARY KEY(hospital,patient),
@@ -15,6 +15,9 @@ ALTER TABLE quorum_private.visitors DROP COLUMN IF EXISTS network;
 CREATE TABLE IF NOT EXISTS quorum_private.public_limits (
     singleton boolean PRIMARY KEY CHECK(singleton), starts integer NOT NULL, budget integer NOT NULL
 );
+ALTER TABLE quorum_private.public_limits ADD COLUMN IF NOT EXISTS invented boolean NOT NULL DEFAULT true;
+ALTER TABLE quorum_private.public_limits ADD COLUMN IF NOT EXISTS carried_day date;
+ALTER TABLE quorum_private.public_limits ADD COLUMN IF NOT EXISTS carried_cost integer NOT NULL DEFAULT 0;
 REVOKE ALL ON quorum_private.public_limits FROM PUBLIC;
 CREATE INDEX IF NOT EXISTS visitor_quota ON quorum_private.visitors(browser);
 REVOKE ALL ON quorum_private.cells,quorum_private.visitors FROM PUBLIC;
@@ -29,7 +32,8 @@ RETURNS boolean LANGUAGE sql STABLE AS $$
     FROM quorum_private.cells LEFT JOIN unnest(ids) person ON patient=person
     WHERE hospital=site GROUP BY family
  )
- SELECT coalesce(bool_and(n>=10 AND hits IN (0,n)) AND sum(hits)=cardinality(ids),false)
+ SELECT (SELECT NOT invented FROM quorum_private.public_limits WHERE singleton)
+    OR coalesce(bool_and(n>=10 AND hits IN (0,n)) AND sum(hits)=cardinality(ids),false)
  FROM matched
 $$;
 
@@ -68,7 +72,8 @@ LANGUAGE sql STABLE AS $$
         WHERE v.browser=(SELECT browser FROM quorum_private.visitors WHERE person=person_id)
         AND d.created>clock_timestamp()-interval '24 hours')>=starts THEN 'visitor_limit'
       WHEN (SELECT coalesce(sum(micros),0)+6000 FROM quorum_private.ai_spend
-          WHERE charged=(clock_timestamp() AT TIME ZONE 'UTC')::date)>budget
+          WHERE charged=(clock_timestamp() AT TIME ZONE 'UTC')::date)>
+        budget-CASE WHEN carried_day=(clock_timestamp() AT TIME ZONE 'UTC')::date THEN carried_cost ELSE 0 END
         THEN 'daily_limit' END FROM quorum_private.public_limits
 $$;
 CREATE OR REPLACE FUNCTION quorum_api.allowance(ticket bytea) RETURNS text

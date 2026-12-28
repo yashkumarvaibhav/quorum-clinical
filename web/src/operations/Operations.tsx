@@ -173,7 +173,7 @@ export function Operations({
         <div className="op-source">
           <Database size={15} />{' '}
           {invented
-            ? role === 'officer' ? 'Demo with invented patients. This log shows example decisions.' : source
+            ? role === 'officer' ? 'Invented patients · Decisions from all demo visits' : source
             : connected
             ? role === 'officer'
               ? 'Decisions for this hospital’s sample data'

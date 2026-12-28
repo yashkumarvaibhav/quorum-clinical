@@ -1,5 +1,8 @@
 import { useEffect, useRef } from 'react'
-import { population, type Answer } from './demo'
+import { population as illustrationSize, type Answer } from './demo'
+import { snapshot } from './sample'
+
+const population = snapshot?.population ?? illustrationSize
 
 // A rippled torus made of individual helices, with a loose halo of outliers.
 // Positions are in model space. Rotation and perspective are applied after gathering.
@@ -33,7 +36,7 @@ function particles() {
       gy: s * Math.sin(az),
       gz: g * h,
       size: 0.45 + random() ** 3 * 1.45,
-      rank: (i * 3571) % population,
+      rank: snapshot ? i : (i * 3571) % population,
       scatter,
     }
   })

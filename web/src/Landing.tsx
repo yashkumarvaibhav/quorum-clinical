@@ -15,7 +15,7 @@ import { invented } from './source'
 import { Cloud } from './Cloud'
 import { Brand, Decision, Definition, DemoLink } from './shared'
 import { examples, standard, refusal } from './demo'
-import { published } from './sample'
+import { published, snapshot } from './sample'
 import { Threshold } from './Threshold'
 import { Story, Finale } from './Story'
 import { PlanFields } from './PlanFields'
@@ -45,7 +45,7 @@ function Population() {
       </div>
       <div className="switcher">
         <div>
-          <small>Invented patients · Illustration</small>
+          <small>{snapshot && !invented ? 'Loaded files' : 'Invented patients'} · Illustration</small>
           <div aria-live="polite">{examples[index]}</div>
         </div>
         <button
@@ -147,7 +147,9 @@ const faq = [
   ],
   [
     'Where does the data come from?',
-    'The illustrations use 4,000 invented patients modelled on the supplied files. The protein example comes from those files. When you load your own sample files, Quorum counts the people in them.',
+    snapshot && !invented
+      ? 'The examples and the workspace use the same loaded files. Each count goes through the hospital’s privacy checks.'
+      : 'The demo uses invented patients. Use the local import command to load the supplied files to see their results.',
   ],
 ]
 export default function Landing({
@@ -156,12 +158,14 @@ export default function Landing({
   enter,
   opening,
   generated = invented,
+  shell = false,
 }: {
   demo?: boolean
   signedIn?: boolean
   enter?: (role: Role) => void
   opening?: Role
   generated?: boolean
+  shell?: boolean
 }) {
   const label = signedIn ? 'Open workspace' : demo ? 'Try the demo' : 'Sign in'
   const [ready, finish] = useState(false)
@@ -232,10 +236,12 @@ export default function Landing({
             </div>
             {enter && (
               <div className="quick-roles">
-                <strong>{generated ? '4,000 invented patients' : 'Using your loaded folder'}</strong>
+                <strong>{generated
+                  ? (snapshot?.population?.toLocaleString('en-US') ?? 'DEMO_SIZE') + ' invented patients'
+                  : 'Using your loaded folder' + (snapshot?.population ? ' · ' + snapshot.population.toLocaleString('en-US') + ' patients' : '')}</strong>
                 <small>{generated
-                  ? 'We modelled this demo on the supplied files. The example count is different in those files.'
-                  : 'The illustrations use invented patients. Choose a role to work with the sample files you loaded.'}</small>
+                  ? 'To use the supplied files on a laptop, run uv run quorum --data /path/to/folder and restart the demo.'
+                  : 'These counts and the four roles use the same files. MITRE · CC BY 4.0'}</small>
                 <div aria-label="Open a demo role">
                   {roleKeys.map(role => (
                     <button key={role} data-role={role} disabled={!!opening}
@@ -247,9 +253,10 @@ export default function Landing({
               </div>
             )}
           </div>
-          <Population />
+          {shell ? <div className="population" aria-busy="true" /> : <Population />}
         </main>
       </div>
+      {!shell && <>
       <Showcase />
       <Threshold />
       <Story />
@@ -279,6 +286,8 @@ export default function Landing({
         </a>
         <DemoLink label={label} />
       </footer>
+      <p className="wrap">Supplied data · MITRE · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>
+      </>}
     </>
   )
 }

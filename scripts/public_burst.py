@@ -8,7 +8,7 @@ from contextlib import AsyncExitStack
 
 import httpx
 
-from scripts.public_questions import questions
+from scripts.public_questions import check_refusal, questions
 
 
 async def connect(request):
@@ -60,10 +60,7 @@ async def burst():
                     if answer["status"] == "released":
                         assert answer["count"] == answer["recount"] >= 10
                     else:
-                        assert answer == {
-                            "status": "refused",
-                            "reason": "Privacy rules prevent release.",
-                        }
+                        check_refusal(answer)
             elif route == "/history":
                 assert all(len(r.json()["items"]) == 1 for r in responses)
 

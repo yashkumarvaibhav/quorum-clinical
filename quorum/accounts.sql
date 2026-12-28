@@ -56,7 +56,7 @@ CREATE OR REPLACE FUNCTION quorum_api.identity(token bytea,required text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 DECLARE a quorum_private.accounts := quorum_private.authorize(token,required);
 BEGIN
-    RETURN jsonb_build_object('role',a.role,'email',a.email);
+    RETURN jsonb_build_object('role',a.role,'email',CASE WHEN a.demo THEN 'Demo '||a.role ELSE a.email END);
 END $$;
 
 CREATE OR REPLACE FUNCTION quorum_api.logout(token bytea) RETURNS void
@@ -111,8 +111,13 @@ CREATE OR REPLACE FUNCTION quorum_api.demo(chosen text, token bytea) RETURNS voi
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 DECLARE person uuid;
 BEGIN
-    SELECT id INTO STRICT person FROM quorum_private.accounts WHERE hospital=quorum_private.site()
-        AND demo AND role=chosen AND NOT blocked FOR SHARE;
+    IF chosen='researcher' THEN
+        INSERT INTO quorum_private.accounts(hospital,email,role,demo)
+            VALUES(quorum_private.site(),'Visitor '||gen_random_uuid(),chosen,true) RETURNING id INTO person;
+    ELSE
+        SELECT id INTO STRICT person FROM quorum_private.accounts WHERE hospital=quorum_private.site()
+            AND demo AND role=chosen AND NOT blocked FOR SHARE;
+    END IF;
     PERFORM quorum_private.issue(person,token);
 END $$;
 
@@ -145,7 +150,8 @@ BEGIN
         'email',email,'role',role,'self',id=a.id,
         'status',CASE WHEN blocked THEN 'Blocked' WHEN verifier IS NULL AND NOT demo
                       THEN 'Invited' ELSE 'Active' END) ORDER BY email)
-        FROM quorum_private.accounts WHERE hospital=a.hospital AND demo=a.demo);
+        FROM quorum_private.accounts WHERE hospital=a.hospital AND demo=a.demo
+          AND (NOT a.demo OR email='Demo '||role));
 END $$;
 
 -- Serialize BEFORE locking the caller. Every change must leave its author
@@ -230,7 +236,11 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 DECLARE a quorum_private.accounts := quorum_private.authorize(token,CASE WHEN audit THEN 'officer' ELSE 'researcher' END);
 BEGIN
     RETURN QUERY
-    SELECT d.seq,d.decided_at,coalesce(u.email,CASE d.source WHEN 'load' THEN 'Data import' ELSE 'Earlier request' END),
+    SELECT d.seq,d.decided_at,CASE
+        WHEN d.source='load' THEN 'Data import'
+        WHEN d.source IN ('example','public_example') THEN 'Page example'
+        WHEN a.demo OR u.demo THEN 'Visitor'
+        ELSE coalesce(u.email,'Earlier request') END,
         CASE WHEN audit AND d.reason='small_difference' THEN
             jsonb_build_object('question',d.plan,'previous',prior.plan,'time',prior.decided_at,
                 'group',d.known_group)
@@ -246,13 +256,11 @@ BEGIN
         LEFT JOIN quorum_private.accounts owner ON owner.id=earlier.actor AND owner.hospital=a.hospital
         WHERE audit AND d.reason='small_difference' AND earlier.hospital=a.hospital
           AND earlier.release_id=d.release_id AND earlier.reason='released' AND earlier.seq<d.seq
-          AND (session_user::text NOT LIKE 'quorum_demo_public_%' OR earlier.source='load')
-          AND (NOT a.demo OR owner.demo OR earlier.source='load')
+          AND (NOT a.demo OR owner.demo OR earlier.source IN ('load','example','public_example'))
         ORDER BY earlier.seq DESC LIMIT 1
     ) prior ON true
     WHERE d.hospital=a.hospital AND (d.seq<before_id OR before_id IS NULL)
-      AND (session_user::text NOT LIKE 'quorum_demo_public_%' OR NOT audit OR d.source='load')
-      AND (CASE WHEN audit THEN NOT a.demo OR u.demo OR d.source='load' ELSE d.actor=a.id END)
+      AND (CASE WHEN audit THEN NOT a.demo OR u.demo OR d.source IN ('load','example','public_example') ELSE d.actor=a.id END)
     ORDER BY d.seq DESC LIMIT 50;
 END $$;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA quorum_private FROM PUBLIC;

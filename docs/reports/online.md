@@ -2,6 +2,10 @@
 
 ## Progress
 
+Folder import now uses the laptop counting engine and reserves the displayed examples before accepting visitors. The supplied folder returned **66** on a local two-core container. The first 60 mixed requests took 4.43 seconds, above the three-second target. Capacity and interruption checks continue. No deployment.
+
+## Earlier invented-hospital checks
+
 The public and laptop demos now open the same product. The invented hospital answers **112** for the brief. Loading the supplied files and restarting the laptop demo gives **66**. In the final set of 50 form questions, 41 returned verified numbers and nine were withheld. Reverse order gave identical decisions. No deployment was performed.
 
 ## What changed

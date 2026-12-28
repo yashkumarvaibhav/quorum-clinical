@@ -578,7 +578,7 @@ try {
     await latest.waitFor()
     assert.match(
       await latest.innerText(),
-      /Demo researcher.*5.8%.*Too close.*Refused/is,
+      /Visitor.*5.8%.*Too close.*Refused/is,
     )
     assert.match(
       await latest.locator('.comparison').innerText(),

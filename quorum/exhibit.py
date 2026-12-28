@@ -1,4 +1,4 @@
-"""Publish only this generated hospital. There is no data-directory option."""
+"""Install the dedicated synthetic demo. Only the offline loader sees a source path."""
 
 import hashlib
 import os
@@ -13,6 +13,7 @@ from psycopg.types.json import Jsonb
 
 from .access import GRANTS, login
 from .invented import SIZE, generate, groups
+from .landing import threshold
 from .limits import CONFIG
 from .load import load
 from .plan import BRIEF, Plan
@@ -22,8 +23,7 @@ SITE = UUID("24949ae8-cd10-4458-b72b-6fd8ed53e14c")
 MARKER = "invented-v3"
 
 
-def threshold(value):
-    return dict(BRIEF, all=[BRIEF["all"][0], dict(BRIEF["all"][1], value=value)])
+LOADED = "loaded-v1"
 
 
 QUESTIONS = {
@@ -51,7 +51,7 @@ def validate_environment():
         raise ValueError("dedicated local state required")
 
 
-def publish(db):
+def publish(db, invented):
     patients = dict(
         db.execute(
             "SELECT position,patient FROM quorum_private.records WHERE hospital=%s AND source='patients'",
@@ -68,13 +68,13 @@ def publish(db):
     ):
         db.execute(Path(__file__).with_name(name).read_text())
     db.execute(
-        """INSERT INTO quorum_private.public_limits VALUES(true,%s,%s)
-        ON CONFLICT(singleton) DO UPDATE SET starts=excluded.starts,budget=excluded.budget""",
-        (CONFIG["visitor"]["ai"]["day"], CONFIG["daily_ai_micros"]),
+        """INSERT INTO quorum_private.public_limits(singleton,starts,budget,invented) VALUES(true,%s,%s,%s)
+        ON CONFLICT(singleton) DO UPDATE SET starts=excluded.starts,budget=excluded.budget,invented=excluded.invented""",
+        (CONFIG["visitor"]["ai"]["day"], CONFIG["daily_ai_micros"], invented),
     )
     db.execute("DELETE FROM quorum_private.cells")
     with db.cursor().copy("COPY quorum_private.cells FROM STDIN") as stream:
-        for block, indices in groups():
+        for block, indices in groups() if invented else ():
             for index in indices:
                 stream.write_row((SITE, patients[index + 1], block))
     role = login(SITE, "public")
@@ -105,9 +105,12 @@ def publish(db):
                 sql.SQL(signature), ident
             )
         )
-    if not db.execute(
-        """SELECT 1 FROM quorum_private.decisions WHERE source='load' AND reason='small_difference'"""
-    ).fetchone():
+    if (
+        invented
+        and not db.execute(
+            """SELECT 1 FROM quorum_private.decisions WHERE source='load' AND reason='small_difference'"""
+        ).fetchone()
+    ):
         for name in ("near", "rare"):
             payload = Jsonb(Plan.parse(QUESTIONS[name][1]).payload())
             db.execute("SELECT quorum_private.decide(%s,%s,'load')", (SITE, payload))
@@ -124,7 +127,7 @@ def publish(db):
         raise ValueError("unsafe public history")
 
 
-def prepare():
+def prepare(folder=None, *, reset=False):
     validate_environment()
     directory = home()
     marker = directory / "public.version"
@@ -135,17 +138,31 @@ def prepare():
         or not (directory / "pg/PG_VERSION").is_file()
     ):
         raise ValueError("not a public installation")
-    with TemporaryDirectory() as temp:
-        folder = Path(temp)
-        generate(folder)
-        digest = hashlib.sha256()
-        for path in sorted(folder.glob("*.csv")):
-            digest.update(path.read_bytes())
-        stamp = MARKER + " " + digest.hexdigest()
-        if fresh:
-            load(folder, SITE)
-        elif marker.read_text() != stamp:
-            raise ValueError("unexpected demo data version")
+    stamp = marker.read_text() if not fresh else MARKER
+    if folder is not None:
+        if not fresh and stamp != LOADED:
+            raise ValueError("stage a separate installation when changing sources")
+        # Carry the old installation key across the one-time switch so
+        # the durable, keyed traffic buckets cannot reset with the cohort.
+        previous_key = directory.parent / "previous.key"
+        if fresh and previous_key.exists():
+            previous_key.replace(directory / "identity.key")
+        load(folder, SITE)
+        stamp = LOADED
+    invented = stamp != LOADED
+    if invented:
+        with TemporaryDirectory() as temp:
+            generated = Path(temp)
+            generate(generated)
+            digest = hashlib.sha256()
+            for path in sorted(generated.glob("*.csv")):
+                digest.update(path.read_bytes())
+            expected = MARKER + " " + digest.hexdigest()
+            if fresh:
+                load(generated, SITE)
+                stamp = expected
+            elif stamp != expected:
+                raise ValueError("unexpected demo data version")
     with connect() as db:
         migrate(db)
         saved = db.execute(
@@ -158,20 +175,33 @@ def prepare():
         ):
             raise ValueError("foreign hospital")
         if (
-            not fresh
+            invented
+            and not fresh
             and not db.execute(
                 "SELECT 1 FROM quorum_private.decisions WHERE source='load' AND reason='released' AND snapshot=%s",
                 (saved[0][2],),
             ).fetchone()
         ):
             raise ValueError("unrecognized projection")
-        if db.execute(
+        if invented and db.execute(
             "SELECT count(*) FROM quorum_private.records WHERE source='patients'"
         ).fetchone() != (SIZE,):
             raise ValueError("incomplete hospital")
-        publish(db)
+        if reset:
+            if fresh or folder is not None:
+                raise ValueError("reset requires an existing demo")
+            db.execute(
+                "DELETE FROM quorum_private.decisions WHERE hospital=%s", (SITE,)
+            )
+            db.execute("DELETE FROM quorum_private.releases WHERE hospital=%s", (SITE,))
+            db.execute(
+                "SELECT quorum_private.decide(%s,%s,'load')",
+                (SITE, Jsonb(Plan.parse(BRIEF).payload())),
+            )
+        publish(db, invented)
     if fresh:
         marker.write_text(stamp)
+    return invented
 
 
 def backup():

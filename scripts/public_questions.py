@@ -131,6 +131,14 @@ def fixture():
     )
 
 
+def check_refusal(result):
+    assert set(result) == {"status", "reason"} and result["status"] == "refused"
+    assert result["reason"] in {
+        "Privacy rules prevent release.",
+        "Too close to another group.",
+    }
+
+
 def run(order):
     answers = {}
     with fixture() as client:
@@ -141,10 +149,7 @@ def run(order):
             if r["status"] == "released":
                 assert r["verified"] and r["count"] == r["recount"] >= 10
             else:
-                assert r == {
-                    "status": "refused",
-                    "reason": "Privacy rules prevent release.",
-                }
+                check_refusal(r)
             answers[name] = r
         assert len(client.get("/history").raise_for_status().json()["items"]) == 50
         client.post("/logout", json={}).raise_for_status()
