@@ -1,12 +1,20 @@
 -- Primary path: relational division on the indexed event projection.
 CREATE OR REPLACE FUNCTION quorum_private.cohort(site uuid,p jsonb)
 RETURNS uuid[] LANGUAGE plpgsql STABLE SET jit=off SET plan_cache_mode=force_custom_plan AS $$
+DECLARE compact boolean := (SELECT h.compact FROM quorum_private.sites h WHERE hospital=site);
 BEGIN
 RETURN (WITH rules AS MATERIALIZED (
-    SELECT i, CASE WHEN i>1 AND e->>'when'='any' AND e->>'op' IS NOT NULL
+    SELECT i, CASE WHEN compact AND i>1 AND e->>'when'='any' AND e->>'kind'='drug'
+                    AND (e->>'min_count')::int=1 THEN 'ever_drug'
+              WHEN i>1 AND e->>'when'='any' AND e->>'op' IS NOT NULL
                 AND e->>'term' NOT IN ('2885-2','10834-0')
              THEN CASE WHEN (e->>'first')::boolean THEN 'first_lab'
-                       WHEN (e->>'latest')::boolean THEN 'last_lab' ELSE e->>'kind' END
+                       WHEN (e->>'latest')::boolean THEN 'last_lab'
+                       WHEN compact AND (e->>'min_count')::int=1 AND e->>'upper_op' IS NULL
+                          AND e->>'op' IN ('>','>=') THEN 'high_lab'
+                       WHEN compact AND (e->>'min_count')::int=1 AND e->>'upper_op' IS NULL
+                          AND e->>'op' IN ('<','<=') THEN 'low_lab'
+                       ELSE e->>'kind' END
              ELSE e->>'kind' END kind, ARRAY(SELECT jsonb_array_elements_text(e->'terms')) terms,
         e->>'when' timing, (e->>'within_days')::int span, (e->>'min_count')::int minimum,
         (e->>'exclude')::boolean negative, (e->>'latest')::boolean latest,
@@ -87,6 +95,13 @@ DECLARE
     ingredients_wanted text[] := ARRAY(SELECT jsonb_array_elements_text(e->'terms'));
 BEGIN
     IF k='drug' THEN
+        IF (SELECT compact FROM quorum_private.sites WHERE hospital=site) THEN
+            RETURN QUERY SELECT patient,day,age,position,NULL::numeric FROM quorum_private.records
+            WHERE hospital=site AND source='medications' AND disposition='kept'
+              AND ingredients=ANY(ARRAY(SELECT ingredients FROM quorum_private.formulations
+                  WHERE hospital=site AND string_to_array(ingredients,'+') && ingredients_wanted));
+            RETURN;
+        END IF;
         RETURN QUERY SELECT patient,day,age,position,NULL::numeric FROM quorum_private.records
         WHERE hospital=site AND source='medications' AND disposition='kept'
           AND string_to_array(ingredients,'+') && ingredients_wanted;
@@ -133,6 +148,9 @@ DECLARE
     signs int[];
     remaining uuid[];
     fast boolean;
+    threshold numeric;
+    upper_bound numeric;
+    upper_inclusive boolean;
 BEGIN
     IF a='null'::jsonb THEN
         SELECT array_agg(patient) INTO ids FROM quorum_private.records
@@ -191,20 +209,20 @@ BEGIN
         IF e->>'when'='any' AND (e->>'min_count')::int=1
           AND NOT (e->>'latest')::boolean AND NOT (e->>'first')::boolean
           AND e->>'kind'='drug' THEN
-            SELECT ARRAY(SELECT DISTINCT patient FROM quorum_private.records
-              WHERE hospital=site AND source='medications' AND disposition='kept'
-                AND string_to_array(ingredients,'+') && ARRAY(SELECT jsonb_array_elements_text(e->'terms')))
-            INTO matches;
+            SELECT ARRAY(SELECT DISTINCT person FROM quorum_private.history(site,e)) INTO matches;
         ELSIF e->>'when'='any' AND (e->>'min_count')::int=1
           AND NOT (e->>'latest')::boolean AND NOT (e->>'first')::boolean
           AND e->>'kind'='lab' AND signs IS NOT NULL
           AND e->>'term' NOT IN ('2885-2','10834-0') THEN
+            threshold := (e->>'value')::numeric;
+            upper_bound := (e->>'upper_value')::numeric;
+            upper_inclusive := e->>'upper_op'='<=';
             SELECT ARRAY(SELECT DISTINCT patient FROM quorum_private.records
               WHERE hospital=site AND source='observations' AND disposition='kept'
                 AND code=e->>'term' AND unit=e->>'unit' AND measurement IS NOT NULL
-                AND sign(measurement-(e->>'value')::numeric)::int=ANY(signs)
-                AND (e->>'upper_op' IS NULL OR measurement<(e->>'upper_value')::numeric
-                    OR (e->>'upper_op'='<=' AND measurement=(e->>'upper_value')::numeric))) INTO matches;
+                AND sign(measurement-threshold)::int=ANY(signs)
+                AND (upper_bound IS NULL OR measurement<upper_bound
+                    OR (upper_inclusive AND measurement=upper_bound))) INTO matches;
         ELSE
         WITH readings AS (
             SELECT person,reading,d FROM quorum_private.history(site,e)

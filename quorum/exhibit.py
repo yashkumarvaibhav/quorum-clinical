@@ -187,6 +187,9 @@ def prepare(folder=None, *, reset=False):
             "SELECT count(*) FROM quorum_private.records WHERE source='patients'"
         ).fetchone() != (SIZE,):
             raise ValueError("incomplete hospital")
+        if not db.execute("SELECT compact FROM quorum_private.sites").fetchone()[0]:
+            db.execute("SELECT quorum_private.compact_events(%s)", (SITE,))
+            db.execute("ANALYZE quorum_private.events")
         if reset:
             if fresh or folder is not None:
                 raise ValueError("reset requires an existing demo")

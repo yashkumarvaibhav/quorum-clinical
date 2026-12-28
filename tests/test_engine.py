@@ -340,3 +340,36 @@ def test_identical_clauses_are_idempotent(group):
     assert len(Plan.parse({"any": [INS] * 8}).payload()["any"]) == 1
     both(group, {"any": [INS] * 8}, range(30))
     both(group, {"all": [INS], "any": [INS, MET]}, range(30))
+
+
+def test_compact_occurrences_match_detailed_events(group):
+    """Every shortcut must preserve membership, including ties and nested rules."""
+    plans = [
+        {"all": [INS]},
+        {"any": [INS, MET], "sex": "F"},
+        {"all": [dict(INS, exclude=True)]},
+        {"all": [dict(INS, min_count=2)]},
+        {"anchor": MET, "all": [dict(GLU, when="after")]},
+        {"all": [dict(GLU, upper_op="<=", upper_value="120")]},
+        *[
+            {"all": [dict(GLU, value="150", op=op)]}
+            for op in (">", ">=", "<", "<=", "=")
+        ],
+    ]
+    with connect() as db:
+        for plan in plans:
+            payload = Jsonb(Plan.parse(plan).payload())
+            results = []
+            for enabled in (False, True):
+                db.execute(
+                    "UPDATE quorum_private.sites SET compact=%s WHERE hospital=%s",
+                    (enabled, group),
+                )
+                results.extend(
+                    db.execute(
+                        "SELECT quorum_private.cohort(%s,%s),quorum_private.recount(%s,%s)",
+                        (group, payload, group, payload),
+                    ).fetchone()
+                )
+            assert all(ids == results[0] for ids in results)
+        db.rollback()
