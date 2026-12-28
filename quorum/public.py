@@ -2,7 +2,6 @@
 
 import argparse
 import asyncio
-import fcntl
 import json
 import logging
 import os
@@ -145,8 +144,12 @@ def protect_public(app, host):
         if GATE.exists() and "x-quorum-check" not in headers:
             with GATE.open("rb") as gate:  # noqa: ASYNC230 - local lock, nonblocking
                 try:
+                    # Only a server handover needs the Unix lock. Desktop
+                    # tests also exercise this middleware without an installer.
+                    import fcntl
+
                     fcntl.flock(gate, fcntl.LOCK_SH | fcntl.LOCK_NB)
-                except BlockingIOError:
+                except (ImportError, BlockingIOError):
                     return JSONResponse(
                         {"detail": "Update in progress. Please retry shortly."},
                         503,

@@ -24,6 +24,8 @@ The Linux suite passed 661 tests. The connected Chrome suite passed at five scre
 
 The [first Windows run](https://github.com/yashkumarvaibhav/quorum-clinical/actions/runs/52283800337) created the private home and started PostgreSQL, then failed authentication. The [runner image](https://github.com/actions/runner-images/blob/main/images/windows/scripts/build/Install-PostgreSQL.ps1) sets a machine-wide `PGPASSWORD`. A local TCP replay reproduced the override. Embedded connections now explicitly select the private password file even when that variable is present. Only the Windows backup child drops the conflicting variable. External connections and the caller's environment keep their settings. The regression sets an unrelated password and checks that the connection succeeds and the environment is unchanged.
 
+The [next run](https://github.com/yashkumarvaibhav/quorum-clinical/actions/runs/52284188111) passed the real load, website and Chrome jobs on all three systems. Windows passed 655 of 661 Python tests. All six failures imported the Unix-only `fcntl` module through the shared visitor middleware. The server now imports it only at the handover lock. A regression checks that a present gate without locking support returns 503 and that access resumes once the gate is gone. Both 15-test Linux reruns passed, including one with the Unix import explicitly blocked in the middleware.
+
 Native Windows permissions require the Windows runner. See [desktop workflow runs](https://github.com/yashkumarvaibhav/quorum-clinical/actions/workflows/ci.yml) for the per-system results.
 
 ## Remaining limits

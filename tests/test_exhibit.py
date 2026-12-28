@@ -461,3 +461,28 @@ def test_empty_demo_then_loaded_folder(tmp_path, monkeypatch):
     assert reviewer_site(default) == (default, False)
     with Server(default, 0, True) as server:
         asyncio.run(verify(server, 40, "Demo host’s data"))
+
+
+def test_handover_requires_lock_support(exhibition, tmp_path, monkeypatch):
+    import sys
+
+    from quorum import public
+
+    gate = tmp_path / "traffic.lock"
+    monkeypatch.setattr(public, "GATE", gate)
+    app = application(SITE, exhibition, 0, True, public_host="tour.test")
+
+    async def visit():
+        async with client(app, "192.0.2.86") as visitor:
+            await role(visitor)
+            gate.touch()
+            # A platform without flock must never silently pass a live gate.
+            with monkeypatch.context() as patch:
+                patch.setitem(sys.modules, "fcntl", None)
+                blocked = await visitor.get("/history")
+                assert blocked.status_code == 503
+                assert blocked.headers["Retry-After"] == "10"
+                gate.unlink()
+                assert (await visitor.get("/history")).status_code == 200
+
+    asyncio.run(visit())
