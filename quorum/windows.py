@@ -148,6 +148,9 @@ def database(root):
             port=server.get_postmaster_info().port,
             user="postgres",
             dbname="postgres",
+            # Explicit empty password selects the passfile even if another
+            # PostgreSQL installation set a machine-wide PGPASSWORD.
+            password="",
             passfile=str(root / PASSFILE),
             require_auth="scram-sha-256",
         )

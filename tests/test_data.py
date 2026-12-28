@@ -4,7 +4,7 @@ from uuid import uuid4
 import pytest
 
 from quorum import cli, load
-from quorum.store import connect
+from quorum.store import connect, home, local_database
 from tests.generate import generate
 
 
@@ -145,9 +145,9 @@ def test_cli_privacy_and_sites(sample, monkeypatch, capsys):
     original = snapshot(site)
     second = uuid4()
     generate(folder, adults=10)
-    with connect() as db:
-        monkeypatch.setenv("DATABASE_URL", db.info.dsn)
-        assert load.load(folder, second)[1] == 10
+    # Connection.info.dsn deliberately strips even an empty password.
+    monkeypatch.setenv("DATABASE_URL", local_database(home()))
+    assert load.load(folder, second)[1] == 10
     assert original == snapshot(site)
     assert not {r[6] for r in original if r[6]} & {r[6] for r in snapshot(second)}
     (folder / "observations.csv").write_text("FictionCanary")

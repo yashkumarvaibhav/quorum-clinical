@@ -22,6 +22,8 @@ Run `uv run --locked pytest -q`. The [workflow](../../.github/workflows/ci.yml) 
 
 The Linux suite passed 661 tests. The connected Chrome suite passed at five screen widths. Two Linux rounds each passed 16 targeted tests, a fresh load and a cached restart using spaced paths, and an HTTP count of 12 on the invented folder. The TCP rehearsal used the bundled Linux PostgreSQL binaries to verify independent SCRAM logins and wrong-password refusal. The restart test terminates child processes and left a stale database handle after normal cleanup. The fixture now stops lingering clusters confined to the test directory. Two subsequent 33-test rounds passed with no remaining postmaster files.
 
+The [first Windows run](https://github.com/yashkumarvaibhav/quorum-clinical/actions/runs/52283800337) created the private home and started PostgreSQL, then failed authentication. The [runner image](https://github.com/actions/runner-images/blob/main/images/windows/scripts/build/Install-PostgreSQL.ps1) sets a machine-wide `PGPASSWORD`. A local TCP replay reproduced the override. Embedded connections now explicitly select the private password file even when that variable is present. Only the Windows backup child drops the conflicting variable. External connections and the caller's environment keep their settings. The regression sets an unrelated password and checks that the connection succeeds and the environment is unchanged.
+
 Native Windows permissions require the Windows runner. See [desktop workflow runs](https://github.com/yashkumarvaibhav/quorum-clinical/actions/workflows/ci.yml) for the per-system results.
 
 ## Remaining limits

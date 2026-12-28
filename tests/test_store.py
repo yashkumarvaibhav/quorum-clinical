@@ -62,8 +62,11 @@ def test_local_transport(tmp_path, monkeypatch):
     from quorum.store import home
 
     monkeypatch.delenv("DATABASE_URL", raising=False)
+    other = secrets.token_urlsafe()
+    monkeypatch.setenv("PGPASSWORD", other)
     monkeypatch.setenv("QUORUM_HOME", str(tmp_path / ("a" * 48) / "private storage"))
     with connect() as db:
+        assert os.environ["PGPASSWORD"] == other
         if os.name == "nt":
             import psycopg
 

@@ -220,6 +220,7 @@ def backup():
     validate_environment()
     source = home()
     destination = source.parent / "next"
+    environment = None
     if os.name == "nt":
         from .windows import PASSFILE, directory
 
@@ -227,6 +228,8 @@ def backup():
             raise FileExistsError
         directory(destination)
         shutil.copyfile(source / PASSFILE, destination / PASSFILE)
+        environment = dict(os.environ, PGPASSFILE=str(source / PASSFILE))
+        environment.pop("PGPASSWORD", None)
     else:
         destination.mkdir(mode=0o700)
     server = get_server(source / "pg", start=False)
@@ -250,9 +253,7 @@ def backup():
             ],
             check=True,
             timeout=120,
-            env={**os.environ, "PGPASSFILE": str(source / PASSFILE)}
-            if os.name == "nt"
-            else None,
+            env=environment,
         )
     # pg_basebackup skips Unix sockets but can copy their PID locks.
     # Only this unstarted copy is safe to clean. The source stays live.
