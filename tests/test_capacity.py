@@ -179,3 +179,36 @@ def test_burst_keeps_every_actor_and_denies_bad_sessions(cluster, tmp_path):
                 "SELECT count(*) FROM quorum_private.decisions WHERE hospital=%s AND source='api' AND actor IS NOT NULL",
                 (site,),
             ).fetchone() == (57,)
+
+
+def test_throttled_address_holds_no_database_lock(cluster, tmp_path):
+    import secrets
+
+    from quorum.access import reader, reader_url
+    from quorum.accounts import bootstrap
+
+    site = uuid4()
+    generate(tmp_path, 40)
+    load.load(tmp_path, site)
+    password = secrets.token_urlsafe(20)
+    bootstrap(site, "owner@example.test", password)
+
+    def attempt():
+        with reader(reader_url(), site, "auth") as db:
+            return db.execute(
+                "select * from quorum_api.attempt('absent@example.test')"
+            ).fetchone()
+
+    for _ in range(5):
+        assert attempt() == (True, b"")
+    with ThreadPoolExecutor(8) as pool:
+        replies = list(pool.map(lambda _: attempt(), range(8)))
+        assert replies.count((False, b"")) == 1
+        assert replies.count((False, None)) == 7
+    with run(site) as port:
+        assert (
+            Client(port).call(
+                "/login", {"email": "owner@example.test", "password": password}
+            )["status"]
+            == "signed in"
+        )

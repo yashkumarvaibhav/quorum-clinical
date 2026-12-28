@@ -1,5 +1,6 @@
 """Operator bootstrap and invitation-only sign-in. Never log credentials."""
 
+import asyncio
 import hashlib
 import hmac
 import secrets
@@ -11,6 +12,7 @@ from typing import Literal
 import psycopg
 from fastapi import HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
+from starlette.concurrency import run_in_threadpool
 
 from .access import reader
 from .store import connect
@@ -157,18 +159,52 @@ def install(app, url, site, demo):
 
         return
 
-    @app.post("/login")
-    def sign_in(body: Credentials, request: Request, response: Response):
-        email = body.email.lower()
+    pending = set()
+
+    def busy():
+        return HTTPException(
+            429,
+            "Sign-in failed. Attempts are being slowed.",
+            headers={"Retry-After": "1"},
+        )
+
+    def hash_once(password, saved=None):
+        if not slots.acquire(blocking=False):
+            raise busy()
+        try:
+            return password_hash(password, saved[:16] if saved else None)
+        finally:
+            slots.release()
+
+    def reserve(email):
         with reader(url, site, "auth") as db:
-            allowed, saved = db.execute(
+            return db.execute(
                 "SELECT * FROM quorum_api.attempt(%s)", (email,)
             ).fetchone()
-        with slots:
-            checked = password_hash(body.password, saved[:16] if saved else None)
+
+    @app.post("/login")
+    async def sign_in(body: Credentials, request: Request, response: Response):
+        email = body.email.lower()
+        if email in pending or len(pending) >= 12:
+            raise busy()
+        pending.add(email)
+        try:
+            allowed, saved = await run_in_threadpool(reserve, email)
+            if saved is None:
+                raise busy()
+            if not allowed:
+                await asyncio.sleep(1)
+            return await run_in_threadpool(
+                verify, email, body.password, saved, allowed, request, response
+            )
+        finally:
+            pending.remove(email)
+
+    def verify(email, password, saved, allowed, request, response):
+        checked = hash_once(password, saved)
         if not hmac.compare_digest(checked, saved or bytes(48)):
             if not allowed:
-                raise HTTPException(429, "Sign-in failed. Attempts are being slowed.")
+                raise busy()
             raise HTTPException(401, "Sign-in failed.")
         token = secrets.token_urlsafe(32)
         with reader(url, site, "auth") as db:
@@ -182,8 +218,7 @@ def install(app, url, site, demo):
     def accept(body: Ticket):
         if len(body.password.strip()) < 15:
             raise HTTPException(422, "Choose a longer password.")
-        with slots:
-            checked = password_hash(body.password)
+        checked = hash_once(body.password)
         with reader(url, site, "auth") as db:
             if not db.execute(
                 "SELECT quorum_api.accept(%s,%s)", (digest(body.invitation), checked)

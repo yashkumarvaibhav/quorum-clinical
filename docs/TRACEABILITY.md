@@ -64,3 +64,4 @@
 | Online replacement, schema upgrades, first-load key race | store.py, load.py, accounts.sql, operations.sql, health.sql | test_first_key, test_during_replacement, test_no_downgrade | Built |
 | Exact historical comparisons after parity filtering | questions.sql | test_signed_support_oracle, test_three_way_subtraction, test_old_population_survives_replacement | Built |
 | Bounded manual queue, per-session permissions and per-request decisions | api.py, access.py, accounts.sql, questions.sql | test_burst_keeps_every_actor_and_denies_bad_sessions, scripts/capacity.py | Built |
+| Sign-in throttling without sleeping in a transaction | accounts.py, accounts.sql | test_accounts, test_throttled_address_holds_no_database_lock | Built |

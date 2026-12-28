@@ -23,6 +23,10 @@ CREATE TABLE IF NOT EXISTS quorum_private.attempts (
     until_at timestamptz NOT NULL,
     PRIMARY KEY(hospital,address)
 );
+ALTER TABLE quorum_private.attempts ADD COLUMN IF NOT EXISTS next_try timestamptz;
+CREATE INDEX IF NOT EXISTS expired_attempts ON quorum_private.attempts(hospital,until_at);
+CREATE INDEX IF NOT EXISTS expired_sessions ON quorum_private.sessions(expires);
+CREATE INDEX IF NOT EXISTS account_sessions ON quorum_private.sessions(account);
 CREATE INDEX IF NOT EXISTS recent_decisions ON quorum_private.decisions(hospital,seq DESC);
 
 CREATE OR REPLACE FUNCTION quorum_private.site() RETURNS uuid
@@ -68,14 +72,18 @@ DECLARE site uuid := quorum_private.site();
     tries int;
 BEGIN
     DELETE FROM quorum_private.attempts WHERE hospital=site AND until_at<=clock_timestamp();
-    INSERT INTO quorum_private.attempts VALUES(site,sha256(convert_to(address_text,'UTF8')),1,clock_timestamp()+interval '15 minutes')
-    ON CONFLICT(hospital,address) DO UPDATE SET attempts=least(6,quorum_private.attempts.attempts+1)
+    INSERT INTO quorum_private.attempts AS old(hospital,address,attempts,until_at)
+    VALUES(site,sha256(convert_to(address_text,'UTF8')),1,clock_timestamp()+interval '15 minutes')
+    ON CONFLICT(hospital,address) DO UPDATE SET attempts=least(6,old.attempts+1),
+        next_try=CASE WHEN old.attempts>=5 THEN clock_timestamp()+interval '1 second' END
+      WHERE old.next_try IS NULL OR old.next_try<=clock_timestamp()
     RETURNING attempts INTO tries;
-    -- The upsert holds the address row lock until commit. Pace further
-    -- guesses across workers without disabling a valid password.
-    IF tries>5 THEN PERFORM pg_sleep(1); END IF;
-    RETURN QUERY SELECT tries<=5, (SELECT a.verifier FROM quorum_private.accounts a
-        WHERE a.hospital=site AND a.email=address_text AND NOT a.blocked AND NOT a.demo);
+    -- At most one paced check per second across all processes. Never hand
+    -- out a verifier for a refused reservation. A missing account with a
+    -- reservation still takes the same dummy scrypt path as a bad password.
+    IF NOT FOUND THEN RETURN QUERY SELECT false,NULL::bytea; RETURN; END IF;
+    RETURN QUERY SELECT tries<=5, coalesce((SELECT a.verifier FROM quorum_private.accounts a
+        WHERE a.hospital=site AND a.email=address_text AND NOT a.blocked AND NOT a.demo),''::bytea);
 END $$;
 
 CREATE OR REPLACE FUNCTION quorum_private.issue(person uuid,token bytea) RETURNS void
