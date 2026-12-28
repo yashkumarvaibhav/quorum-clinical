@@ -176,7 +176,7 @@ export function Operations({
             ? role === 'officer' ? 'Invented patients · Decisions from all demo visits' : source
             : connected
             ? role === 'officer'
-              ? 'Decisions for this hospital’s sample data'
+              ? demo ? 'Loaded files · Decisions from all demo visits' : 'Decisions for this hospital’s sample data'
               : role === 'manager'
                 ? 'Import checks for this hospital’s sample data'
                 : demo

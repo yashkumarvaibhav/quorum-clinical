@@ -108,7 +108,7 @@ export type Answer =
       held: number
       query: string
     }
-  | { kind: 'withheld' }
+  | { kind: 'withheld'; comparison?: boolean }
   | { kind: 'mismatch' }
 
 export function definition(p: Plan) {

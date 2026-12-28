@@ -98,9 +98,9 @@ export function Threshold() {
             </button>
             <button
               className="text"
-              onClick={() => ask(value === 58 ? 54 : 58)}
+              onClick={() => ask(value === 58 ? 57 : 58)}
             >
-              Try {value === 58 ? '5.4' : '5.8'}% <ArrowRight size={16} />
+              Try {value === 58 ? '5.7' : '5.8'}% <ArrowRight size={16} />
             </button>
           </div>
         </div>
@@ -132,7 +132,9 @@ export function Threshold() {
           ) : (
             <>
               <Decision answer={result} />
-              {withheld && <span>{snapshot ? 'Quorum hid this count to protect a small group.' : why}</span>}
+              {answer?.kind === 'withheld' && <span>{answer.comparison
+                ? 'Comparing this with earlier answers could expose a small group. This is privacy protection at work.'
+                : snapshot ? 'Quorum hid this count to protect a small group.' : why}</span>}
             </>
           )}
         </div>

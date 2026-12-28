@@ -14,6 +14,12 @@ def examples(site, public=False):
     """Called only for an explicit synthetic demo, before it accepts requests."""
     with connect() as db:
         db.execute("SELECT pg_advisory_xact_lock(4,hashtext(%s::text))", (site,))
+        if db.execute(
+            "SELECT count_revision FROM quorum_private.sites WHERE hospital=%s", (site,)
+        ).fetchone() != (2,):
+            if public:
+                raise ValueError("unrecognized projection")
+            return None
         return reserve(db, site, public)
 
 
@@ -33,7 +39,8 @@ def reserve(db, site, public):
             (site, payload),
         ).fetchone()
         if prior and prior[0] != "membership_mismatch":
-            count = prior[1] if prior[0] == "released" else None
+            reason, members = prior
+            count = members if reason == "released" else None
         else:
             result = db.execute(
                 "SELECT quorum_private.decide(%s,%s,%s)",
@@ -43,7 +50,19 @@ def reserve(db, site, public):
                 raise ValueError("example failed independent verification")
             count = result.get("count")
         if count is None:
-            return {"kind": "withheld"}
+            reason = (
+                db.execute(
+                    """SELECT reason FROM quorum_private.decisions WHERE hospital=%s AND plan=%s
+                ORDER BY seq DESC LIMIT 1""",
+                    (site, payload),
+                ).fetchone()[0]
+                if not prior
+                else prior[0]
+            )
+            return {
+                "kind": "withheld",
+                "comparison": reason in ("small_difference", "small_combination"),
+            }
         if count < 10:
             raise ValueError("invalid release")
         return {"kind": "released", "count": count, "recount": count}

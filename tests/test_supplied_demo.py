@@ -31,6 +31,15 @@ def test_imported_demo_cross_browser_and_reset(tmp_path, monkeypatch):
     first = examples(SITE, True)
     assert first["published"][0]["count"] == 40 and len(first["slider"]) == 41
     assert prepare() is False and examples(SITE, True) == first
+    assert all(
+        set(ans)
+        == (
+            {"kind", "comparison"}
+            if ans["kind"] == "withheld"
+            else {"kind", "count", "recount"}
+        )
+        for ans in first["slider"].values()
+    )
     a, b = ({"all": [{"diagnosis": code}]} for code in ("195967001", "230690007"))
 
     def application_for_import():

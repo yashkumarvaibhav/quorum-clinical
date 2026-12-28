@@ -1,6 +1,12 @@
 import { useState } from 'react'
 import {
   Check,
+  CalendarDays,
+  History,
+  ListChecks,
+  ScanText,
+  ShieldCheck,
+  Users,
   Copy,
   Equal,
   EqualNot,
@@ -14,6 +20,48 @@ import { People } from './RoleScreen'
 import './story.css'
 import { protein as sampleProtein } from './operations/sample'
 import { invented } from './source'
+
+const additions = [
+  [ShieldCheck, 'Hospital control of AI', 'The hospital can turn AI off, keep it in-house or choose an outside service. It sets what may be sent.'],
+  [ListChecks, 'Two independent counts', 'Quorum checks every count twice. Both methods must find the same people.'],
+  [ScanText, 'Questions in your words', 'Ask in plain language. Before you run the count, see which words led to each filter.'],
+  [Users, 'Four roles with undo', 'Researchers count and privacy officers review decisions. Managers can undo unit corrections and admins can restore access.'],
+  [CalendarDays, 'Date shifting', 'We calculate age first, then shift each person’s dates together across all four files. The time between visits stays the same.'],
+] as const
+
+export function Additions() {
+  const [limit, choose] = useState(57)
+  const answer = limit === 57 ? published[0] : snapshot?.slider[58]
+  const label = snapshot && !invented ? 'Loaded files' : 'Invented patients'
+  return (
+    <section className="additions wrap" aria-labelledby="added">
+      <h2 id="added">What we <em>added.</em></h2>
+      <div className="cards">
+        <article>
+          <History aria-hidden="true" />
+          <h3>Remembers every answer</h3>
+          <p>Try both HbA1c limits. Quorum checks earlier answers across all visitors.</p>
+          <div className="cutoffs" role="group" aria-label="HbA1c above">
+            {[57, 58].map(n => <button key={n} aria-pressed={limit === n} onClick={() => choose(n)}>{n / 10}%</button>)}
+          </div>
+          <small role="status">{label} · {answer?.kind === 'released'
+            ? answer.count.toLocaleString('en-US') + ' patients'
+            : answer?.kind === 'withheld' && !answer.comparison && snapshot
+              ? 'Withheld to protect a small group.'
+              : 'Refused. Comparing answers could expose a small group.'}</small>
+        </article>
+        {additions.map(([Icon, title, description]) => (
+          <article key={title}>
+            <Icon aria-hidden="true" />
+            {title === 'Date shifting' && <small className="bonus">Bonus</small>}
+            <h3>{title}</h3>
+            <p>{description}</p>
+          </article>
+        ))}
+      </div>
+    </section>
+  )
+}
 
 function DoubleCheck() {
   const [state, setState] = useState<
@@ -78,7 +126,7 @@ function DoubleCheck() {
               ? 'Try again'
               : 'Change the second count'}
         </button>
-        <small>Sample data · Simulated error</small>
+        <small>{snapshot && !invented ? 'Loaded files' : 'Invented patients'} · Simulated error</small>
       </div>
     </section>
   )
@@ -251,15 +299,6 @@ export function Story() {
       <Strip />
       <Finding />
       <People />
-      <section className="run wrap" aria-labelledby="bonuses">
-        <h2 id="bonuses">Two <em>bonuses.</em></h2>
-        <div>
-          <h3>Date shifting</h3>
-          <p>We calculate age first. Then we move each patient’s dates by the same amount across all four files. The research answer stays the same.</p>
-          <h3>Hospital control of AI</h3>
-          <p>While testing, we found that names typed in lowercase could have reached the AI provider. Now the hospital decides whether to use AI, where questions go and what can be sent.</p>
-        </div>
-      </section>
       <Run />
     </>
   )

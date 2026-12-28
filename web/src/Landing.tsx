@@ -17,7 +17,7 @@ import { Brand, Decision, Definition, DemoLink } from './shared'
 import { examples, standard, refusal } from './demo'
 import { published, snapshot } from './sample'
 import { Threshold } from './Threshold'
-import { Story, Finale } from './Story'
+import { Additions, Story, Finale } from './Story'
 import { PlanFields } from './PlanFields'
 
 function Population() {
@@ -114,7 +114,7 @@ function Showcase() {
               </small>
             )}
             <div className="end">
-              <small>Sample data</small>
+              <small>{snapshot && !invented ? 'Loaded files' : 'Invented patients'}</small>
               {step < 2 ? (
                 <button className="button" onClick={() => setStep(step + 1)}>
                   {step ? 'Run count' : 'Review plan'}
@@ -257,6 +257,7 @@ export default function Landing({
         </main>
       </div>
       {!shell && <>
+      <Additions />
       <Showcase />
       <Threshold />
       <Story />

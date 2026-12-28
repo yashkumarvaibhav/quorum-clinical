@@ -4,23 +4,33 @@ A PostgreSQL loader, browser workspace and authenticated count API for the suppl
 
 ## Try Quorum on a laptop
 
-With uv and Python 3.11 installed, run this in the checkout.
+With uv and Python 3.11, run these commands from the checkout. Give the loader a private folder with the four supplied synthetic CSV files.
 
 ```sh
+uv run quorum --data /path/to/folder
 uv run quorum-api --demo
 ```
 
-If the default hospital has no loaded folder, Quorum creates a separate invented hospital on first use. Allow time for the initial import. Click **Researcher** on the landing page, then **Build a plan**. The first example counts **112** among 4,000 invented patients. Their histories come from rounded patterns in the supplied synthetic files. No source rows or patient IDs are distributed.
+Open **Researcher → Build a plan** and follow the [research question](#reviewer-demo). The supplied files give **66**. Try 5.8% after 5.7% to see why Quorum withholds the next answer. The [landing examples](docs/reports/online.md) and workspace use the same hospital.
 
-For the supplied files, stop the server, run `uv run quorum --data /path/to/folder`, then start the same demo again. The same interface now queries the loaded folder. **The supplied files give 66** for the first example. Other folders have their own results. The public illustrations on the landing page always use the invented hospital. See [how the examples are checked](docs/reports/online.md).
+Without a loaded folder, just run the second command. Quorum labels the **invented hospital** next to the result. Its first answer is **112**. To switch on a laptop, stop the demo, run both commands above and refresh the page.
 
-## Two bonuses
+## What we added
 
-**Date shifting.** Quorum calculates age first, then shifts each patient’s dates by the same amount across all four files. The answer to the research question stays the same.
+<table>
+<tr>
+<td width="33%" valign="top"><strong>Remembers every answer</strong><br>Try 5.7% and 5.8% on the home page. Comparing the answers could expose a small group, so Quorum refuses the second count.</td>
+<td width="34%" valign="top"><strong>Hospital control of AI</strong><br>The hospital can turn AI off, keep it in-house or choose an outside service. It sets what may be sent.</td>
+<td width="33%" valign="top"><strong>Two independent counts</strong><br>Quorum checks every count twice. Both methods must find the same people.</td>
+</tr>
+<tr>
+<td valign="top"><strong>Questions in your words</strong><br>Ask in plain language. Before you run the count, see which words led to each filter.</td>
+<td valign="top"><strong>Four roles with undo</strong><br>Researchers count and privacy officers review decisions. Managers can undo unit corrections and admins can restore access.</td>
+<td valign="top"><strong>Date shifting · Bonus</strong><br>We calculate age first, then shift each person’s dates together across all four files. The time between visits stays the same.</td>
+</tr>
+</table>
 
-**Hospital control of AI.** While testing our AI step, we found that names typed in lowercase could have reached the AI provider. The hospital decides whether AI is allowed, where questions go and what may be sent. See [the controls and their limits](docs/reports/ai-control.md).
-
-[How several questions together could reveal one person](docs/decisions.md#research-releases-across-loads) explains why Quorum checks earlier answers even when each count is large enough on its own.
+[Why we added AI controls](docs/reports/ai-control.md) · [How earlier answers affect privacy](docs/decisions.md#research-releases-across-loads)
 
 ## Put the invented hospital online
 

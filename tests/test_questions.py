@@ -18,6 +18,7 @@ from quorum import cli, load
 from quorum.access import login, provision, reader, reader_url
 from quorum.api import Server
 from quorum.clean import HEADERS
+from quorum.landing import examples
 from quorum.plan import BRIEF
 from quorum.store import connect
 from tests.generate import generate as base_records
@@ -142,9 +143,10 @@ def post(port, body, status=200):
 
 
 def history(site):
+    """Load and request decisions only. Page reservations have their own tests."""
     with connect() as db:
         return db.execute(
-            "SELECT source,reason,difference FROM quorum_private.decisions WHERE hospital=%s ORDER BY decided_at",
+            "SELECT source,reason,difference FROM quorum_private.decisions WHERE hospital=%s AND source <> 'example' ORDER BY decided_at",
             (site,),
         ).fetchall()
 
@@ -152,7 +154,11 @@ def history(site):
 def test_seed_and_refusals(site):
     with serving(site) as port:
         refusals = [post(port, condition(c)) for c in ("999", "103", "106")]
-        assert refusals[0] == refusals[1] == refusals[2]
+        assert refusals[0] == refusals[1]
+        assert refusals[2] == {
+            "status": "refused",
+            "reason": "Too close to another group.",
+        }
         assert (
             set(refusals[0]) == {"status", "reason"}
             and refusals[0]["status"] == "refused"
@@ -165,9 +171,9 @@ def test_seed_and_refusals(site):
         ]
         assert post(port, BRIEF)["count"] == 40
         assert post(port, condition("100"))["count"] == 10
-        assert post(port, condition("102")) == refusals[0]  # a swap, same size
+        assert post(port, condition("102")) == refusals[2]  # a swap, same size
         assert history(site)[-1][-1] == 2
-        assert post(port, condition("107")) == refusals[0]  # nine different
+        assert post(port, condition("107")) == refusals[2]  # nine different
         assert post(port, condition("105"))["count"] == 20  # ten different
         assert post(port, condition("104"))["count"] == 10  # disjoint
         assert post(port, condition("108"))["count"] == 10  # symmetric difference ten
@@ -340,6 +346,12 @@ def test_reload_and_cli(tmp_path, monkeypatch, capsys):
 
 
 def test_verifier_disagrees_same_size(site, request):
+    # Corrupt the verifier after reserving the page, as in a running demo.
+    examples(site)
+    with connect() as db:
+        before = db.execute(
+            "SELECT count(*) FROM quorum_private.releases WHERE hospital=%s", (site,)
+        ).fetchone()
     # Ordinary loads no longer reinstall functions in this shared test cluster.
     with connect() as db:
         original = db.execute(
@@ -362,9 +374,13 @@ def test_verifier_disagrees_same_size(site, request):
         assert "count" not in answer and answer["status"] == "unavailable"
     assert history(site)[-1][1] == "membership_mismatch"
     with connect() as db:
-        assert db.execute(
-            "select count(*) from quorum_private.releases where hospital=%s", (site,)
-        ).fetchone() == (1,)
+        assert (
+            db.execute(
+                "select count(*) from quorum_private.releases where hospital=%s",
+                (site,),
+            ).fetchone()
+            == before
+        )
 
 
 def test_relative_days_and_boundaries(tmp_path):
@@ -516,9 +532,14 @@ def test_three_way_subtraction(tmp_path, order, overlap):
             assert post(port, condition(str(500 + index)))["status"] == "released"
     load.load(tmp_path, hospital)
     with serving(hospital) as port:
-        assert post(port, condition(str(500 + order[-1]))) == post(
-            port, condition("999")
-        )
+        assert post(port, condition(str(500 + order[-1]))) == {
+            "status": "refused",
+            "reason": "Too close to another group.",
+        }
+        assert post(port, condition("999")) == {
+            "status": "refused",
+            "reason": "Privacy rules prevent release.",
+        }
     assert history(hospital)[-2][1] == "small_combination"
 
 
