@@ -1236,7 +1236,7 @@ def relationships(text, plan, events, labels, matches):
         term = NAMES[nearest[0]]
         labs = [ev for ev, row in pairs if row["term"] == term and ev.get("op")]
         if (
-            ("lab", term) in BY_ID
+            any(ev.get("lab") == term for ev in events)
             and not labs
             and not re.match(
                 r"\s*(?:times|tests|readings|results|records|measurements|days|weeks|months|years|distinct|separate|different)\b",
