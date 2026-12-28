@@ -20,7 +20,7 @@ from .evidence import (
     resolve,
 )
 from .intent import SCHEMA, Interpretation
-from .language import alternative, outbound, shortlist, unknown
+from .language import UNRESOLVED_CLINICAL, alternative, outbound, shortlist, unknown
 from .phrases import render
 from .plan import Event, Plan, parse_json, require
 from .quantities import UNIT
@@ -644,6 +644,10 @@ def check(data, raw):
         if len(bounds) != 1 or not bounds <= raw.keys() or "anchor" not in raw:
             return decline(data, "detail")
     unfamiliar = [word for line in question.splitlines() for word in unknown(line)]
+    unfamiliar.extend(
+        question[m.start() : m.end()]
+        for m in UNRESOLVED_CLINICAL.finditer(logic(question.lower()))
+    )
     if unfamiliar:
         # A hospital connection may read unfamiliar wording. A plausible
         # response is not evidence that an unfamiliar restriction was met.

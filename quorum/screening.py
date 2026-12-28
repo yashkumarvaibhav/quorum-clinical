@@ -5,7 +5,7 @@ import unicodedata
 
 from .catalog import entries
 from .evidence import NAMES, REVIEWED
-from .language import MENTION, WORDS, unknown
+from .language import MENTION, UNRESOLVED_CLINICAL, WORDS, unknown
 from .phrases import render
 from .quantities import UNIT
 
@@ -145,7 +145,11 @@ def isolated_person(line):
         line,
         re.IGNORECASE,
     )
-    if tail and suspicious(tail[1], TAILS):
+    if (
+        tail
+        and not UNRESOLVED_CLINICAL.fullmatch(tail[1])
+        and suspicious(tail[1], TAILS)
+    ):
         return True
     final = re.search(r"\s+([a-z]+)[.?!]*$", line, re.IGNORECASE)
     endings = ENDINGS

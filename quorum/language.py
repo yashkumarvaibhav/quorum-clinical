@@ -115,6 +115,13 @@ bataiye likha aaya paaye paya gaye mil chuka paas nahi iska laga
 """
 WORDS = frozenset(VOCABULARY.split())
 
+# Safe clinical wording for a question, but insufficient to select a
+# reviewed event on its own. Match only outside complete catalog names.
+UNRESOLVED_CLINICAL = re.compile(
+    r"\b(?:arthritis|ferritin|antibiotics|(?:rescue )?inhaler|beta blocker)\b",
+    re.IGNORECASE,
+)
+
 
 # Bare short numbers can be local identifiers. Require a quantitative role,
 # even in follow-ups. This runs independently of the provider.
