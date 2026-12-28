@@ -387,7 +387,6 @@ try {
     await reviewer.getByLabel(/Outside · OpenAI/).check()
     await reviewer.getByRole('button',{name:'Save permissions'}).click()
     await reviewer.getByRole('button',{name:'Turn AI off'}).waitFor()
-    await reviewer.close()
     const manage = () => adminButton('Manage ' + email).click()
     await manage()
     await admin
@@ -425,6 +424,23 @@ try {
     await invited.getByLabel('Email').waitFor()
     await signIn(invited, email, password)
     await invited.getByText(/Reversed by/).waitFor()
+    for (const view of [admin, reviewer]) {
+      await view.getByRole('link', {name:'Change log'}).click()
+      await view.getByText('No gaps or edits detected').waitFor()
+      const list = view.locator('.changes li')
+      assert.match(await list.first().innerText(), /Restored access for/)
+      assert.match(await list.nth(1).innerText(), /Blocked access for/)
+      assert.match(await view.locator('.changes').innerText(), /Undid the protein unit correction/)
+      assert.ok(!(await view.locator('.changes').innerText()).includes(code))
+      for (const width of [1440,390]) {
+        await view.setViewportSize({width,height:900})
+        await view.evaluate(()=>document.fonts.ready)
+        assert.ok(await view.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+        if (view === reviewer && process.env.CHANGE_SHOTS)
+          await view.screenshot({path:process.env.CHANGE_SHOTS+'/log-'+width+'.png',fullPage:true,animations:'disabled'})
+      }
+    }
+    await reviewer.close()
     await admin.close()
     await invited.close()
     console.log('Normal sign-in, activation, role denial and revocation passed')

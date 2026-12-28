@@ -6,6 +6,7 @@ StartLimitIntervalSec=0
 
 [Service]
 Type=oneshot
+Environment=QUORUM_TIMER=1
 ExecStart=/bin/bash /var/lib/quorum-public/operator/server/release backup
 Restart=on-failure
 RestartSec=15min

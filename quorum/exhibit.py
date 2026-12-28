@@ -18,7 +18,15 @@ from .landing import threshold
 from .limits import CONFIG
 from .load import bind_date_check, load
 from .plan import BRIEF, Plan
-from .store import connect, fingerprint, home, local_database, migrate, secret
+from .store import (
+    connect,
+    fingerprint,
+    home,
+    initialize,
+    local_database,
+    migrate,
+    secret,
+)
 
 SITE = UUID("24949ae8-cd10-4458-b72b-6fd8ed53e14c")
 MARKER = "invented-v3"
@@ -132,6 +140,41 @@ def publish(db, invented):
         raise ValueError("unsafe public history")
 
 
+def carry_log(latest):
+    """Keep the server operator history when replacing the invented hospital.
+
+    The installer lock excludes concurrent operator changes. Public visitors
+    cannot write these tables. No accounts or clinical records are transferred.
+    """
+    with psycopg.connect(local_database(latest)) as live, connect() as staged:
+        migrate(live)
+        if live.execute(
+            "SELECT hospital,key_tag,quorum_private.changes_intact(hospital) FROM quorum_private.sites"
+        ).fetchall() != [(SITE, fingerprint(secret(), SITE, b"key-check", ""), True)]:
+            raise ValueError("invalid operator history")
+        initialize(staged, SITE, secret())
+        with (
+            live.cursor().copy(
+                "COPY quorum_private.changes TO STDOUT (FORMAT binary)"
+            ) as source,
+            staged.cursor().copy(
+                "COPY quorum_private.changes FROM STDIN (FORMAT binary)"
+            ) as dest,
+        ):
+            for row in source:
+                dest.write(row)
+        staged.execute(
+            "UPDATE quorum_private.change_heads SET entries=%s,tip=%s WHERE hospital=%s",
+            live.execute(
+                "SELECT entries,tip,hospital FROM quorum_private.change_heads"
+            ).fetchone(),
+        )
+        if not staged.execute(
+            "SELECT quorum_private.changes_intact(%s)", (SITE,)
+        ).fetchone()[0]:
+            raise ValueError("incomplete operator history")
+
+
 def prepare(folder=None, *, reset=False):
     validate_environment()
     directory = home()
@@ -152,6 +195,7 @@ def prepare(folder=None, *, reset=False):
         previous_key = directory.parent / "previous.key"
         if fresh and previous_key.exists():
             previous_key.replace(directory / "identity.key")
+            carry_log(directory.parent / "latest")
         load(folder, SITE)
         stamp = LOADED
     invented = stamp != LOADED
@@ -207,6 +251,7 @@ def prepare(folder=None, *, reset=False):
                 (SITE, Jsonb(Plan.parse(BRIEF).payload())),
             )
             bind_date_check(db, SITE)
+            db.execute("SELECT quorum_private.record_change(%s,'reset')", (SITE,))
         publish(db, invented)
     if fresh:
         marker.write_text(stamp)

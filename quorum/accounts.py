@@ -16,7 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
 from .access import reader
-from .store import connect
+from .store import connect, migrate
 
 Role = Literal["researcher", "officer", "manager", "admin"]
 COOKIE = "quorum_session"
@@ -40,7 +40,7 @@ def bootstrap(site, email, password):
     if len(password.strip()) < 15 or len(password) > 256:
         raise ValueError("invalid password")
     with connect() as db:
-        db.execute("SELECT pg_advisory_xact_lock(hashtext('quorum.publish'))")
+        migrate(db)  # Also serializes first-admin creation on the publication lock.
         created = db.execute(
             """
             INSERT INTO quorum_private.accounts(hospital,email,role,verifier)
@@ -53,6 +53,10 @@ def bootstrap(site, email, password):
         ).fetchone()
         if not created:
             raise ValueError("already initialized")
+        db.execute(
+            "SELECT quorum_private.record_change(%s,'bootstrap',NULL,%s)",
+            (site, created[0]),
+        )
 
 
 def first_admin(site):

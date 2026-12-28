@@ -20,7 +20,7 @@ The officer sees decisions across visits, local time, structured filters, outcom
 
 ### Switching safely
 
-- The first switch from invented data starts a separate hospital. It preserves the keyed rolling traffic ledger and carries forward the UTC day’s AI spend. Sessions from the unrelated hospital expire at the switch.
+- The first switch from invented data starts a separate hospital. It preserves the server change log and keyed rolling traffic ledger and carries forward the UTC day’s AI spend. Sessions from the unrelated hospital expire at the switch.
 - For later imports, the old site stays open during verification. Under a write lock the installer takes a final consistent copy. An offline worker brings over current sessions, quotas, drafts, AI activity, releases and decisions, then rechecks the research question and examples. Any provisional decisions made before that transfer are discarded. The hospital identity map and known populations carry forward.
 - A regular update preserves the database. An explicit operator reset clears the answer and decision ledger, then reserves the examples again. It leaves traffic, spending, known groups and file reports in place. Reset cannot erase answers a visitor already saved.
 - The installer checks the candidate through the private Unix socket and Caddy’s HTTPS route. The active configuration link changes atomically. Until that rename, the candidate refuses public reads and writes against its copy. If interrupted, the next update restores the committed route before starting another copy. The database can return a retryable 503 during the final handover.
@@ -29,6 +29,12 @@ The officer sees decisions across visits, local time, structured filters, outcom
 ### Backup and recovery
 
 The Linux [backup and restore commands](../../README.md#back-up-and-recover-the-linux-server) use the release lock. They never replace an active database with an older ledger. The online base copy includes accounts, release decisions and role grants. The SQLite online backup follows it, so the traffic limits may include slightly later activity. These two stores do not share a transaction. The rotating archive and key file stay local until the operator copies them off host. Keep the files separately and restrict both. After deleting and restoring the supplied installation, the original session read its history, received a refusal for 5.8% and got 66 for 5.7%. The [recovery drill](backups.md) documents destructive testing on disposable servers and the limits of this protection.
+
+### Change log on the server
+
+Schema 15 upgrades the candidate copy before it takes traffic. On existing installations logging starts at upgrade. On a fresh installation the first load is recorded. **Admin** and **Privacy officer** can open **Change log** to check the server events in the demo. Account events stay private. A regular load, a source switch and a history reset retain this log. The demo does not expose a write operation for it.
+
+A manual or scheduled backup records its start before the snapshot and its completion on the original database after publication. A restored snapshot therefore has the start, followed by the restore event. Database checks cover every log row and a separate length and last hash. They cannot establish that a database owner has never rewritten both. See [tests and limits](changes.md).
 
 ### Installation boundaries
 

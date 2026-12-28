@@ -99,6 +99,13 @@ try {
         assert.deepEqual(await check.locator('.date-pair strong').allTextContents(), [String(example[57].count),String(example[57].count)])
       }
       await check(role)
+      if (role !== 'manager') {
+        await page.getByRole('link',{name:'Change log'}).click()
+        await page.getByText('No gaps or edits detected').waitFor()
+        await page.getByText('Loaded and checked the data').first().waitFor()
+        assert.ok(!(await page.locator('.changes').innerText()).includes('@'))
+        await check(role+'-changes')
+      }
       await page.getByLabel('Sign out').click()
       await page.locator('.roles').waitFor()
     }

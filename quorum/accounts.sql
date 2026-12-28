@@ -124,22 +124,29 @@ END $$;
 CREATE OR REPLACE FUNCTION quorum_api.invite(token bytea,address_text text,chosen text,ticket bytea)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 DECLARE a quorum_private.accounts := quorum_private.authorize(token,'admin');
+    target uuid;
 BEGIN
     IF a.demo THEN RAISE insufficient_privilege; END IF;
     INSERT INTO quorum_private.accounts(hospital,email,role,invitation,deadline)
       VALUES(a.hospital,address_text,chosen,ticket,clock_timestamp()+interval '24 hours')
       ON CONFLICT(hospital,email) DO UPDATE SET invitation=ticket,role=chosen,deadline=excluded.deadline
-        WHERE accounts.verifier IS NULL AND NOT accounts.blocked AND NOT accounts.demo;
-    RETURN FOUND;
+        WHERE accounts.verifier IS NULL AND NOT accounts.blocked AND NOT accounts.demo
+      RETURNING id INTO target;
+    IF NOT FOUND THEN RETURN false; END IF;
+    PERFORM quorum_private.record_change(a.hospital,'invite',a.id,target,chosen);
+    RETURN true;
 END $$;
 
 CREATE OR REPLACE FUNCTION quorum_api.accept(ticket bytea,checked bytea) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE person uuid;
 BEGIN
     UPDATE quorum_private.accounts SET verifier=checked,invitation=NULL,deadline=NULL
       WHERE hospital=quorum_private.site() AND invitation=ticket AND NOT blocked AND NOT demo
-        AND deadline>clock_timestamp() AND verifier IS NULL;
-    RETURN FOUND;
+        AND deadline>clock_timestamp() AND verifier IS NULL RETURNING id INTO person;
+    IF NOT FOUND THEN RETURN false; END IF;
+    PERFORM quorum_private.record_change(quorum_private.site(),'accept',person);
+    RETURN true;
 END $$;
 
 CREATE OR REPLACE FUNCTION quorum_api.members(token bytea) RETURNS jsonb
@@ -173,6 +180,9 @@ BEGIN
       RETURNING id INTO target;
     IF NOT FOUND THEN RETURN false; END IF;
     DELETE FROM quorum_private.sessions WHERE account=target;
+    PERFORM quorum_private.record_change(a.hospital,
+        CASE WHEN disabled THEN 'block' WHEN NOT disabled THEN 'unblock' ELSE 'role' END,
+        a.id,target,chosen);
     RETURN true;
 END $$;
 

@@ -10,12 +10,18 @@ from psycopg.types.json import Jsonb
 
 from .store import SCHEMA_VERSION, connect, home, local_database, migrate
 
+
+class SchemaMismatch(PermissionError):
+    """The local operator can upgrade an older installation."""
+
+
 COMMON = (
     "identity(bytea,text)",
     "health()",
     "schema_version()",
     "logout(bytea)",
     "members(bytea)",
+    "changes(bytea,bigint)",
     "loads(bytea)",
     "report(bytea,bigint)",
     "positions(bytea,bigint,bigint,integer)",
@@ -182,7 +188,7 @@ async def handoff(url, site, mode):
             raise PermissionError("unsafe database role")
         version = await db.execute("SELECT quorum_api.schema_version()")
         if await version.fetchone() != (SCHEMA_VERSION,):
-            raise PermissionError("schema mismatch")
+            raise SchemaMismatch("schema mismatch")
         yield db
 
 
@@ -231,7 +237,7 @@ def reader(url, site, mode="reader", *, probe=False):
         if not probe and db.execute(
             "SELECT quorum_api.schema_version()"
         ).fetchone() != (SCHEMA_VERSION,):
-            raise PermissionError("schema mismatch")
+            raise SchemaMismatch("schema mismatch")
         yield db
 
 

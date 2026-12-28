@@ -88,6 +88,8 @@ BEGIN
  END IF;
  INSERT INTO quorum_private.ai_activity(hospital,demo,actor,event,destination)
  VALUES(h,false,a.id,action,quorum_private.ai_settings(h,false)||jsonb_build_object('service',svc));
+ PERFORM quorum_private.record_change(h,action,a.id,NULL,svc,
+    CASE WHEN action='policy' THEN dh END,CASE WHEN action='policy' THEN sh END);
  RETURN true;
 END $$;
 

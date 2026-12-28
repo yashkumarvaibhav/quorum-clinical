@@ -314,6 +314,7 @@ def run(folder, site, shift):
         db.execute("SELECT pg_advisory_xact_lock(4,hashtext(%s::text))", (site,))
         report.released = seed(db, site, expected_members)
         bind_date_check(db, site)
+        db.execute("SELECT quorum_private.record_change(%s,'load')", (site,))
         report.literal_difference = audit.literal != audit.matches
         if saved != digest and not os.getenv("DATABASE_URL"):
             # A newly written snapshot otherwise causes one heap fetch per

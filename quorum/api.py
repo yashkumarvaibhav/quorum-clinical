@@ -17,7 +17,7 @@ from uuid import UUID
 
 import psycopg
 import uvicorn
-from fastapi import FastAPI, Query, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
@@ -27,7 +27,7 @@ from pydantic import BaseModel, ConfigDict
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.gzip import GZipMiddleware
 
-from .access import ask, manual, provision, reader, reader_url
+from .access import SchemaMismatch, ask, manual, provision, reader, reader_url
 from .accounts import Role, authenticated, first_admin, install, session
 from .ai import cleanup, install_ai
 from .catalog import entries, search
@@ -247,6 +247,17 @@ def application(
             "next": rows[-1][0] if len(rows) == 50 else None,
         }
 
+    @app.get("/changes")
+    def changes(
+        request: Request, before: int | None = Query(default=None, gt=0, lt=2**63)
+    ):
+        if authenticated(request)["role"] not in ("admin", "officer"):
+            raise HTTPException(403, "Access denied.")
+        with reader(*app.state.connection) as db:
+            return db.execute(
+                "SELECT quorum_api.changes(%s,%s)", (session(request), before)
+            ).fetchone()[0]
+
     @app.get("/history")
     def history(request: Request, before: int | None = None):
         return logbook(request, False, before)
@@ -453,7 +464,7 @@ class Server:
         try:
             try:
                 cleanup(connection)
-            except psycopg.errors.UndefinedFunction:
+            except (psycopg.errors.UndefinedFunction, SchemaMismatch):
                 if os.getenv("DATABASE_URL") or os.getenv("QUORUM_API_DATABASE_URL"):
                     raise
                 provision(site)

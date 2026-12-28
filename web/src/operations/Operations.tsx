@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import {
   Database,
+  History,
   Files,
   FlaskConical,
   LoaderCircle,
@@ -17,10 +18,12 @@ import { roles, type Role } from './sample'
 import { Manager } from './Manager'
 import { Officer } from './Officer'
 import { Activity, AiSettings } from '../Ai'
+import { Changes } from './Changes'
 import { Admin } from './Admin'
 import './operations.css'
 
 const pages = {
+  changes: ['Change log', History, '', ''],
   connections: ['Connections', Database, '', ''],
   permissionsAI: ['AI permissions', ShieldCheck, '', ''],
   activity: ['AI activity', ScrollText, '', ''],
@@ -69,8 +72,8 @@ export const home = {
 } as const
 const tabs = {
   manager: ['loads', 'units', 'inputs'],
-  officer: ['decisions', 'permissionsAI', 'activity'],
-  admin: ['members', 'permissions', 'connections'],
+  officer: ['decisions', 'permissionsAI', 'activity', 'changes'],
+  admin: ['members', 'permissions', 'connections', 'changes'],
 } as const
 
 export function Operations({
@@ -88,7 +91,7 @@ export function Operations({
 }) {
   const visible = tabs[role].filter(
     (k) =>
-      connected || !['connections', 'permissionsAI', 'activity'].includes(k),
+      connected || !['connections', 'permissionsAI', 'activity', 'changes'].includes(k),
   )
   const page = visible.find((key) => key === route) ?? home[role]
   const [title, , empty, hint] = pages[page]
@@ -172,7 +175,9 @@ export function Operations({
       <main className="op-width" tabIndex={-1}>
         <div className="op-source">
           <Database size={15} />{' '}
-          {invented
+          {page === 'changes'
+            ? demo ? 'Demo · Server changes only' : 'Hospital settings and access'
+            : invented
             ? role === 'officer' ? 'Invented patients · Decisions from all demo visits' : source
             : connected
             ? role === 'officer'
@@ -197,7 +202,8 @@ export function Operations({
           <AiSettings admin={role === 'admin'} />
         )}
         {page === 'activity' && <Activity officer demo={demo} />}
-        {role === 'admin' && page !== 'connections' && (
+        {page === 'changes' && <Changes />}
+        {role === 'admin' && (page === 'members' || page === 'permissions') && (
           <Admin
             page={page}
             paused={!!phase}

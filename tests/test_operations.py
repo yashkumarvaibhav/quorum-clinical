@@ -206,6 +206,11 @@ def test_correction_preserves_releases_in_both_directions(hospital, approve_firs
         assert ask(near)["count"] == 10
     reviews = manager.call("/manager/loads/2")["reviews"]
     assert [r["approved"] for r in reviews] == [False, True]
+    assert [r["action"] for r in admin.call("/changes")["items"][:3]] == [
+        "undo",
+        "load",
+        "correct",
+    ]
     assert all(r["who"] == "quality@example.test" and r["time"] for r in reviews)
     with connect() as db:
         assert db.execute(

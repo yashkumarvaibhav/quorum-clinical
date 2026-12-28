@@ -152,6 +152,7 @@ BEGIN
       AND (NOT accept OR s.proposed_gap<s.original_gap);
     IF NOT FOUND THEN RETURN false; END IF;
     PERFORM quorum_private.apply_review(a.hospital);
+    PERFORM quorum_private.record_change(a.hospital,CASE WHEN accept THEN 'correct' ELSE 'undo' END,a.id);
     RETURN true;
 END $$;
 

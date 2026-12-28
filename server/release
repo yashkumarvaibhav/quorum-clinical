@@ -78,6 +78,9 @@ mkdir -p "$state"/{config,releases,sockets,certificates,usage}
 current="$state/config/Caddyfile"
 proxy=$prefix-https
 old=
+operator_event() {
+    docker exec "$1" python -m quorum.public "$2"
+}
 if [[ -L $current ]]; then
     [[ $action != install ]] || { echo 'Already installed. Use update.'; exit 1; }
     old=$(readlink "$current")
@@ -104,11 +107,21 @@ if [[ -L $current ]]; then
                     exit 1
                 }'
         trap remove_snapshot EXIT
+        # The previous release may predate the log on the first upgrade.
+        log=$(docker exec "$prefix-$old" sh -ec '
+            if test -f /app/quorum/changes.sql; then echo yes; else echo no; fi')
+        if [[ $log = yes ]]; then
+            begin=backup-start
+            end=backup-done
+            if [[ ${QUORUM_TIMER:-} = 1 ]]; then begin=nightly-start; end=nightly-done; fi
+            operator_event "$prefix-$old" "$begin"
+        fi
         docker exec "$prefix-$old" python -m quorum.public backup
         saved=$(docker run --rm --network none --user 0:0 -e XDG_RUNTIME_DIR=/tmp/runtime-0 --entrypoint python \
             -v "$PWD/server/recovery.py:/recovery.py:ro" -v "$release/next:/snapshot:ro" \
             -v "$state/usage:/usage:ro" -v "$state/domain:/domain:ro" \
             -v "$state/backups:/backups" "$image" -I /recovery.py pack)
+        if [[ $log = yes ]]; then operator_event "$prefix-$old" "$end"; fi
         echo "$state/backups/$saved"
         exit 0
     fi
@@ -236,10 +249,12 @@ if [[ -z $old ]]; then
 fi
 if [[ -n $data && $invented = true ]]; then
     if [[ -n $old ]]; then
+        snapshot latest
         helper 'cd /work; cp -p "releases/$2/home/identity.key" "releases/$1/previous.key"'
     fi
     echo 'Checking supplied files before switching traffic'
     offline load --mount "type=bind,src=$data,dst=/source,readonly"
+    if [[ -n $old ]]; then helper 'cd /work; rm -rf "releases/$1/latest"'; fi
     staged=true
     invented=false
 elif [[ -n $data ]]; then
@@ -287,6 +302,7 @@ for ((i=0;i<60;i++)); do
 done
 $ready || { echo 'Candidate did not start.'; docker logs --tail 4 "$app"; exit 1; }
 docker exec "$app" python -m quorum.public check
+if [[ $action = restore ]]; then operator_event "$app" restored; fi
 if [[ -n $old ]]; then
     docker exec "$proxy" caddy validate --config "/etc/quorum/$slot" --adapter caddyfile
     switched=true

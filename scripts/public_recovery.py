@@ -155,6 +155,11 @@ def exercise(data):
                 == "refused"
             )
             assert c.post("/questions", json=BRIEF).json()["count"] == expected
+            c.post("/demo", json={"role": "officer"}).raise_for_status()
+            changes = c.get("/changes").raise_for_status().json()
+            assert changes["intact"] and [r["action"] for r in changes["items"]][
+                :2
+            ] == ["restore", "backup"]
         print(f"Recovered {after}, session, {expected} and refusal", flush=True)
     destroy()
 

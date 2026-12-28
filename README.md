@@ -200,7 +200,7 @@ After a load or upgrade, run one command to start PostgreSQL, the loopback API a
 
 Open [service health](http://127.0.0.1:8080/health) locally or request JSON with `curl -i http://127.0.0.1:8080/health`. A ready service returns 200. A failed readiness check returns 503. The separate `/health/live` endpoint only checks the process. Health shows the installed and expected schema, projection revision, draft format, database access, cleanup freshness, current load and last AI transport outcome. AI is optional. The probe makes no model request. Keep both probes on loopback.
 
-When upgrading, stop older writers and API processes, preserve the private home, identity key and database together and run the usual loader once with the original options. The operator installs schema updates before processing files. For an existing current counting projection, `uv run quorum-api --provision` can install the service upgrade without a reload. Renew grants for every other existing hospital with the same command and its original `--hospital`. Reload any hospital with an old counting revision before restarting its API. Use PostgreSQL 14 or newer for the parity aggregate, with 16 used locally. Keep external deployment logs free of bodies, headers, identities and query strings.
+Stop older writers before upgrading and preserve the private home, database and matching identity key. With the bundled PostgreSQL installation, starting the local API or running the loader upgrades an older schema. The Linux server upgrades its staged copy during update or restore. With external PostgreSQL, use the operator connection and `uv run quorum-api --provision` for each hospital before restarting restricted services. An old counting projection still requires a reload with the original options. Use PostgreSQL 14 or newer for the parity aggregate, with 16 used locally. Keep external deployment logs free of bodies, headers, identities and query strings.
 
 See [capacity and operations](docs/reports/capacity.md) for burst timings, failure handling, event meanings and reproduction.
 
@@ -245,6 +245,18 @@ The [API docs](http://127.0.0.1:8080/docs) also support these actions on the sam
 - `POST /admin/block` takes `{"email":"analyst@example.test","blocked":true}`. Blocking revokes active sessions and pending invitations. Use false to restore access. Old sessions stay invalid. Administrators cannot block themselves.
 
 Researchers can use the same docs to run `GET /search?q=insulin`, `POST /questions` or `GET /history`. The default example in the question endpoint runs the brief. Officers use `GET /decisions`. See [the engine guide](docs/reports/engine.md) for the plan language, [the product report](docs/reports/product.md) for verification and security limits, and [the disclosure policy](docs/decisions.md#known-populations) for known groups across loads.
+
+### Change log
+
+Choose **Admin** or **Privacy officer**, then **Change log**. The newest changes appear first, with the time in your time zone. Select **Refresh** to check again. In a private installation, invite another privacy officer and check the log from the first officer’s account. You can see who invited whom, even if an administrator later withdraws access. Researchers and managers cannot read this page or its `GET /changes` API. The demo’s read-only change log shows server operations only. It never lists private accounts or their changes.
+
+Quorum records the first administrator, invitations and acceptance, role and access changes, AI connections and permissions, protein unit corrections and reversals, completed loads, answer-history resets, backups and restores. It distinguishes scheduled backups from manual ones. Operating-system actions identify the operator role, not the person at the keyboard. An upgrade starts the log at that point. It cannot reconstruct earlier changes. The separate **Decision log** explains count refusals.
+
+**What the log protects.** Application logins have no permission to write, edit or delete log rows directly. Account and settings changes commit with their log entries. The log stores account references and fixed action details. The private page resolves account addresses from the directory. The log contains no patient records, questions, credentials, connection URLs or invitation codes. Neither a normal reload nor `reset-history` clears it.
+
+**What it can detect.** Each entry includes a SHA-256 hash of its contents and the previous hash. Quorum checks the whole sequence, its length and its last hash when the page loads. An edit, a gap or a missing final entry triggers a warning. Quorum hides the affected log. Stop relying on it and compare a separately held trusted copy.
+
+**Limits.** The chain and its last hash live in the same database. A database owner or a compromised host can rewrite the chain and its checkpoint, change account names, replace the code or roll back the whole database. This check only covers the log. It cannot detect every change to other tables. The backup contains the start of that backup. Completion is recorded on the running server after publication. Restoring an old snapshot loses later events. See the [change log checks](docs/reports/changes.md).
 
 ### Ask in plain language
 

@@ -276,11 +276,21 @@ async def serve(host, invented, landing):
         thread.join(5)
 
 
+OPERATOR_EVENTS = {
+    "backup-start": "backup",
+    "backup-done": "saved",
+    "nightly-start": "nightly",
+    "nightly-done": "scheduled",
+    "restored": "restore",
+}
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "action",
         choices=[
+            *OPERATOR_EVENTS,
             "serve",
             "backup",
             "check",
@@ -311,6 +321,14 @@ def main():
                 db.execute(
                     "UPDATE quorum_private.public_limits SET carried_day=%s,carried_cost=%s",
                     (os.environ["PRIOR_DAY"], int(os.environ["PRIOR_COST"])),
+                )
+        elif args.action in OPERATOR_EVENTS:
+            from .store import connect
+
+            with connect() as db:
+                db.execute(
+                    "SELECT quorum_private.record_change(%s,%s)",
+                    (SITE, OPERATOR_EVENTS[args.action]),
                 )
         elif args.action == "backup":
             backup()

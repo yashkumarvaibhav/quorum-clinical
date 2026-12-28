@@ -115,7 +115,7 @@ def fingerprint(key, hospital, domain, raw):
     return hmac.digest(key, hospital.bytes + domain + b"\0" + raw.encode(), "sha256")
 
 
-SCHEMA_VERSION = 14
+SCHEMA_VERSION = 15
 DRAFT_FORMAT = 6
 
 
@@ -135,6 +135,7 @@ def migrate(db):
         "count.sql",
         "questions.sql",
         "accounts.sql",
+        "changes.sql",
         "operations.sql",
         "drafts.sql",
         "ai.sql",
@@ -161,6 +162,10 @@ def initialize(db, hospital, key):
     db.execute(
         "INSERT INTO quorum_private.sites VALUES (%s,%s) ON CONFLICT DO NOTHING",
         (hospital, tag),
+    )
+    db.execute(
+        "INSERT INTO quorum_private.change_heads(hospital) VALUES (%s) ON CONFLICT DO NOTHING",
+        (hospital,),
     )
     saved = db.execute(
         "SELECT key_tag FROM quorum_private.sites WHERE hospital=%s", (hospital,)
