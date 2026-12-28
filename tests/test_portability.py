@@ -390,3 +390,33 @@ def test_impossible_starts_and_conflicts(example):
     from quorum.plan import BRIEF
 
     both(site, BRIEF, [0, 3, 6, 7, 8, 9, 10, 11])
+
+
+@pytest.mark.parametrize(
+    "stamp",
+    [
+        "2024-03-01T25:00:00Z",
+        "2024-03-01Tinvalid",
+        "2024-03-01 11:60",
+        "2024-03-01T10:15:00+05:77",
+        "2024-W09-5",
+    ],
+)
+def test_whole_timestamp(stamp):
+    assert clean.calendar(stamp) is check.written(stamp) is None
+    for parse in (clean.calendar, check.written):
+        assert parse("2024-03-01T00:01:02.34+05:30") == parse("2024-03-01")
+
+
+def test_nonprescription_labels(example):
+    folder, site, data = example
+    for index, label in enumerate(
+        ("no metformin", "allergic to metformin", "Metformin refused"), 1
+    ):
+        data["medications"][index].update(DESCRIPTION=label)
+    data["observations"][4]["DATE"] = "2024-03-01T33:00:00"
+    save(example)
+    assert load.load(folder, site)[1] == 8
+    assert clean.product("106892", "Insulin pump")[1] == "conflict"
+    assert clean.product("999999", "Insulin pen needle")[1] == "conflict"
+    assert clean.product("860975", "Metformin hydrochloride")[0] == "kept"

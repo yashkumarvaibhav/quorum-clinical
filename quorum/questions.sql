@@ -50,7 +50,7 @@ WITH requested AS (
     FROM jsonb_array_elements(jsonb_build_array(p->'anchor') || (p->'all') || (p->'any')) e
 ), notices AS (
     SELECT DISTINCT CASE
-      WHEN g.rule='conflict' THEN 'Prescriptions whose product and named ingredients disagree are excluded.'
+      WHEN g.rule='conflict' THEN 'We left out conflicting medicine labels and records that may describe supplies or allergies.'
       WHEN g.rule='drug' THEN 'Some products lack a known ingredient and cannot match a medicine by name.'
       WHEN g.source='patients' AND g.rule='sex' THEN 'Missing sex cannot match a sex filter.'
       WHEN g.source='patients' THEN 'People whose age is unknown on the chosen date cannot meet an age limit.'

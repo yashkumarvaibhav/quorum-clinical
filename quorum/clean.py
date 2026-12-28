@@ -4,7 +4,7 @@ import csv
 import json
 import re
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import datetime, timedelta
 from functools import lru_cache
 from hashlib import blake2b
 from pathlib import Path
@@ -92,14 +92,20 @@ def read(folder, source):
         ) from None
 
 
+STAMP = re.compile(
+    r"[0-9]{4}-[0-9]{2}-[0-9]{2}"
+    r"(?:[T ][0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:[.,][0-9]+)?)?(?:Z|[+-][0-9]{2}:?[0-5][0-9])?)?"
+)
+
+
 @lru_cache(maxsize=8192)
 def calendar(text):
-    # The brief needs the written day only. Never apply a timezone conversion.
-    day = text.strip().split("T", 1)[0].split(" ", 1)[0]
-    if len(day) != 10 or day[4] != "-" or day[7] != "-" or not day[5:7].isdigit():
+    text = text.strip()
+    if not STAMP.fullmatch(text):
         return None
     try:
-        return date.fromisoformat(day)
+        # Validate the whole timestamp. Never convert the written day to UTC.
+        return datetime.fromisoformat(text).date()
     except ValueError:
         return None
 
@@ -345,6 +351,18 @@ def label_vocabulary():
 
 @lru_cache(maxsize=2048)
 def conflicts(code, label):
+    # A known code cannot turn an allergy, negation or supply into use.
+    # A prefilled syringe with an actual drug is a formulation.
+    if re.search(
+        r"\b(?:no|never|not|without|refused|allergy|allergic|allergies|denied|declined)\b",
+        label,
+        re.IGNORECASE,
+    ) or re.search(
+        r"\b(?:pumps?|needles?|strips?|devices?|antibod(?:y|ies)|insulin syringes?)\b",
+        label,
+        re.IGNORECASE,
+    ):
+        return True
     if code not in DRUGS:
         return False
     ingredients = set(DRUGS[code].split("+"))
@@ -361,7 +379,12 @@ def product(code, label):
     label = label.lower()
     known = DRUGS.get(code)
     if conflicts(code, label):
-        return ("aside", "conflict", "product and named ingredients disagree", code)
+        return (
+            "aside",
+            "conflict",
+            "conflicting product or non-prescription wording",
+            code,
+        )
     if code in REVIEW_PRODUCTS and not METFORMIN.search(label):
         return ("kept", "brand", "sourced product mapping", code, known)
     if not known and METFORMIN.search(label):
@@ -372,9 +395,7 @@ def product(code, label):
         return ("kept", "generic", "metformin ingredient evidence", code, ingredients)
     if known:
         return ("kept", "generic", "mapped product to ingredients", code, known)
-    if re.search(r"\binsulin\b", label) and not re.search(
-        r"\b(?:syringe|needle|pump|strip|antibody|device)s?\b", label
-    ):
+    if re.search(r"\binsulin\b", label) and not re.search(r"\bsyringes?\b", label):
         forms = [
             term
             for term in sorted(INSULINS - {"insulin"})

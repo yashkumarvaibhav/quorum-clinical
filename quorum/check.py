@@ -2,10 +2,10 @@
 
 import csv
 import re
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal, localcontext
 
-from .clean import conflicts
+from .clean import STAMP, conflicts
 from .diagnostic import InputIssue, location
 from .measure import numeric
 
@@ -21,7 +21,12 @@ def rows(folder, name):
 
 def written(value):
     try:
-        token = re.split("[T ]", value.strip(), maxsplit=1)[0]
+        value = value.strip()
+        if not STAMP.fullmatch(value):
+            return None
+        if len(value) > 10:
+            datetime.fromisoformat(value)
+        token = re.split("[T ]", value, maxsplit=1)[0]
         day = date.fromisoformat(token)
         return day if day.isoformat() == token else None
     except ValueError:
