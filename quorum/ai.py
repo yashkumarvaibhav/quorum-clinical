@@ -56,7 +56,15 @@ def inside_url():
     return str(url).rstrip("/").removesuffix("/chat/completions")
 
 
-def resolve(row):
+def credential(request, service):
+    if service == OUTSIDE["openai"]:
+        key = getattr(request.app.state, "reviewer_key", "")
+        if key:
+            return key
+    return os.getenv(service.key, "").strip()
+
+
+def resolve(row, request):
     name = row["service"]
     if name == "inside":
         url = inside_url()
@@ -67,7 +75,7 @@ def resolve(row):
         if (
             service
             and (service.url, service.model) == (row["endpoint"], row["model"])
-            and os.getenv(service.key, "").strip()
+            and credential(request, service)
         ):
             return service
     return None
@@ -86,7 +94,7 @@ def settings(request):
     if not result:
         raise HTTPException(503, "AI policy unavailable.")
     for row in result["connections"]:
-        row["available"] = resolve(row) is not None
+        row["available"] = resolve(row, request) is not None
     result["active"] = next(
         (r for r in result["connections"] if r["service"] == result["chosen"]), None
     )
@@ -105,6 +113,10 @@ def install_ai(app, demo):
         state = settings(request)
         if role == "researcher":
             state.pop("connections")
+            if hasattr(app.state, "reviewer_key") and not credential(
+                request, OUTSIDE["openai"]
+            ):
+                state["needs_local_key"] = True
         if role == "admin" and not demo:
             state["options"] = [
                 {
@@ -205,7 +217,10 @@ class Dispatch:
     route: dict
 
     async def send(self, service, body):
-        require(resolve(self.route) == service and body["model"] == service.model)
+        require(
+            resolve(self.route, self.request) == service
+            and body["model"] == service.model
+        )
         if self.route["service"] != "inside":
             require(service in planner.SERVICES)
             question = json.loads(body["messages"][1]["content"])["question"]
@@ -248,7 +263,7 @@ class Dispatch:
                 "Content-Type": "application/json",
                 "Content-Length": str(len(encoded)),
             }
-            key = os.getenv(service.key, "").strip()
+            key = credential(self.request, service)
             if key:
                 headers["Authorization"] = "Bearer " + key
             async with (

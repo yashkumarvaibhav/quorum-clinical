@@ -160,6 +160,7 @@ def open_browser(address):
 
 def serve(site, listener):
     from .api import Server
+    from .prompt import reviewer_key
 
     try:
         with Server(
@@ -167,6 +168,7 @@ def serve(site, listener):
         ) as server:
             if not server.app.state.initialized:
                 raise RuntimeError
+            server.app.state.reviewer_key = reviewer_key()
             address = f"http://127.0.0.1:{server.server_port}/"
             print(f"Quorum is running at {address}  Press Ctrl+C to stop.", flush=True)
             Thread(target=open_browser, args=(address,), daemon=True).start()

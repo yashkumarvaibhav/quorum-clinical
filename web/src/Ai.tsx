@@ -23,6 +23,7 @@ export type Policy = {
   active: Route | null
   connections: Route[]
   options?: Route[]
+  needs_local_key?: boolean
   demo: boolean
   draft_hours: number
   sent_hours: number
@@ -46,6 +47,10 @@ function duration(n: number) {
 export function Destination({ policy }: { policy: Policy }) {
   const r = policy.active
   return (
+    <>
+    {policy.needs_local_key && (
+      <p>Plain-language questions are off because no key was verified, so restart with <code>--open</code> and enter an OpenAI key to enable them.</p>
+    )}
     <div className="ai-route">
       {r ? (
         <details>
@@ -73,6 +78,7 @@ export function Destination({ policy }: { policy: Policy }) {
         AI activity <ArrowUpRight size={14} />
       </a>
     </div>
+    </>
   )
 }
 

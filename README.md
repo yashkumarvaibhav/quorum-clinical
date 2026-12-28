@@ -8,7 +8,7 @@ Install [uv](https://docs.astral.sh/uv/) first. Run the command from this checko
 
 The terminal shows the research question and answer and prints the local address. If a browser doesn’t open, follow that address. If port 8080 is busy, add `--port 0` for a free port. Keep the terminal open. Press **Ctrl+C** to stop. Running the same command again skips the import when the latest verified load still matches the files and settings. Omit `--open` for a full verification and terminal report only.
 
-**No AI key is needed for the form.** To enable plain-language questions in the demo, set `OPENAI_API_KEY` in the server process environment before starting Quorum. Keep it out of the browser and Git. See [AI settings](#ask-in-plain-language).
+**Press Enter for the form**, or enter an OpenAI key at the hidden prompt for plain-language questions. Quorum checks model access and keeps the key in memory for this run only. Scripts, CI and servers with `OPENAI_API_KEY` set skip the prompt.
 
 Open **Researcher → Build a plan** and follow the [research question](#reviewer-demo). The supplied data gives **66**. Other folders give their own answers. Counts below ten stay hidden. Try 5.8% after 5.7% to see why Quorum withholds the next count. The [landing examples](docs/reports/online.md) and workspace use the same hospital.
 

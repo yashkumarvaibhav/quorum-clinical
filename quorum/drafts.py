@@ -261,7 +261,7 @@ def install_drafts(app):
                 state, cost = await planner.advance(
                     row["data"],
                     seconds,
-                    service=resolve(route),
+                    service=resolve(route, request),
                     dispatch=Dispatch(
                         request, which, row["revision"], version, route
                     ).send,

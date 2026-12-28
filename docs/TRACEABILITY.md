@@ -90,3 +90,4 @@
 | Visitor introductions, group wording and everyday names | phrases.py, screening.py | test_everyday.py | [Full catalog](reports/everyday.md) |
 | One-command local reviewer startup, verified input reuse and suppressed counts | cli.py, api.py, load.py, operations.sql | test_open.py, test_reload_and_cli | [Launch checks](reports/open.md) |
 | Reviewed everyday expressions, one-tap choices, scope and draft format 5 | catalog.py, everyday.txt, alternatives.txt, choices.py, screening.py, evidence.py, planner.py, drafts.sql | scripts/catalog_coverage.py, test_everyday.py, test_catalog_scope.py, test_one_tap_catalog_choices_and_no_match | [Measurement and limits](reports/everyday.md) |
+| Hidden one-run reviewer credential, offline form and restart hint | cli.py, prompt.py, ai.py, drafts.py, Ai.tsx | test_prompt.py, test_open.py | [Checks and limits](reports/reviewer-key.md) |
