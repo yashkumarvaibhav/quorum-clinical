@@ -234,18 +234,63 @@ def test_recognizing_initials_does_not_authorize_them():
         and "first myocardial infarction" in option.lower()
         for option in suggest(q)["choices"]
     )
-    for template in (
-        "{} has gout",
-        "Count people like {}",
-        "People with diabetes in {}",
-        "Please tell {} this count",
-        "Count people named {} with a fever",
-    ):
-        for word in ("RA", "MI", "Zentivo", "Allegra", "Reading", "Camila"):
-            line = template.format(word)
+
+    for word in ("RA", "MI"):
+        assert not screen(word + " has gout")
+        assert not screen("people named " + word + " with a fever")
+
+
+def test_question_and_reply_name_placements():
+    from quorum.suggestions import suggest
+
+    names = [
+        "Jordan",
+        "Asma",
+        "Camila",
+        "Reading",
+        "Allegra",
+        "Yaz",
+        "Mirena",
+        "Mary",
+        "Maine",
+        "Rahul",
+        "Leiden",
+        "Normal",
+        "Lyrica",
+        "Sanjini",
+        "Calixeno",
+        "Saanvera",
+        "Zephri",
+        "Zentivo",
+        "Kyleena",
+        "Faulkison",
+    ]
+    templates = [
+        "{} has ADHD",
+        "people like {} who overdosed",
+        "men with an irregular heartbeat near {}",
+        "how many women in {} had a fever above 39",
+        "{} got shot",
+        "hi {} how many people have nerve damage",
+        "give {} the count for a torn ACL",
+        "people in {} who suffer from depression",
+        "{} suffered from depression",
+        "patients with a fever who know {}",
+        "Tell {} the number of people with a brain injury from an accident",
+        "high iron saturation above 15% for {}",
+        "{} took aspirin and later broke their hip",
+        "people with diabetes except {}",
+        "{} has a fever above 39",
+        "how many take aspirin for {}",
+    ]
+    for template in templates:
+        for name in names:
+            line = template.format(name)
             for request in (line, "patients with asthma\n" + line):
                 with pytest.raises(ValueError):
                     planner.payload(planner.SERVICES[0], {"question": request})
+            for choice in (suggest(line) or {}).get("choices", []):
+                assert name.casefold() not in choice.casefold() and screen(choice)
 
 
 def test_catalog_only_questions_retain_only_approved_vocabulary():
@@ -297,3 +342,71 @@ def test_search_cannot_lose_age_exclusions_or_family_relationships():
         "first degree burn"
         in suggest("people with first-degree burn injuries")["choices"][0]
     )
+
+
+def test_negation_in_a_catalog_label_is_not_a_group_exclusion():
+    assert not planner.ambiguity(
+        {"question": render("patients with migraine without aura and gout").text}
+    )
+    assert planner.ambiguity({"question": "patients without asthma and gout"})
+    assert planner.ambiguity(
+        {"question": render("patients without migraine without aura or gout").text}
+    )
+
+
+def test_local_time_reference_and_rate_keep_the_original_direction():
+    from quorum.suggestions import suggest
+
+    for word in ("after", "before"):
+        q = f"{word} a first stroke, how many women broke their hip?"
+        expected = f"How many women had a diagnosis of closed hip fracture {word} their first stroke?"
+        assert expected in suggest(q)["choices"]
+    q = "Number of people with a respiratory rate <= 10 per minute?"
+    assert "How many patients had respiratory rate <= 10 /min?" in suggest(q)["choices"]
+
+
+def test_a_product_ingredient_substring_is_not_a_second_criterion():
+    q = "people prescribed an epinephrine auto injector (epinephrine)"
+    product = {
+        "product": "epinephrine auto injector",
+        "words": "epinephrine auto injector",
+    }
+    ingredient = {"drug": "epinephrine", "words": "epinephrine"}
+    held(q, {"all": [product, ingredient]})
+    held(q, {"all": [product, dict(ingredient, exclude=True)]})
+    assert check(q, {"all": [product]})[0] == "ready"
+    assert (
+        check(
+            "people prescribed an epinephrine auto injector and separately epinephrine",
+            {"all": [product, ingredient]},
+        )[0]
+        == "ready"
+    )
+    assert render("automated MCV (mean corpuscular volume)").text == "automated MCV"
+    assert "hemoglobin" in render("automated MCV (hemoglobin)").text
+
+
+def test_search_keeps_the_retinopathy_subtype_and_type_number():
+    from quorum.suggestions import ranked
+
+    for spelling, code in [
+        ("proliferative", "1501000119109"),
+        ("non-proliferative", "1551000119108"),
+    ]:
+        for number in ("II", "2"):
+            names = ranked(
+                f"{spelling} diabetic retinopathy due to type {number} diabetes"
+            )
+            assert [item for _, item in names] == [("diagnosis", code)]
+
+
+def test_simple_selector_keeps_instructions_and_complex_request_keeps_example():
+    def instructions(q):
+        return planner.payload(planner.SERVICES[0], {"question": q})["messages"][0][
+            "content"
+        ]
+
+    simple = instructions("How many patients had a diagnosis of asthma?")
+    assert "Example input" not in simple and "diagnosis: Asthma" in simple
+    assert simple.startswith(planner.RULES.split("Example input:")[0])
+    assert "Example input" in instructions("patients with asthma after first metformin")

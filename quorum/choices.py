@@ -105,6 +105,21 @@ FLAGGED = re.compile(
 
 
 def flagged_choice(question):
+    # A qualitative lipid result and a diagnosis are different filters.
+    if re.search(
+        r"\b(?:high|elevated) triglycerides\b(?! diagnosis)", question, re.IGNORECASE
+    ) and not re.search(r"\d|[<>=]", question):
+        candidate = re.sub(
+            r"\b(?:high|elevated) triglycerides\b",
+            "hypertriglyceridemia",
+            question,
+            flags=re.IGNORECASE,
+        )
+        if screen(candidate):
+            return {
+                "prompt": "Count the recorded diagnosis? For a lab comparison, specify the threshold and unit instead.",
+                "choices": [candidate],
+            }
     flag = FLAGGED.search(question)
     if not flag or re.search(r"\d|[<>=]", question):
         return None
@@ -116,7 +131,13 @@ def flagged_choice(question):
     label = LABEL[term]
     if label in question.lower():
         return None
-    candidate = question[: flag.start()] + label + question[flag.end() :]
+    suffix = re.sub(
+        r"^ in (?:their |the )?(?:labs?|lab results?|blood tests?)\b",
+        " on file",
+        question[flag.end() :],
+        flags=re.IGNORECASE,
+    )
+    candidate = question[: flag.start()] + label + suffix
     if screen(candidate):
         return {
             "prompt": "Use the test record labelled elevated? This checks for a record only. To compare values, specify the cutoff and unit instead.",

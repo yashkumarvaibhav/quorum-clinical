@@ -27,6 +27,7 @@ from .plan import Event, Plan, parse_json, require
 from .quantities import UNIT
 from .screening import screen
 from .store import DRAFT_FORMAT
+from .suggestions import catalog_request
 
 # The service selects a topic. The application owns all visible questions and
 # answers, so even a hostile completion cannot recommend a clinical cutoff.
@@ -143,10 +144,23 @@ def payload(service, data):
         context["clarifications"] = [
             PROMPTS[t][0] for t in data["topics"] if t != "active"
         ]
+    names = shortlist(question)
+    rules = RULES
+    # A plain one-selector request needs no worked example of a numeric
+    # window. Keep the full instructions and schema on every request.
+    if (
+        names
+        and "\n" not in names
+        and not re.search(
+            r"\d|\b(?:first|after|before|within|age|over|under|twice|adults?|since|latest)\b",
+            logic(question.lower()),
+        )
+    ):
+        rules = RULES.split("Example input:", 1)[0] + "Reviewed names by kind:"
     body = {
         "model": service.model,
         "messages": [
-            {"role": "system", "content": RULES + "\n" + shortlist(question)},
+            {"role": "system", "content": rules + "\n" + names},
             {"role": "user", "content": json.dumps(context)},
         ],
         "response_format": {"type": "json_object"},
@@ -510,7 +524,7 @@ def ambiguity(data):
     elif (
         re.search(
             r"\b(?:without|except|excluding|no|but not|not including|exclude|never) [^,.?]+ (?:or|and) (?!more|less|older|younger|above|below|higher|lower)\w+",
-            text,
+            MENTION.sub("criterion", text),
         )
         and len(list(MENTION.finditer(text))) > 1
     ):
@@ -1001,6 +1015,9 @@ async def _advance(data, seconds, service, dispatch, inside):
             or question.splitlines()[i] != "Any recorded prescription"
         ):
             return decline(data, "overlap"), 0
+    if not inside and not data.get("topics") and (local := catalog_request(question)):
+        data["steps"].append("Recognized exact catalog wording locally")
+        return check(data, local), 0
     data["called_lines"] = len(question.splitlines())
     if dispatch is None:
         return "gave_up", 0

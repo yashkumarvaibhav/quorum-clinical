@@ -116,8 +116,18 @@ def install_drafts(app):
                 or " together" in question.lower()
                 or " right after " in question.lower()
                 or " right before " in question.lower()
+                or (
+                    "prescription" in question.lower()
+                    and question.lower()
+                    .rstrip("?.!")
+                    .endswith(("got one", "had one", "received one"))
+                )
+                or (
+                    "ever had " in question.lower()
+                    and question.lower().rstrip("?.!").endswith(" before")
+                )
             )
-            or (options and " + " in question)
+            or (options and (" + " in question or " together" in question.lower()))
         ):
             options = suggest(question) or options
         if options and (not problem or options["choices"]):

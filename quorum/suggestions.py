@@ -11,12 +11,13 @@ from .catalog import ALTERNATIVES, BRANDS, DRUGS, LABS, SPELLINGS, SPOKEN, UNITS
 from .evidence import BY_ID, MENTION, NAMES
 from .phrases import render
 from .quantities import UNIT
-from .screening import NAME, PERSONAL, normalize, screen
+from .screening import NAME, PERSONAL, normalize, noun_slots, personal_role, screen
 
 # No string from the search index is used in a proposed question. Only
 # catalog labels, closed grammatical choices and verified quantities are used.
 CONTEXT = """
-victims victim survivor survivors suffering respondents receiving person
+victims victim survivor survivors develops developed suffered presenting classified
+pathology note noted per script scripts it went go gets going documented charts fit cover deal examined
 a administered after all already also among an and any anyone anyones appears are as
 associated at attributable available be been before being both but by can carrying case
 cases caused chart charted charting charts check checked checking checks coded collected
@@ -115,7 +116,9 @@ TOKEN = re.compile(r"[a-z]+[0-9]*|[0-9]+(?:\.\d+)?")
 
 
 def features(text):
-    for word in TOKEN.findall(text.lower()):
+    text = re.sub(r"\btype ii\b", "type 2", text.lower())
+    text = re.sub(r"\bnon[- ]proliferative\b", "nonproliferative", text)
+    for word in TOKEN.findall(text):
         if word in FILLER:
             continue
         if word in INFLECT:
@@ -190,8 +193,10 @@ def index():
     # from narrower diagnoses. These still require explicit selection.
     add(("diagnosis", "262574004"), "gunshot", False)
     add(("diagnosis", "62106007"), "nonblackout concussion", False)
+    add(("diagnosis", "124171000119105"), "auraless migraine", False)
     add(("lab", "10230-1"), "ef left ventricle", False)
     add(("lab", "77606-2"), "weight for height", False)
+    add(("lab", "777-3"), "platelet count per volume", False)
     add(("lab", "32207-3"), "platelet distribution width analyzer", False)
     add(("lab", "57905-2"), "stool immunology", False)
     add(("diagnosis", "127295002"), "brain injury accident", False)
@@ -259,6 +264,8 @@ def ranked(text, measurement=False):
             )
         ):
             continue
+        if (words & {"proliferative", "nonproliferative"}) - trusted[item]:
+            continue
         if measurement and kind != "lab":
             continue
         if residual and not known & trusted[item]:
@@ -301,7 +308,7 @@ PROTECTED = re.compile(
     r"average|mean|median|percentages?|proportion|died|death|deaths|deathrate|"
     r"between|exactly|last|latest|earliest|times|twice|thrice|once|daily|every|within|during|since|days?|weeks?|years?(?![- ]round)|months?|"
     r"stopped|changed|recent|currently|current|active|regularly|repeated|multiple|consecutive|only|"
-    r"young|old|older|younger|children|child|pediatric|paediatric|infants?|adolescents?|teens?|kids?|boys?|girls?|adults?|teenagers?|seniors?|elderly|pregnant women)\b|n't\b|@|#",
+    r"young|youngsters?|old|older|younger|children|child|pediatric|paediatric|infants?|adolescents?|teens?|kids?|boys?|girls?|adults?|teenagers?|seniors?|elderly|pregnant women)\b|n't\b|@|#",
     re.IGNORECASE,
 )
 COMPARISON = re.compile(
@@ -313,7 +320,7 @@ TIME_LINK = re.compile(
     r"\b(?:after|following|before|prior to|(?:and )?(?:then|later))\b"
 )
 LINK = re.compile(
-    r"\b(?:and|plus|or|with|who|whose|that|given|received|got|prescribed|taking|on)\b"
+    r"\b(?:and|plus|or|with|who|whose|that|given|received|got|prescribed|taking|had|have|has|having|diagnosed|on)\b"
 )
 
 SUBJECT = {"M": "men", "F": "women", None: "patients"}
@@ -329,6 +336,41 @@ def predicate(item, limit):
     if kind == "diagnosis":
         return "had a diagnosis of " + label
     return "were prescribed " + label
+
+
+def catalog_request(question):
+    """Recognize only the complete positive count templates we can reproduce.
+
+    No ranking, fuzzy words, model-generated vocabulary, or client-held
+    identifiers participate. A typed copy must pass the same exact check.
+    Leave comparisons, timing and any extra wording to the usual planner.
+    """
+    match = re.fullmatch(r"How many (patients|men|women) (.+)\?", question)
+    if not match:
+        return None
+    group, body = match.groups()
+    mentions = list(MENTION.finditer(body))
+    if len(mentions) not in (1, 2):
+        return None
+    items = []
+    events = []
+    for name in mentions:
+        term = NAMES[name[0].lower()]
+        rows = [key for key in BY_ID if key[1] == term]
+        if len(rows) != 1 or rows[0] in items:
+            return None
+        item = rows[0]
+        items.append(item)
+        events.append({item[0]: BY_ID[item]["name"], "words": [name[0]]})
+    # Phrase rendering can lowercase a catalog acronym such as ACL.
+    # Keep the whole predicate match and the original evidence offsets.
+    expected = " and ".join(predicate(item, "") for item in items)
+    if body.casefold() != expected.casefold():
+        return None
+    raw = {"all": events}
+    if group != "patients":
+        raw.update(sex="F" if group == "women" else "M", sex_words=[group])
+    return raw
 
 
 def options(text, limit, subject):
@@ -347,6 +389,9 @@ def options(text, limit, subject):
 
     choices = {}
     text = text.replace("insurance or care plan", "insurance care plan")
+    text = re.sub(
+        r"\b(?:keep getting|had|have) (.+?) again and again\b", r"recurrent \1", text
+    )
     # Preserve the direction, treating a first-time event as a reference.
     text = re.sub(r"\bfirst[- ]time\b", "first", text)
     text = re.sub(r"\bpost[- ]first\b", "after first", text)
@@ -361,6 +406,14 @@ def options(text, limit, subject):
     text = re.sub(r"\b(?:patients|people) (?:whose|who have|with)\b", " who ", text)
     text = re.sub(r"\b(\d+)[ -]day (?=pack\b)", r"\1 ", text)
     text = re.sub(r"\b(?:blood |serum )?serum or plasma\b", "serum", text)
+    # Leading and infix time clauses attach to opposite events. Avoid
+    # guessing the boundary if the leading clause has no delimiter.
+    leading = re.fullmatch(r"(after|following|before|prior to) ([^,]+), (.+)", text)
+    if leading:
+        main_clause = leading[3]
+        if leading[1] in ("after", "following"):
+            main_clause = re.sub(r"\blater\b", "", main_clause)
+        text = f"{main_clause} {leading[1]} {leading[2]}"
     temporal = list(TIME_LINK.finditer(text))
     if len(temporal) > 1:
         return []
@@ -392,7 +445,9 @@ def options(text, limit, subject):
                 join = "or" if cue == "or" else "and"
                 phrase = f"{event(x, before)} {join} {event(y, after)}"
             add((a + b) / 2, phrase, x, y)
-    if not temporal and not re.search(r"\b(?:first(?![- ]degree\b)|initial)\b", text):
+    if not temporal and not re.search(
+        r"\b(?:first(?![- ](?:degree|trimester)\b)|initial)\b", text
+    ):
         for score, item in matches(text):
             if (
                 choices
@@ -460,6 +515,12 @@ SPOKEN_UNIT = re.compile(r"\b(?:" + "|".join(SPOKEN_UNITS) + r")\b", re.IGNORECA
 
 def spoken_limit(question):
     question = re.sub(r"[μµ]g/(?=dL|L)", "ug/", question)
+    question = re.sub(
+        r"(?<=\d) (?:beats |breaths )?per minute\b",
+        " /min",
+        question,
+        flags=re.IGNORECASE,
+    )
     question = SPOKEN_UNIT.sub(lambda m: SPOKEN_UNITS[m[0].lower()], question)
     question = SPOKEN_NUMBER.sub(lambda m: SPOKEN_NUMBERS[m[0].lower()], question)
 
@@ -483,9 +544,108 @@ def spoken_limit(question):
     )
 
 
+SEARCH_PHRASES = [
+    (re.compile(pattern, re.IGNORECASE), label)
+    for pattern, label in (
+        (
+            r"\b(?:age[- ]and[- ](?:gender|sex)[- ]specific )?(?:bmi|body mass index) percentile\b",
+            "BMI percentile",
+        ),
+        (
+            r"\b(?:concussion (?:and|with) (?:loc|loss of consciousness|a blackout))\b",
+            "concussion with blackout",
+        ),
+        (r"\bmigraine(?:s)? without aura\b", "auraless migraine"),
+        (
+            r"\bmacular (?:edema|oedema) and retinopathy\b",
+            "macular edema with retinopathy",
+        ),
+        (r"\bdaily (?:tobacco |cigarette )?smokers?\b", "daily tobacco smoking"),
+        (
+            r"\bweight (?:change|changed|difference) (?:after|following) dialysis\b",
+            "dialysis weight difference",
+        ),
+        (r"\bfirst[- ]trimester\b", "first trimester"),
+    )
+]
+
+
 def suggest(question):
     """Return explicit, fully screened alternatives. Never infer a ready plan."""
+    # Do not let a subject, salutation or location double as a symptom,
+    # even in local hints. In particular "Normal has ..." isn't a lab.
+    grammar = re.sub(
+        r"\b(records|charts|files|reports) show\b",
+        r"\1 record",
+        question,
+        flags=re.IGNORECASE,
+    )
+    if personal_role(noun_slots(grammar)) or re.match(
+        r"^(?!(?:people|patients|individuals|women|men|anyone|everyone|who|how|what|count)\b)[a-z]+ (?:has|takes|took|uses|is on|was prescribed|was diagnosed)\b",
+        question,
+        re.IGNORECASE,
+    ):
+        return None
+    question = re.sub(
+        r"\bchild attention deficit disorder\b",
+        "childhood attention deficit disorder",
+        question,
+        flags=re.IGNORECASE,
+    )
+    question = re.sub(
+        r"\bweight[- ]for[- ]length (?:measured )?(?:per|for|by) age and sex\b",
+        "weight for length",
+        question,
+        flags=re.IGNORECASE,
+    )
+    question = re.sub(r"\btype ii\b", "type 2", question, flags=re.IGNORECASE)
+    question = re.sub(
+        r"\b(how many (?:patients|people|men|women) (?:got|received|had)) one(?=[?.!]*$)",
+        r"\1 a prescription",
+        question,
+        flags=re.IGNORECASE,
+    )
+    question = re.sub(r"\bwho've\b", "who have", question, flags=re.IGNORECASE)
+    question = re.sub(r"\b(?:just )?one arm\b", "arm", question, flags=re.IGNORECASE)
     question = spoken_limit(question)
+    question = re.sub(
+        r"\bconcussion \((no blackout|no loss of consciousness|no loc)\)",
+        r"concussion with \1",
+        question,
+        flags=re.IGNORECASE,
+    )
+    question = re.sub(
+        r"\b(?:predicted |estimated )?(?:e?gfr|glomerular filtration rate) \(ml/min/1\.73 ?m2\)",
+        "eGFR",
+        question,
+        flags=re.IGNORECASE,
+    )
+    question = re.sub(
+        r"\bby cap (?:cancer )?protocols?\b", "by CAP", question, flags=re.IGNORECASE
+    )
+    # A bracketed lab unit without a comparison identifies a test.
+    # Require exact agreement with the selected observation's stored unit.
+    unit_note = re.search(r"\((" + UNIT.pattern + r")\)", question)
+    if unit_note:
+        if COMPARISON.search(question):
+            return None
+        question = question[: unit_note.start()] + question[unit_note.end() :]
+    question = re.sub(
+        r"\b(?:blood|serum) or plasma\b", "serum", question, flags=re.IGNORECASE
+    )
+    question = re.sub(
+        r"(?<= )#/(?=volume\b)", "count per ", question, flags=re.IGNORECASE
+    )
+    # An adjective or a connector inside a named observation/diagnosis
+    # may otherwise be mistaken for a new filter, an exclusion or a date.
+    for pattern, label in SEARCH_PHRASES:
+        question = pattern.sub(label, question)
+    question = re.sub(
+        r"\bcause of death(?: recorded)? (?:on|from) (?:a |the )?(?:us |u\.s\. )?(?:standard )?death certificate\b",
+        "cause of death record",
+        question,
+        flags=re.IGNORECASE,
+    )
     # These phrases name a recorded observation or product. The guard
     # below still rejects unrelated ranges, dosage and timing clauses.
     question = re.sub(
@@ -507,7 +667,7 @@ def suggest(question):
     # Only a complete condition can absorb a negation. Do not drop an
     # independent exclusion on a second condition.
     question = re.sub(
-        r"\bconcussion (?:but|and) (?:never lost consciousness|did not pass out)\b",
+        r"\bconcussion (?:but|and) (?:no (?:loc|loss of consciousness)|never lost consciousness|did not pass out)\b",
         "concussion with no blackout",
         question,
         flags=re.IGNORECASE,
@@ -523,6 +683,11 @@ def suggest(question):
         "tobacco smoker",
         question,
         flags=re.IGNORECASE,
+    )
+    # The presence of a named observation is distinct from inferring
+    # a death from other events.
+    protected = re.sub(
+        r"\bcause of death record\b", "clinicalterm", protected, flags=re.IGNORECASE
     )
     if (
         len(question) > 500
@@ -543,6 +708,8 @@ def suggest(question):
     ):
         return None
     text = re.sub(r"\b(?:were|was|got|been) shot\b", "gunshot", question.lower())
+    if re.search(r"\bever (?:had|have)\b", text):
+        text = re.sub(r"\bbefore[?.!]*$", "", text)
     text = re.sub(r"\b(?:right|immediately) (after|before)\b", r"\1", text)
     text = re.sub(r"\b(?:being )?treated for cancer\b", "cancer treatment status", text)
     text = re.sub(
@@ -588,12 +755,14 @@ def suggest(question):
     if limits:
         m = limits[0]
         prefix = question[: m.start()].lower()
-        if not any(features(prefix)) or re.search(
-            r"\b(?:age|aged|men|women|patients|people) $", prefix
-        ):
+        if re.search(r"\b(?:age|aged|men|women|patients|people) $", prefix):
             return None
         suffix = question[m.end() :].lstrip()
         unit = UNIT.match(suffix)
+        if not any(features(prefix)) and not (
+            unit and re.match(r" of [a-z]", suffix[unit.end() :], re.IGNORECASE)
+        ):
+            return None
         if unit:
             suffix = suffix[unit.end() :]
         limit = normalize(f"{m[1].lower()} {m[2]} {unit[0] if unit else ''}")
@@ -607,13 +776,23 @@ def suggest(question):
     if (
         not limit
         and re.search(r"\b(?:high|low|elevated|abnormal|normal)\b", text)
-        and not re.search(r"\b(?:(?:high|low)[- ]density|high[- ]sensitivity)\b", text)
+        and not re.search(
+            r"\b(?:(?:high|low)[- ]density|high[- ]sensitivity|abnormal gait)\b", text
+        )
     ):
         return None
     if len(re.findall(r"\b(?:and|or|before|following|after)\b", text)) > 2:
         return None
     choices = []
     for q, (_, items) in options(text, limit, subject):
+        if unit_note and not any(
+            k == "lab" and UNITS.get(t) == unit_note[1] for k, t in items
+        ):
+            continue
+        if "cause of death record" in text and ("lab", "69453-9") not in items:
+            continue
+        if "auraless" in text and ("diagnosis", "124171000119105") not in items:
+            continue
         if "nonblackout" in text and ("diagnosis", "62106007") not in items:
             continue
         if not screen(q) or q == question:

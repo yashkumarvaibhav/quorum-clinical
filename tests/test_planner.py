@@ -642,7 +642,7 @@ def test_previous_filter_checks_cannot_authorize_a_count(user, fake):
     assert ready["state"] == "ready"
     with connect() as db:
         db.execute(
-            "UPDATE quorum_private.drafts SET data=jsonb_set(data,'{compiled}','4') WHERE id=%s",
+            "UPDATE quorum_private.drafts SET data=jsonb_set(data,'{compiled}','5') WHERE id=%s",
             (ready["id"],),
         )
     assert user.call("/drafts/" + ready["id"])["reason"] == "expired"
@@ -695,23 +695,22 @@ def test_local_search_never_dispatches_input_or_appends_it_to_reply(user, fake):
     draft = start(user, "How many women tore their ACL?")
     assert draft["state"] == "needs_answer" and not draft.get("id") and not sent
     (choice,) = draft["choices"]
-    queue.append(
-        response(
-            "plan",
-            plan={
-                "sex": "F",
-                "sex_words": "women",
-                "all": [{"diagnosis": "ACL injury", "words": "ACL injury"}],
-            },
-        )
-    )
+    assert choice == "How many women had a diagnosis of ACL injury?"
     ready = step(user, start(user, choice))
+    assert ready["state"] == "ready" and ready["question"] == choice
     assert ready["plan"] == {"all": [{"diagnosis": "444470001"}], "sex": "F"}
+    ((a, b),) = ready["sources"]["all.0"]
+    assert choice[a:b] == "ACL injury"
+    assert not sent
+    assert "Recognized exact catalog wording locally" in ready["steps"]
+    # A qualifier outside the template must still be interpreted.
+    queue.append(ASK)
+    qualified = "How many women had a diagnosis of ACL injury after first aspirin?"
+    step(user, start(user, qualified))
     assert len(sent) == 1
-    assert (
-        "tore"
-        not in json.loads(sent[0][1]["messages"][1]["content"])["question"].lower()
-    )
+    context = json.loads(sent[0][1]["messages"][1]["content"])
+    assert context["question"].casefold() == qualified.casefold()
+    assert "tore" not in json.dumps(context).casefold()
     waiting = step(user, start(user))
     assert not step(user, waiting, "Zentivo tore their ACL").get("choices")
     assert len(sent) == 1

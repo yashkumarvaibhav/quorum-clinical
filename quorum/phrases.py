@@ -336,10 +336,31 @@ for line in _TERMS.strip().splitlines():
 for spelling, selector in SPELLINGS.items():
     if spelling not in NAMES:
         FORMS[spelling] = SPOKEN[selector]
+    if selector[0] == "lab" and spelling.startswith("automated "):
+        # Accept a matching expansion of an abbreviation only for the
+        # same reviewed method. Do not consume another test or qualifier.
+        abbr = spelling.removeprefix("automated ")
+        if abbr.isalpha() and len(abbr) <= 5:
+            for other, target in SPELLINGS.items():
+                if (
+                    target == selector
+                    and other.startswith("automated ")
+                    and len(other) > len(spelling)
+                ):
+                    expansion = other.removeprefix("automated ")
+                    FORMS[f"{spelling} ({expansion})"] = SPOKEN[selector]
     # An exact product gloss repeats the reviewed ingredients. Keep its
     # full source span. A partial list, a different drug or an instruction
     # in parentheses must still pass through ordinary screening.
     if selector[0] == "product":
+        # Prescription form plurals still specify the same product.
+        # In particular a combination tablet is not two prescriptions.
+        if spelling.endswith(
+            (" tablet", " capsule", " syringe", " vial", " patch", " injection")
+        ):
+            plural = spelling + ("es" if spelling.endswith("patch") else "s")
+            if plural not in SPELLINGS and plural not in NAMES:
+                FORMS.setdefault(plural, SPOKEN[selector])
         formula = DRUGS[selector[1]]
         for separator in ("+", " + ", "/", " / "):
             gloss = spelling + " (" + formula.replace("+", separator) + ")"

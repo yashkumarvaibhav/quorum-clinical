@@ -999,6 +999,12 @@ def omissions(text, p, events, labels, hints):
     """Account for explicit facts even if the model left them out of its excerpts."""
     terms = {row["term"] for row in labels}
     matches = list(MENTION.finditer(text))
+    # A quoted substring is not a separate criterion. For example, a model
+    # could copy "epinephrine" out of "epinephrine auto injector" and
+    # invent a second requirement or an exclusion. Check the whole source,
+    # including proposals, rather than trusting the width of its quotes.
+    if matches and terms - {NAMES[m[0]] for m in matches}:
+        yield "quote the words identifying each separate clinical term"
     for m in matches:
         if NAMES[m[0]] not in terms:
             yield "missing selector for " + m[0]
