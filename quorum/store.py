@@ -4,6 +4,7 @@ import hmac
 import os
 import secrets
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 import psycopg
@@ -21,8 +22,17 @@ def secret():
     path = os.getenv("QUORUM_KEY_FILE")
     keyfile = Path(path) if path else home() / "identity.key"
     if not path and not keyfile.exists():
-        with open(keyfile, "xb", opener=lambda p, flags: os.open(p, flags, 0o600)) as f:
-            f.write(secrets.token_bytes(32))
+        # Concurrent first loads must never observe a partially written key.
+        with TemporaryDirectory(dir=keyfile.parent) as folder:
+            candidate = Path(folder) / "new"
+            with open(
+                candidate, "xb", opener=lambda p, flags: os.open(p, flags, 0o600)
+            ) as f:
+                f.write(secrets.token_bytes(32))
+            try:
+                os.link(candidate, keyfile)
+            except FileExistsError:
+                pass
     if keyfile.stat().st_mode & 0o077:
         raise PermissionError("private key required")
     key = keyfile.read_bytes()
@@ -44,19 +54,47 @@ def fingerprint(key, hospital, domain, raw):
     return hmac.digest(key, hospital.bytes + domain + b"\0" + raw.encode(), "sha256")
 
 
-def initialize(db, hospital, key):
+SCHEMA_VERSION = 1
+
+
+def migrate(db):
+    """Run DDL once per upgrade, in its own short operator transaction."""
     db.execute("SET LOCAL search_path = pg_catalog, pg_temp")
-    db.execute("SET LOCAL DateStyle = 'ISO, YMD'")
     db.execute("SELECT pg_advisory_xact_lock(hashtext('quorum.publish'))")
-    db.execute(Path(__file__).with_name("schema.sql").read_text())
+    if db.execute("SELECT to_regclass('quorum_private.installation')").fetchone()[0]:
+        saved = db.execute("SELECT version FROM quorum_private.installation").fetchone()
+        if saved == (SCHEMA_VERSION,):
+            return
+        if saved is None or saved[0] > SCHEMA_VERSION:
+            raise ValueError("incompatible database")
     for name in (
+        "schema.sql",
         "indexes.sql",
         "count.sql",
         "questions.sql",
         "accounts.sql",
         "operations.sql",
+        "drafts.sql",
+        "ai.sql",
+        "health.sql",
     ):
         db.execute(Path(__file__).with_name(name).read_text())
+    db.execute(
+        "INSERT INTO quorum_private.installation(version) VALUES (%s) "
+        "ON CONFLICT(singleton) DO UPDATE SET version=excluded.version",
+        (SCHEMA_VERSION,),
+    )
+
+
+def initialize(db, hospital, key):
+    migrate(db)
+    db.commit()
+    db.execute("SET LOCAL search_path = pg_catalog, pg_temp")
+    db.execute("SET LOCAL DateStyle = 'ISO, YMD'")
+    db.execute("SELECT pg_advisory_xact_lock(3,hashtext(%s::text))", (hospital,))
+    db.execute(
+        "CREATE TEMP TABLE stage (LIKE quorum_private.records INCLUDING CONSTRAINTS) ON COMMIT DROP"
+    )
     tag = fingerprint(key, hospital, b"key-check", "")
     db.execute(
         "INSERT INTO quorum_private.sites VALUES (%s,%s) ON CONFLICT DO NOTHING",

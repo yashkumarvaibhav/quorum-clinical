@@ -2,16 +2,16 @@
 
 import os
 from contextlib import contextmanager
-from pathlib import Path
 
 import psycopg
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
-from .store import connect, home
+from .store import connect, home, migrate
 
 COMMON = (
     "identity(bytea,text)",
+    "health()",
     "logout(bytea)",
     "members(bytea)",
     "loads(bytea)",
@@ -53,20 +53,19 @@ def login(site, mode="reader"):
 
 def provision(site):
     with connect() as db:
+        migrate(db)
+        db.commit()
         grant_reader(db, site)
 
 
 def grant_reader(db, site):
     db.execute("SET LOCAL search_path=pg_catalog,pg_temp")
-    db.execute("SELECT pg_advisory_xact_lock(hashtext('quorum.publish'))")
+    db.execute("SELECT pg_advisory_xact_lock(3,hashtext(%s::text))", (site,))
     if not db.execute(
         "SELECT 1 FROM quorum_private.sites WHERE hospital=%s AND snapshot_digest IS NOT NULL",
         (site,),
     ).fetchone():
         raise ValueError("load the hospital first")
-    # Existing installations can add planning without replaying a publication.
-    db.execute(Path(__file__).with_name("drafts.sql").read_text())
-    db.execute(Path(__file__).with_name("ai.sql").read_text())
     db.execute(
         "INSERT INTO quorum_private.ai_policy(hospital,demo) VALUES (%s,false) ON CONFLICT DO NOTHING",
         (site,),

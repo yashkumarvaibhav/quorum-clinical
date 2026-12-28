@@ -17,7 +17,7 @@ from .probes import checks
 from .store import connect, initialize, secret
 
 
-def seed(db, site, expected):
+def prepare_groups(db, site):
     db.execute("DELETE FROM quorum_private.gaps WHERE hospital=%s", (site,))
     db.execute("""
         INSERT INTO quorum_private.gaps
@@ -63,6 +63,9 @@ def seed(db, site, expected):
     """,
         (site, site, site),
     )
+
+
+def seed(db, site, expected):
     result = db.execute(
         "SELECT quorum_private.decide(%s,%s,'load',%s::uuid[])",
         (site, Jsonb(Plan.parse(BRIEF).payload()), sorted(expected)),
@@ -215,9 +218,13 @@ def run(folder, site, shift):
             "UPDATE quorum_private.sites SET count_revision=2 WHERE hospital=%s",
             (site,),
         )
-        report.released = seed(db, site, expected_members)
         if not os.getenv("DATABASE_URL"):
             grant_reader(db, site)
+        prepare_groups(db, site)
+        # All replacement writes above are still invisible. Drain readers only
+        # for the final comparison with the up-to-date hospital release ledger.
+        db.execute("SELECT pg_advisory_xact_lock(4,hashtext(%s::text))", (site,))
+        report.released = seed(db, site, expected_members)
         report.literal_difference = audit.literal != audit.matches
         if saved != digest and not os.getenv("DATABASE_URL"):
             # A newly written snapshot otherwise causes one heap fetch per

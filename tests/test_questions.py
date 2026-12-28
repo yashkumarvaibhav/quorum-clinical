@@ -339,7 +339,18 @@ def test_reload_and_cli(tmp_path, monkeypatch, capsys):
     assert "Verified answer: 13 patients" in capsys.readouterr().out
 
 
-def test_verifier_disagrees_same_size(site):
+def test_verifier_disagrees_same_size(site, request):
+    # Ordinary loads no longer reinstall functions in this shared test cluster.
+    with connect() as db:
+        original = db.execute(
+            "SELECT pg_get_functiondef('quorum_private.recount(uuid,jsonb)'::regprocedure)"
+        ).fetchone()[0]
+
+    def restore():
+        with connect() as db:
+            db.execute(original)
+
+    request.addfinalizer(restore)
     with connect() as db:
         db.execute("""CREATE OR REPLACE FUNCTION quorum_private.recount(site uuid,p jsonb)
         RETURNS uuid[] LANGUAGE sql STABLE AS $$

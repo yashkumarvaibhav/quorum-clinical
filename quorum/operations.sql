@@ -136,7 +136,8 @@ CREATE OR REPLACE FUNCTION quorum_api.review(token bytea,expected bigint,seen in
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 DECLARE a quorum_private.accounts;
 BEGIN
-    PERFORM pg_advisory_xact_lock(hashtext('quorum.publish'));
+    PERFORM pg_advisory_xact_lock(3,hashtext(quorum_private.site()::text));
+    PERFORM pg_advisory_xact_lock(4,hashtext(quorum_private.site()::text));
     a := quorum_private.authorize(token,'manager');
     IF a.demo THEN RAISE insufficient_privilege; END IF;
     INSERT INTO quorum_private.reviews(hospital,report,revision,approved,actor)

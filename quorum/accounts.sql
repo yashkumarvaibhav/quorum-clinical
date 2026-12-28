@@ -176,7 +176,7 @@ CREATE OR REPLACE FUNCTION quorum_api.ask(token bytea,p jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 DECLARE a quorum_private.accounts;
 BEGIN
-    PERFORM pg_advisory_xact_lock_shared(hashtext('quorum.publish'));
+    PERFORM pg_advisory_xact_lock_shared(4,hashtext(quorum_private.site()::text));
     a := quorum_private.authorize(token,'researcher');
     -- Upgrading shared functions does not rebuild another site's projection.
     IF NOT EXISTS (SELECT FROM quorum_private.sites WHERE hospital=a.hospital AND count_revision=2) THEN

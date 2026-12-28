@@ -45,7 +45,11 @@ BEGIN
     END IF;
 END $upgrade$;
 REVOKE ALL ON ALL TABLES IN SCHEMA quorum_private FROM PUBLIC;
-CREATE TEMP TABLE stage (LIKE quorum_private.records INCLUDING CONSTRAINTS) ON COMMIT DROP;
+CREATE TABLE IF NOT EXISTS quorum_private.installation (
+    singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+    version integer NOT NULL
+);
+REVOKE ALL ON quorum_private.installation FROM PUBLIC;
 
 -- Preserve original measurements and make the two scale hypotheses inspectable.
 CREATE OR REPLACE VIEW quorum_private.protein_evidence AS
