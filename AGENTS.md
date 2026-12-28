@@ -27,4 +27,4 @@ Read this file and the local problem_statement.pdf. Use docs/exploration.md for 
 7. **Numbers are measured.** No made-up metrics in texts or documents. Simulated parts are called simulated.
 8. No `Co-authored-by:` trailers and no "generated with" lines in commits or pull requests.
 
-9. Keep the company behind the brief and the original data folder name out of all project files, paths, commit messages and branch names. Use “the supplied data” and preserve the MITRE credit and license. Check these before committing and pushing.
+9. Keep the original data folder name out of all project files, paths, commit messages and branch names. Use “the supplied data” and preserve the MITRE credit and license. Check these before committing and pushing.

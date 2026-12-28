@@ -8,6 +8,8 @@
 
 Ask about patient data in plain English. Quorum counts the patients and never shows who they are.
 
+Built solo in 24 hours for the **Dumroo Hackathon 2026**, Problem 3: Mini Clinical Data Platform.
+
 [![Checks](https://github.com/yashkumarvaibhav/quorum-clinical/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/yashkumarvaibhav/quorum-clinical/actions/workflows/ci.yml)
 ![Windows, macOS, Linux](https://img.shields.io/badge/runs_on-Windows_·_macOS_·_Linux-0047ff)
 ![Python, FastAPI](https://img.shields.io/badge/Python-FastAPI-0b1a4a)
@@ -296,3 +298,7 @@ Use an isolated trusted cluster. Run the loader, `uv run quorum-api --provision`
 ### Frontend development
 
 Use Node 24 in web/ for development. Run `npm ci`, `npm test` and `npm run product` to rebuild the packaged assets in quorum/static/. From the repository root run `uv run --locked python -m tests.browser` with Chrome installed for the connected browser checks. The separate Vite design preview and its tests still use simulated data.
+
+## Licence
+
+The code is under the [MIT licence](LICENSE). The supplied synthetic records are not part of this repository. They are credited to MITRE under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
