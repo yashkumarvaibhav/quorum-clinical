@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { localTime } from './localTime'
 import { ArrowRight } from 'lucide-react'
 import { api, RateLimit, remember, type Concept, type Query } from './client'
 
@@ -41,7 +42,11 @@ type Draft = {
 
 export const unsupported = 'Not possible with these filters. Try one test value or range, the first or latest usable day, or a minimum number of records or days.'
 export const visitorLimit = 'You’ve used your AI questions for the last 24 hours. Try again tomorrow or use the form now.'
-export const dailyLimit = 'Today’s shared AI allowance is used up. Try AI again after midnight UTC, or build a plan below.'
+export function dailyLimit() {
+  const reset = new Date()
+  reset.setUTCHours(24, 0, 0, 0)
+  return 'Today’s shared AI allowance is used up. Try again after ' + localTime(reset.toISOString()) + ' or build a plan below.'
+}
 export const fallback =
   'I couldn’t prepare a plan. Choose your filters below. Review them before running.'
 
@@ -116,7 +121,7 @@ export function Planning({
         }
         if (current.state === 'gave_up')
           return manual(
-            current.reason === 'daily_limit' ? dailyLimit :
+            current.reason === 'daily_limit' ? dailyLimit() :
             current.reason === 'visitor_limit' ? visitorLimit :
             current.steps?.includes('Planning service unavailable')
               ? 'The approved AI service did not respond successfully. No backup was used. Build a plan manually or try later.'

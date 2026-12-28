@@ -199,7 +199,7 @@ function Research({ route }: { route: string }) {
       if(!ai.data) {warn('Check the AI destination first or build a plan manually.');return}
       const draft = await begin(value,ai.data.version)
       if (draft.reason === 'visitor_limit' || draft.reason === 'daily_limit') {
-        edit({},draft.reason === 'visitor_limit' ? visitorLimit : dailyLimit)
+        edit({},draft.reason === 'visitor_limit' ? visitorLimit : dailyLimit())
         return
       }
       if(draft.reason==='changed'){ai.reload();warn('AI settings changed. Check the new destination before continuing.');return}

@@ -14,6 +14,14 @@ If the default hospital has no loaded folder, Quorum creates a separate invented
 
 For the supplied files, stop the server, run `uv run quorum --data /path/to/folder`, then start the same demo again. The same interface now queries the loaded folder. **The supplied files give 66** for the first example. Other folders have their own results. The public illustrations on the landing page always use the invented hospital. See [how the examples are checked](docs/reports/online.md).
 
+## Two bonuses
+
+**Date shifting.** Quorum calculates age first, then shifts each patient’s dates by the same amount across all four files. The answer to the research question stays the same.
+
+**Hospital control of AI.** While testing our AI step, we found that names typed in lowercase could have reached the AI provider. The hospital decides whether AI is allowed, where questions go and what may be sent. See [the controls and their limits](docs/reports/ai-control.md).
+
+[How several questions together could reveal one person](docs/decisions.md#research-releases-across-loads) explains why Quorum checks earlier answers even when each count is large enough on its own.
+
 ## Put the invented hospital online
 
 Use a dedicated 2 GB Ubuntu server with Git, sudo and a DNS name pointing directly to it. Allow inbound TCP 80 and 443, keep both ports free and allow outbound HTTPS. Remove any stale IPv6 record. Run these commands as a regular user. Keep the laptop installation and its files separate.
@@ -51,7 +59,7 @@ Edit [quorum/limits.json](quorum/limits.json) in the source, commit and push, th
 | Sign-ins and role entries | 100 | 300 | 1,000 | Shared IP limit |
 | All requests including HTML and assets | 5,000 | 20,000 | 60,000 | Shared IP limit |
 
-The burst limit is **500 requests per IP in 10 seconds**. A full office of 20 can share two AI questions and 15 counts each in one hour if divided evenly. Quorum reports the limiting window and a UTC retry time. The form works after the AI limit. The shared model budget is **$1 per UTC day** at the configured rates. A request must fit the remaining reservation before sending. See [measurements, recovery checks and limitations](docs/reports/online.md).
+The burst limit is **500 requests per IP in 10 seconds**. A full office of 20 can share two AI questions and 15 counts each in one hour if divided evenly. Quorum shows the limiting window and the retry time in the visitor’s time zone. The API also returns a UTC timestamp. The form works after the AI limit. The shared model budget is **$1 per UTC day** at the configured rates. A request must fit the remaining reservation before sending. See [measurements, recovery checks and limitations](docs/reports/online.md).
 
 ## Run
 
@@ -80,6 +88,8 @@ QUORUM_HOME="$(mktemp -d)" uv run quorum --data /path/to/folder --no-shift
 ```
 
 ## Check with invented data only
+
+The small test files are invented and follow the layout, codes and units of the supplied files. We looked up drug names and unit conversions on public medical sites.
 
 ```sh
 uv sync --locked

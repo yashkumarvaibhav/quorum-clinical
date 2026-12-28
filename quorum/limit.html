@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Request limit reached · Quorum</title>
+<style>
+  * {box-sizing:border-box}
+  body {margin:0; background:#f2f6ff; color:#0e162c; font:17px/1.55 system-ui,sans-serif}
+  header {padding:18px 6%; background:white; border-bottom:1px solid #dae1ef}
+  a {display:inline-flex; align-items:center; gap:9px; color:#0049ff; text-decoration:none; font-weight:600}
+  header a {color:inherit; font-size:24px; letter-spacing:-1px}
+  main {width:min(92%,540px); margin:clamp(32px,12vh,144px) auto; background:white; border:1px solid #d6e1f8;
+    padding:clamp(22px,6vw,44px); border-radius:24px; box-shadow:0 14px 46px #1539660c}
+  h1 {font-size:clamp(30px,5vw,40px); line-height:1.1; letter-spacing:-.05em; margin:0}
+  p {color:#4e5c76}
+  time {display:block; font-weight:650; color:#0e162c}
+  nav {display:flex; align-items:center; flex-wrap:wrap; gap:12px 22px; margin-top:26px}
+  nav a:first-child {background:#0049ff; color:white; padding:12px 22px; border-radius:32px}
+  [hidden] {display:none}
+  a:focus-visible {outline:3px solid #0049ff; outline-offset:4px}
+</style>
+<header><a href="/">@logo Quorum</a></header>
+<main>
+  <h1>Request limit reached</h1>
+  <p>@reason</p>
+  <p>Try again after <time datetime="@instant">@fallback</time></p>
+  <nav><a href="/">Back to Quorum</a><a href="#" id="back" hidden>Previous page</a></nav>
+</main>
+<script nonce="@nonce">
+  const clock = document.querySelector('time')
+  clock.textContent = new Date(clock.dateTime).toLocaleString(undefined, {
+    month:'short', day:'numeric', hour:'numeric', minute:'2-digit', second:'2-digit', timeZoneName:'short'
+  })
+  const back = document.getElementById('back')
+  if (history.length > 1) {
+    back.hidden = false
+    back.onclick = event => { event.preventDefault(); history.back() }
+  }
+</script>
+</html>

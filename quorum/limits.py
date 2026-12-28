@@ -5,6 +5,7 @@ import hmac
 import ipaddress
 import json
 import math
+import secrets
 import sqlite3
 import time
 from collections import OrderedDict
@@ -13,6 +14,18 @@ from pathlib import Path
 
 from fastapi.responses import HTMLResponse, JSONResponse
 
+# This page must work when even public asset requests are throttled.
+BASE = Path(__file__).parent
+LIMIT_PAGE = (
+    (BASE / "limit.html")
+    .read_text()
+    .replace(
+        "@logo",
+        (BASE / "static/quorum.svg")
+        .read_text()
+        .replace("<svg ", '<svg width="34" height="34" aria-hidden="true" '),
+    )
+)
 CONFIG = json.loads(Path(__file__).with_name("limits.json").read_text())
 WINDOW = {"burst": CONFIG["burst_seconds"], "hour": 3600, "day": 86400, "week": 604800}
 LABEL = {
@@ -47,25 +60,33 @@ def refusal(block, now, page=False):
         if period == "burst"
         else {"hour": "hourly", "day": "daily", "week": "weekly"}[period]
     )
-    message = f"{who} has reached the {window} {LABEL[kind]} limit. Please try again at {when}."
+    instant = datetime.fromtimestamp(math.ceil(until), UTC).isoformat()
+    reason = f"{who} has reached the {window} {LABEL[kind]} limit."
     if kind == "ai":
-        message += " You can still build a plan and run it with the form."
+        reason += " You can still build a plan and run it with the form."
     headers = {
         "Retry-After": str(wait),
         "Cache-Control": "no-store",
         "X-Content-Type-Options": "nosniff",
     }
     if page:
+        nonce = secrets.token_urlsafe()
+        headers["Content-Security-Policy"] = (
+            f"default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-{nonce}'; frame-ancestors 'none'; base-uri 'none'"
+        )
         return HTMLResponse(
-            '<!doctype html><meta name="viewport" content="width=device-width"><title>Quorum</title><main style="font:18px/1.5 system-ui;max-width:35em;margin:12vh auto;padding:1em"><h1>Quorum</h1><p>'
-            + message
-            + "</p></main>",
+            LIMIT_PAGE.replace("@reason", reason)
+            .replace("@instant", instant)
+            .replace("@fallback", when)
+            .replace("@nonce", nonce),
             429,
             headers=headers,
         )
     return JSONResponse(
         {
-            "detail": message,
+            "detail": f"{reason} Please try again at {when}.",
+            "reason": reason,
+            "retry_at": instant,
             "limit": kind,
             "window": period,
             "scope": scope,

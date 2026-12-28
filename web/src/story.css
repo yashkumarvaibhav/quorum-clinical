@@ -336,6 +336,13 @@ figure {
 .run {
   border-top: 1px solid var(--line);
 }
+.run h3 + p {
+  margin-top: 6px;
+  max-width: 34em;
+}
+.run p + h3 {
+  margin-top: 28px;
+}
 .run p {
   margin-top: 20px;
 }

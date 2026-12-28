@@ -250,6 +250,15 @@ export function Story() {
       <Strip />
       <Finding />
       <People />
+      <section className="run wrap" aria-labelledby="bonuses">
+        <h2 id="bonuses">Two <em>bonuses.</em></h2>
+        <div>
+          <h3>Date shifting</h3>
+          <p>We calculate age first. Then we move each patient’s dates by the same amount across all four files. The research answer stays the same.</p>
+          <h3>Hospital control of AI</h3>
+          <p>While testing, we found that names typed in lowercase could have reached the AI provider. Now the hospital decides whether to use AI, where questions go and what can be sent.</p>
+        </div>
+      </section>
       <Run />
     </>
   )

@@ -104,3 +104,19 @@ def test_burst_shares_commit_without_overspending():
         gate.db.close()
 
     asyncio.run(run())
+
+
+def test_limit_document_is_self_contained_and_matches_api_deadline():
+    until = 1735689600
+    block = (until - 0.1, "ip", "requests", "hour")
+    html = refusal(block, until - 30, page=True)
+    note = json.loads(refusal(block, until - 30).body)
+    assert html.status_code == 429
+    assert html.headers["retry-after"] == "30"
+    assert note["retry_at"] == "2025-01-01T00:00:00+00:00"
+    page = html.body.decode()
+    assert f'datetime="{note["retry_at"]}"' in page
+    assert 'href="/">Back to Quorum' in page and "src=" not in page
+    assert note["reason"] in page and "toLocaleString" in page
+    nonce = page.split('nonce="')[1].split('"')[0]
+    assert f"'nonce-{nonce}'" in html.headers["content-security-policy"]

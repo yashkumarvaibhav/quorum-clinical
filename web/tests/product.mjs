@@ -8,6 +8,24 @@ const browser = await chromium.launch({ channel: 'chrome', env: {...process.env,
 const url = process.env.PRODUCT_URL || 'http://127.0.0.1:4197/'
 const expected = Number(process.env.EXPECT_RELEASE)
 try {
+  if (process.env.LIMIT_FIXTURE) {
+    for (const [timezoneId, expected] of [['Asia/Kolkata', /5:30:00 AM/], ['America/Los_Angeles', /4:00:00 PM/]]) {
+      const limited = await browser.newPage({timezoneId, locale:'en-US', viewport:{width:360,height:800}})
+      await limited.route(url + 'limited', route => route.fulfill(JSON.parse(process.env.LIMIT_FIXTURE)))
+      await limited.goto(url)
+      await limited.goto(url + 'limited')
+      assert.match(await limited.locator('time').innerText(), expected)
+      assert(await limited.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      if (process.env.REVIEW_SHOTS)
+        await limited.screenshot({path: process.env.REVIEW_SHOTS + '/limit-' + timezoneId.split('/')[1] + '.png'})
+      await limited.getByText('Previous page').click()
+      await limited.waitForURL(url)
+      await limited.goto(url + 'limited')
+      await limited.getByText('Back to Quorum').click()
+      await limited.waitForURL(url)
+      await limited.close()
+    }
+  }
   if (process.env.NORMAL_URL) {
     const normal = process.env.NORMAL_URL
     const admin = await browser.newPage()
@@ -410,6 +428,8 @@ try {
     await page.goto(url)
     await page.locator('#root[data-ready] .hero').waitFor()
     await check('home')
+    await page.getByRole('heading', {name:'Date shifting'}).waitFor()
+    await page.getByRole('heading', {name:'Hospital control of AI'}).waitFor()
     await page.locator('#limit').press('ArrowRight')
     await page.locator('.limit.locked').waitFor()
     assert.equal(await page.locator('.limit .gold').count(), 0)

@@ -1,3 +1,4 @@
+import { localTime } from './localTime'
 import type { Plan } from './demo'
 
 export class RateLimit extends Error {}
@@ -19,6 +20,9 @@ export async function api<T>(path: string, body?: unknown): Promise<T> {
     )
   if (res.status === 429) {
     const note = await res.json().catch(() => ({}))
+    if (note.limit && note.reason && Number.isFinite(Date.parse(note.retry_at))) {
+      throw new RateLimit(note.reason + ' Try again after ' + localTime(note.retry_at) + '.')
+    }
     if (note.limit && typeof note.detail === 'string') throw new RateLimit(note.detail)
     throw new Error('Sign-in failed. Further attempts are slowed. Check your password and try again.')
   }

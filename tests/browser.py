@@ -12,6 +12,7 @@ import httpx
 
 from quorum import load, planner
 from quorum.accounts import bootstrap
+from quorum.limits import refusal
 from quorum.plan import BRIEF
 from tests.draft_examples import plain
 from tests.test_accounts import Client, join, run
@@ -197,12 +198,22 @@ def check(folder):
             "/officer/ai",
             {"version": 1, "service": "openai", "draft_hours": 24, "sent_hours": 168},
         )
+        throttle = refusal(
+            (1735689600, "ip", "requests", "hour"), 1735689590, page=True
+        )
         subprocess.run(
             ["node", "tests/product.mjs"],
             cwd="web",
             check=True,
             env={
                 **os.environ,
+                "LIMIT_FIXTURE": json.dumps(
+                    {
+                        "status": 429,
+                        "body": throttle.body.decode(),
+                        "headers": dict(throttle.headers),
+                    }
+                ),
                 "REVIEW_COOKIE": officer.cookie,
                 "PRODUCT_URL": f"http://127.0.0.1:{demo}/",
                 "NORMAL_URL": f"http://127.0.0.1:{normal}/",
