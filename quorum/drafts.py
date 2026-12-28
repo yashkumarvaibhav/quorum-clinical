@@ -11,17 +11,19 @@ from pydantic import Field
 from . import planner
 from .access import reader
 from .accounts import Body, authenticated, session
-from .language import suggestion, unknown, unknown_spans
+from .ai import Dispatch, resolve, settings
+from .language import alternative, suggestion, unknown, unknown_spans
 from .screening import REPHRASE, normalize, risk
 
 
 class Start(Body):
-    question: str
+    question: str = Field(max_length=500)
+    version: int | None = Field(default=None, ge=0, lt=2**63)
 
 
 class Step(Body):
     revision: int = Field(ge=0, le=6)
-    reply: str | None = None
+    reply: str | None = Field(default=None, max_length=500)
     confirm: bool = Field(default=False, strict=True)
 
 
@@ -73,21 +75,37 @@ def install_drafts(app):
     @app.post("/drafts")
     def start(body: Start, request: Request):
         authenticated(request, "researcher")
+        policy = settings(request)
+        route = policy["active"]
+        if not route or not route["available"]:
+            return {**FALLBACK, "reason": "offline"}
+        if body.version is not None and body.version != policy["version"]:
+            return {**FALLBACK, "reason": "changed"}
+        inside = route["service"] == "inside"
         question = normalize(body.question)
-        problem = risk(question)
+        if not question or "\0" in question:
+            return FALLBACK
+        problem = None if inside else risk(question)
         if not problem and planner.COMPLEX.search(question):
             return {**FALLBACK, "reason": "unsupported"}
-        if not problem and unknown(question):
-            proposed = suggestion(question)
+        if not inside and not problem and unknown(question):
+            proposed = alternative(question)
             spans = list(unknown_spans(question))
             if proposed:
-                name, corrected = proposed
+                corrected, omitted = proposed
+                typo = suggestion(question)
                 return {
                     "state": "needs_answer",
                     "reason": "word",
                     "unrecognized": spans,
                     "question": question,
-                    "prompt": f"Did you mean {name}?",
+                    "prompt": "Review the proposed omission. It may change the meaning."
+                    if omitted
+                    else (
+                        f"Did you mean {typo[0]}?"
+                        if typo
+                        else "Did you mean this wording?"
+                    ),
                     "correction": corrected,
                     "steps": [],
                 }
@@ -108,9 +126,12 @@ def install_drafts(app):
             }
         if problem:
             return {**FALLBACK, "reason": "screen"}
-        if planner.configured() is None:
-            return {**FALLBACK, "reason": "offline"}
-        which = query(request, "SELECT quorum_api.new_draft(%s,%s)", question)
+        which = query(
+            request,
+            "SELECT quorum_api.new_draft(%s,%s,%s)",
+            question,
+            policy["version"],
+        )
         return read(which, request) if which else FALLBACK
 
     @app.get("/drafts/{which}")
@@ -121,6 +142,11 @@ def install_drafts(app):
     @app.post("/drafts/{which}/step")
     def step(which: UUID, body: Step, request: Request):
         authenticated(request, "researcher")
+        policy = settings(request)
+        route = policy["active"]
+        if not route or not route["available"]:
+            return FALLBACK
+        inside = route["service"] == "inside"
         reply = None
         if body.confirm:
             current = read(which, request)
@@ -134,16 +160,22 @@ def install_drafts(app):
             reply = "Confirm these filters"
         elif body.reply is not None:
             reply = normalize(body.reply)
-            problem = risk(reply, reply=True)
-            if not problem and unknown(reply):
+            if not reply or "\0" in reply:
+                return FALLBACK
+            problem = None if inside else risk(reply, reply=True)
+            if not inside and not problem and unknown(reply):
                 current = read(which, request)
                 if current["state"] == "needs_answer":
-                    proposed = suggestion(reply)
+                    proposed = alternative(reply, True)
                     current.update(
-                        prompt=f"Did you mean {proposed[0]}?"
+                        prompt=(
+                            "Did you mean this shorter reply? Check what was removed."
+                            if proposed[1]
+                            else "Did you mean this reply?"
+                        )
                         if proposed
                         else "Please rephrase your reply using group criteria. Nothing was sent.",
-                        choices=[proposed[1]] if proposed else [],
+                        choices=[proposed[0]] if proposed else [],
                         unrecognized=list(unknown_spans(reply)),
                     )
                 return current
@@ -164,12 +196,23 @@ def install_drafts(app):
         )
         if not row or not row["pending"]:
             return read(which, request)
+        if row["policy_version"] != policy["version"]:
+            return FALLBACK
         seconds = float(row["seconds"]) - (time.monotonic() - before)
         if body.confirm:
             row["data"]["question"] = row["data"]["question"].rsplit("\n", 1)[0]
             state, cost = planner.confirm(row["data"])
         else:
-            state, cost = asyncio.run(planner.advance(row["data"], seconds))
+            state, cost = asyncio.run(
+                planner.advance(
+                    row["data"],
+                    seconds,
+                    service=resolve(route),
+                    dispatch=Dispatch(
+                        request, which, row["revision"], policy["version"], route
+                    ).send,
+                )
+            )
         row = query(
             request,
             "SELECT quorum_api.finish_draft(%s,%s,%s,%s,%s,%s)",

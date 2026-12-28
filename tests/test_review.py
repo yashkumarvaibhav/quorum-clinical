@@ -107,17 +107,15 @@ def test_corpus_and_every_changed_answer():
         "Count men with gout in flat 8",
     ],
 )
-def test_closed_outbound(monkeypatch, text):
+def test_closed_outbound(text):
     async def fail(*args):
         pytest.fail("Unexpected provider request")
 
-    monkeypatch.setattr(p, "send", fail)
-    monkeypatch.setattr(p, "configured", lambda *_: 0)
     for q in [text, "Count people with high glucose\n" + text]:
         data = {"question": q, "steps": []}
         with pytest.raises(ValueError):
             p.payload(p.SERVICES[0], data)
-        assert asyncio.run(p.advance(data, 12)) == ("gave_up", 0)
+        assert asyncio.run(p.advance(data, 12, dispatch=fail)) == ("gave_up", 0)
 
 
 def test_local_correction_and_no_history_in_request():
@@ -150,7 +148,7 @@ def test_unavailable_operation_beats_a_plausible_plan(q):
 
 
 @pytest.mark.parametrize("phrase", ["currently", "still", "right now"])
-def test_current_requires_a_single_explicit_choice(monkeypatch, phrase):
+def test_current_requires_a_single_explicit_choice(phrase):
     calls = []
 
     async def fake(service, body):
@@ -169,12 +167,15 @@ def test_current_requires_a_single_explicit_choice(monkeypatch, phrase):
             ],
         }
 
-    monkeypatch.setattr(p, "send", fake)
-    monkeypatch.setattr(p, "configured", lambda *_: 0)
     d = {"question": f"How many people are {phrase} taking aspirin?", "steps": []}
-    assert asyncio.run(p.advance(d, 10)) == ("needs_answer", 0) and not calls
+    assert (
+        asyncio.run(p.advance(d, 10, dispatch=fake)) == ("needs_answer", 0)
+        and not calls
+    )
     d["question"] += "\n" + d["choices"][0]
-    assert asyncio.run(p.advance(d, 10))[0] == "ready" and len(calls) == 1
+    assert (
+        asyncio.run(p.advance(d, 10, dispatch=fake))[0] == "ready" and len(calls) == 1
+    )
     assert "Any recorded prescription" in str(d["hints"])
 
 

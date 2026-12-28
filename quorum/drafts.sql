@@ -33,18 +33,27 @@ CREATE TABLE IF NOT EXISTS quorum_private.ai_spend (
     PRIMARY KEY(draft,revision)
 );
 
-CREATE OR REPLACE FUNCTION quorum_api.new_draft(token bytea,question text) RETURNS uuid
+ALTER TABLE quorum_private.drafts ADD COLUMN IF NOT EXISTS created timestamptz;
+ALTER TABLE quorum_private.drafts ADD COLUMN IF NOT EXISTS expires timestamptz;
+ALTER TABLE quorum_private.drafts ADD COLUMN IF NOT EXISTS policy_version bigint;
+-- Old drafts cannot demonstrate a matching approval. Retain only quota metadata.
+UPDATE quorum_private.drafts SET used=true,data='{}',pending=false WHERE policy_version IS NULL AND NOT used;
+DROP FUNCTION IF EXISTS quorum_api.new_draft(bytea,text);
+CREATE OR REPLACE FUNCTION quorum_api.new_draft(token bytea,question text,v bigint) RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 DECLARE a quorum_private.accounts := quorum_private.authorize(token,'researcher');
-    result uuid;
+    result uuid; hours int; born timestamptz:=clock_timestamp();
     trial boolean := a.demo AND EXISTS(SELECT FROM quorum_private.evaluations WHERE token_digest=token);
 BEGIN
+    SELECT draft_hours INTO hours FROM quorum_private.ai_policy WHERE hospital=a.hospital AND demo=a.demo
+      AND chosen IS NOT NULL AND version=v FOR SHARE;
+    IF NOT FOUND THEN RETURN NULL; END IF;
     PERFORM pg_advisory_xact_lock(hashtext(a.id::text));
     IF (SELECT count(*) FROM quorum_private.drafts WHERE owner=a.id AND evaluation=trial
         AND started=(clock_timestamp() AT TIME ZONE 'UTC')::date) >= (CASE WHEN trial THEN 160 ELSE 30 END) THEN RETURN NULL; END IF;
-    INSERT INTO quorum_private.drafts(hospital,owner,state,data,deadline,demo_session,evaluation)
+    INSERT INTO quorum_private.drafts(hospital,owner,state,data,deadline,demo_session,evaluation,created,expires,policy_version)
     VALUES(a.hospital,a.id,'thinking',jsonb_build_object('question',question,'steps','[]'::jsonb),
-           clock_timestamp()+interval '20 seconds',CASE WHEN a.demo THEN token END,trial) RETURNING id INTO result;
+           clock_timestamp()+interval '20 seconds',CASE WHEN a.demo THEN token END,trial,born,born+make_interval(hours=>hours),v) RETURNING id INTO result;
     RETURN result;
 END $$;
 
@@ -54,14 +63,15 @@ DECLARE a quorum_private.accounts := quorum_private.authorize(token,'researcher'
     d quorum_private.drafts;
 BEGIN
     SELECT * INTO d FROM quorum_private.drafts WHERE id=which AND hospital=a.hospital
-        AND owner=a.id AND (NOT a.demo OR demo_session=token) AND NOT used FOR UPDATE;
+        AND owner=a.id AND (NOT a.demo OR demo_session=token) AND NOT used AND expires>clock_timestamp()
+        AND policy_version=(SELECT version FROM quorum_private.ai_policy WHERE hospital=a.hospital AND demo=a.demo AND chosen IS NOT NULL) FOR UPDATE;
     IF NOT FOUND THEN RETURN NULL; END IF;
     IF d.state='thinking' AND d.deadline<=clock_timestamp() THEN
         UPDATE quorum_private.drafts SET state='gave_up',pending=false,revision=revision+1,
           data=data - ARRAY['feedback','topics','choices','prompt','trace']
           WHERE id=which RETURNING * INTO d;
     END IF;
-    RETURN jsonb_build_object('state',d.state,'revision',d.revision,'pending',d.pending,
+    RETURN jsonb_build_object('policy_version',d.policy_version,'state',d.state,'revision',d.revision,'pending',d.pending,
         'data',d.data,'seconds',extract(epoch FROM d.deadline-clock_timestamp()));
 END $$;
 
@@ -69,7 +79,7 @@ END $$;
 CREATE OR REPLACE FUNCTION quorum_api.claim_draft(token bytea,which uuid,expected int,reply text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 DECLARE current_draft jsonb := quorum_api.draft(token,which);
-    today date;
+    today date; reserve int:=6000;
     -- Include the owner's four cents of pre-launch provider tests.
     trial_micros constant int := 40000;
     trial_day constant date := date '2026-12-27'; -- UTC
@@ -80,10 +90,13 @@ BEGIN
         THEN RETURN NULL; END IF;
     PERFORM pg_advisory_xact_lock(hashtext('quorum.ai_spend'));
     today := (clock_timestamp() AT TIME ZONE 'UTC')::date;
-    IF reply='' OR (SELECT coalesce(sum(micros),0)+trial_micros+6000>5000000 OR
+    IF EXISTS(SELECT FROM quorum_private.drafts d JOIN quorum_private.ai_policy p
+        ON p.hospital=d.hospital AND p.demo=(d.demo_session IS NOT NULL)
+        WHERE d.id=which AND p.version=d.policy_version AND p.chosen='inside') THEN reserve:=0; END IF;
+    IF reply='' OR (reserve>0 AND (SELECT coalesce(sum(micros),0)+trial_micros+6000>5000000 OR
         coalesce(sum(micros) FILTER(WHERE charged=today),0)+6000
             + CASE WHEN today=trial_day THEN trial_micros ELSE 0 END >1000000
-        FROM quorum_private.ai_spend) THEN
+        FROM quorum_private.ai_spend)) THEN
         UPDATE quorum_private.drafts SET state='gave_up',revision=revision+1,
             data=data - ARRAY['feedback','topics','choices','prompt','trace'] WHERE id=which;
         RETURN NULL;
@@ -93,7 +106,7 @@ BEGIN
         data=CASE WHEN reply IS NULL THEN data ELSE
             (data-'prompt') || jsonb_build_object('question',data->>'question'||E'\n'||reply) END
         WHERE id=which;
-    INSERT INTO quorum_private.ai_spend VALUES(which,expected+1,today,6000);
+    INSERT INTO quorum_private.ai_spend VALUES(which,expected+1,today,reserve);
     RETURN quorum_api.draft(token,which);
 END $$;
 
@@ -124,7 +137,7 @@ BEGIN
     UPDATE quorum_private.drafts SET used=true,data='{}'::jsonb
         WHERE id=which AND hospital=a.hospital AND owner=a.id AND (NOT a.demo OR demo_session=token) AND state='ready'
           AND data->>'compiled'='2' AND data->'plan'=submitted AND NOT pending
-          AND NOT used AND NOT evaluation;
+          AND NOT used AND expires>clock_timestamp() AND NOT evaluation;
     RETURN FOUND;
 END $$;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA quorum_api FROM PUBLIC;

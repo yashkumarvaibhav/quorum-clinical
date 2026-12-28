@@ -63,7 +63,7 @@ def test_unknown_names_are_local():
                     planner.payload(planner.SERVICES[0], {"question": prefix + name})
 
 
-def test_source_map_connects_original_decade_and_alias(monkeypatch):
+def test_source_map_connects_original_decade_and_alias():
     q = "How many ladies were in their fifties at first stroke?"
 
     async def fake(*_):
@@ -79,10 +79,8 @@ def test_source_map_connects_original_decade_and_alias(monkeypatch):
             },
         )
 
-    monkeypatch.setattr(planner, "configured", lambda *_: 0)
-    monkeypatch.setattr(planner, "send", fake)
     d = {"question": q, "steps": []}
-    assert asyncio.run(planner.advance(d, 10))[0] == "ready"
+    assert asyncio.run(planner.advance(d, 10, dispatch=fake))[0] == "ready"
     assert d["question"] == q
     for key, want in (
         ("min_age", "in their fifties"),

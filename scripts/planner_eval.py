@@ -7,6 +7,7 @@ import os
 import time
 from dataclasses import dataclass
 from decimal import Decimal
+from pathlib import Path
 from uuid import UUID
 
 import httpx
@@ -163,6 +164,15 @@ def spent():
         ).fetchone()[0]
 
 
+def independent():
+    rows = Path(__file__).resolve().parents[1] / "tests" / "ai_language.jsonl"
+    return [
+        Case(item["question"], item["expected"])
+        for line in rows.read_text().splitlines()
+        if (item := json.loads(line))
+    ]
+
+
 async def evaluate(client, case, ceiling=None):
     draft = (
         (await client.post("/drafts", json={"question": case.question}))
@@ -172,6 +182,13 @@ async def evaluate(client, case, ceiling=None):
     if isinstance(case.expected, str):
         return draft.get("reason") == case.expected and "id" not in draft, draft.get(
             "reason", "unexpected draft"
+        )
+    corrected = draft.get("correction")
+    if corrected and not case.reply:
+        draft = (
+            (await client.post("/drafts", json={"question": corrected}))
+            .raise_for_status()
+            .json()
         )
     asked = False
     for _ in range(6):
@@ -240,8 +257,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--live", action="store_true", required=True)
     parser.add_argument("--hospital", type=UUID, default=UUID(int=0))
-    parser.add_argument("--provider", choices=["openai", "muse", "groq"])
+    parser.add_argument(
+        "--provider",
+        choices=["openai"],
+        help="Only the fixed demo destination is approved",
+    )
     size = parser.add_mutually_exclusive_group()
+    size.add_argument(
+        "--independent",
+        action="store_true",
+        help="Replay the 97 synthetic questions from the hospital AI report",
+    )
     size.add_argument("--styles", action="store_true", help="All 120 direct questions")
     size.add_argument("--eighty", action="store_true", help="Both fixed sets of 40")
     parser.add_argument(
@@ -259,7 +285,7 @@ def main():
         help="Stop before a step would exceed this cumulative local ledger total",
     )
     args = parser.parse_args()
-    cases = CASES
+    cases = independent() if args.independent else CASES
     planner.EFFORT = args.effort
     if args.eighty or args.styles:
         from scripts.planner_forty import CASES as original
@@ -274,11 +300,8 @@ def main():
         from scripts.planner_forty import CASES as cases
     if os.getenv("DATABASE_URL") or os.getenv("QUORUM_API_DATABASE_URL"):
         parser.error("Use a loaded local synthetic installation.")
-    for name, service in zip(("openai", "muse", "groq"), planner.SERVICES, strict=True):
-        if args.provider and args.provider != name:
-            os.environ.pop(service.key, None)
-    if planner.configured() is None:
-        parser.error("Set a provider key in the environment.")
+    if not os.getenv(planner.SERVICES[0].key, "").strip():
+        parser.error("Set the server key for the approved demo service.")
     print("Live calls use the evaluation quota and shared spending limits.")
     try:
         provision(args.hospital)

@@ -85,8 +85,7 @@ def test_unknown_conflicting_clipped_or_nonrepresentable(lab, value, unit, claim
     assert "plan" not in d
 
 
-def test_unit_followup_is_bound_locally(monkeypatch):
-    monkeypatch.setattr(planner, "configured", lambda *_: 0)
+def test_unit_followup_is_bound_locally():
     d = {"question": "Count patients with height above 6", "steps": []}
     e = {"lab": "height", "op": ">", "value": 6, "words": "height above 6"}
     assert planner.interpret(d, response(e)) == "needs_answer"

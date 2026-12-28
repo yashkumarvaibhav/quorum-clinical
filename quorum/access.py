@@ -19,7 +19,14 @@ COMMON = (
     "positions(bytea,bigint,bigint,integer)",
     "ask(bytea,jsonb)",
     "logbook(bytea,boolean,bigint)",
-    "new_draft(bytea,text)",
+    "new_draft(bytea,text,bigint)",
+    "ai_status(bytea)",
+    "ai_clean()",
+    "ai_history(bytea,bigint)",
+    "ai_open(bytea,bigint)",
+    "ai_record(bytea,uuid,integer,bigint,text,text,text,text)",
+    "ai_dispatch(bytea,bigint)",
+    "ai_outcome(bytea,bigint,text)",
     "draft(bytea,uuid)",
     "claim_draft(bytea,uuid,integer,text)",
     "finish_draft(bytea,uuid,integer,text,jsonb,integer)",
@@ -28,6 +35,7 @@ COMMON = (
 GRANTS = {
     "reader": COMMON
     + (
+        "ai_change(bytea,bigint,text,text,text,text,integer,integer)",
         "invite(bytea,text,text,bytea)",
         "block(bytea,text,boolean)",
         "change_role(bytea,text,text)",
@@ -57,6 +65,22 @@ def grant_reader(db, site):
         raise ValueError("load the hospital first")
     # Existing installations can add planning without replaying a publication.
     db.execute(Path(__file__).with_name("drafts.sql").read_text())
+    db.execute(Path(__file__).with_name("ai.sql").read_text())
+    db.execute(
+        "INSERT INTO quorum_private.ai_policy(hospital,demo) VALUES (%s,false) ON CONFLICT DO NOTHING",
+        (site,),
+    )
+    if not os.getenv("DATABASE_URL"):
+        from .planner import SERVICES
+
+        db.execute(
+            "INSERT INTO quorum_private.ai_policy(hospital,demo,chosen) VALUES (%s,true,'openai') ON CONFLICT DO NOTHING",
+            (site,),
+        )
+        db.execute(
+            "INSERT INTO quorum_private.ai_connections VALUES (%s,true,'openai',%s,%s) ON CONFLICT DO NOTHING",
+            (site, SERVICES[0].url, SERVICES[0].model),
+        )
     for mode, grants in GRANTS.items():
         # Demo login exists only in the local synthetic installation.
         if mode == "demo" and os.getenv("DATABASE_URL"):

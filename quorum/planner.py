@@ -3,7 +3,6 @@
 import asyncio
 import itertools
 import json
-import os
 import re
 from dataclasses import dataclass
 from decimal import Decimal
@@ -98,17 +97,6 @@ MAX_OUTPUT = 1200
 EFFORT = "low"
 
 
-def configured(start=0):
-    return next(
-        (
-            i
-            for i, s in enumerate(SERVICES)
-            if i >= start and os.getenv(s.key, "").strip()
-        ),
-        None,
-    )
-
-
 CURRENT = re.compile(
     r"\b(?:currently|still|right now|at present|aktuell|actualmente|atualmente|actuellement|abhi)\b",
     re.IGNORECASE,
@@ -116,9 +104,11 @@ CURRENT = re.compile(
 
 
 def payload(service, data):
-    question = outbound(data["question"])
-    for i, line in enumerate(question.split("\n")):
-        require(screen(line, reply=i > 0) == line)
+    question = data["question"]
+    if service in SERVICES:
+        question = outbound(question)
+        for i, line in enumerate(question.split("\n")):
+            require(bool(line) and screen(line, reply=i > 0) == line)
     if "active" in data.get("topics", []):
         lines = question.split("\n")
         i = data["topics"].index("active") + 1
@@ -169,23 +159,10 @@ def payload(service, data):
         body["messages"][0]["content"] += "\nSchema: " + json.dumps(
             SCHEMA, separators=(",", ":")
         )
+    if service not in SERVICES:
+        body["max_tokens"] = body.pop("max_completion_tokens")
+        body.pop("response_format")
     return body
-
-
-async def send(service, body):
-    headers = {"Authorization": "Bearer " + os.environ[service.key].strip()}
-    async with (
-        httpx.AsyncClient(trust_env=False, timeout=None) as client,
-        client.stream(
-            "POST", service.url + "/chat/completions", headers=headers, json=body
-        ) as response,
-    ):
-        response.raise_for_status()
-        content = bytearray()
-        async for chunk in response.aiter_bytes():
-            content.extend(chunk)
-            require(len(content) <= 65536)
-        return parse_json(content)
 
 
 def charge(service, result):
@@ -743,15 +720,18 @@ def interpret(data, content):
     return check(data, reply["plan"])
 
 
-async def advance(data, seconds):
+async def advance(data, seconds, *, service=SERVICES[0], dispatch=None):
+    if service is None:
+        return "gave_up", 0
+    inside = service not in SERVICES
     original = data["question"]
     for i, line in enumerate(original.split("\n")):
-        if not line or screen(line, reply=i > 0) != line:
+        if not line or (not inside and screen(line, reply=i > 0) != line):
             return "gave_up", 0
     source = render(original)
     data["question"] = source.text
     try:
-        state, cost = await _advance(data, seconds)
+        state, cost = await _advance(data, seconds, service, dispatch, inside)
         if source.text != original:
             if (
                 state == "ready"
@@ -774,15 +754,13 @@ async def advance(data, seconds):
         data["question"] = original
 
 
-async def _advance(data, seconds):
-    index = configured(data.get("provider", 0))
-    if index is None or seconds <= 0:
+async def _advance(data, seconds, service, dispatch, inside):
+    if seconds <= 0:
         return "gave_up", 0
-    service = SERVICES[index]
-    cost = RESERVE
+    cost = 0 if inside else RESERVE
     # Validate the outbound fields again when resuming a stored draft.
     for i, line in enumerate(data["question"].split("\n")):
-        if not line or screen(line, reply=i > 0) != line:
+        if not line or (not inside and screen(line, reply=i > 0) != line):
             return "gave_up", 0
     if any(row not in REVIEWED for row in data.get("matches", [])):
         return "gave_up", 0
@@ -835,6 +813,8 @@ async def _advance(data, seconds):
         ):
             return decline(data, "overlap"), 0
     data["called_lines"] = len(question.splitlines())
+    if dispatch is None:
+        return "gave_up", 0
     body = payload(service, data)
     # Cap serialized input well below the reservation, allowing for chat framing.
     if (
@@ -843,9 +823,9 @@ async def _advance(data, seconds):
     ):
         return "gave_up", 0
     try:
-        async with asyncio.timeout(min(13 if index == 1 else 12, seconds)):
-            response = await send(service, body)
-        cost = charge(service, response)
+        async with asyncio.timeout(min(13 if service == SERVICES[1] else 12, seconds)):
+            response = await dispatch(service, body)
+        cost = 0 if inside else charge(service, response)
         state = interpret(data, response["choices"][0]["message"]["content"])
 
         return state, cost

@@ -1,0 +1,97 @@
+{"question":"How many patients have epilepsy and have been prescribed atorvastatin?","language":"English","expected":{"all":[{"diagnosis":"84757009"},{"drug":"atorvastatin"}]}}
+{"question":"How many patients have diabetes but have never been prescribed atorvastatin?","language":"English","expected":{"all":[{"diagnosis":"44054006"},{"drug":"atorvastatin","exclude":true}]}}
+{"question":"How many patients have prediabetes or epilepsy?","language":"English","expected":{"any":[{"diagnosis":"15777000"},{"diagnosis":"84757009"}]}}
+{"question":"¿Cuántos pacientes han recibido una receta tanto de insulina como de amoxicilina, en cualquier fecha?","language":"Spanish","expected":{"all":[{"drug":"amoxicillin"},{"drug":"insulin"}]}}
+{"question":"How many male patients have a lab HbA1c result below 9%?","language":"English","expected":{"all":[{"lab":"4548-4","op":"<","value":"9","unit":"%"}],"sex":"M"}}
+{"question":"How many patients have a latest LDL cholesterol result of at least 112 mg/dL?","language":"English","expected":{"all":[{"lab":"18262-6","op":">=","value":"112","unit":"mg/dL","latest":true}]}}
+{"question":"How many patients were under 70 years old at their first gout diagnosis?","language":"English","expected":{"anchor":{"diagnosis":"90560007"},"max_age":69}}
+{"question":"How many patients were prescribed atorvastatin before their first hypertension diagnosis?","language":"English","expected":{"anchor":{"diagnosis":"59621000"},"all":[{"drug":"atorvastatin","when":"before"}]}}
+{"question":"Combien de patients ont eu une glycémie supérieure ou égale à 120 mg/dL dans les 7 jours suivant strictement leur première prescription de prednisone ?","language":"French","expected":{"anchor":{"drug":"prednisone"},"all":[{"lab":"2339-0","op":">=","value":"1.2E+2","unit":"mg/dL","when":"after","within_days":7}]}}
+{"question":"How many patients have had at least 2 prescriptions of amoxicillin?","language":"English","expected":{"all":[{"drug":"amoxicillin","min_count":2}]}}
+{"question":"How many male patients were 66 or older when they first received an aspirin prescription?","language":"English","expected":{"anchor":{"drug":"aspirin"},"min_age":66,"sex":"M"}}
+{"question":"How many female patients have been diagnosed with gout?","language":"English","expected":{"all":[{"diagnosis":"90560007"}],"sex":"F"}}
+{"question":"How many patients have asthma and have been prescribed insulin?","language":"English","expected":{"all":[{"diagnosis":"195967001"},{"drug":"insulin"}]}}
+{"question":"Wie viele Patienten hatten einen Schlaganfall, aber nie ein Aspirin verschrieben bekommen?","language":"German","expected":{"all":[{"diagnosis":"230690007"},{"drug":"aspirin","exclude":true}]}}
+{"question":"How many patients have asthma or diabetes?","language":"English","expected":{"any":[{"diagnosis":"195967001"},{"diagnosis":"44054006"}]}}
+{"question":"How many patients have been prescribed both atorvastatin and aspirin, on any dates?","language":"English","expected":{"all":[{"drug":"aspirin"},{"drug":"atorvastatin"}]}}
+{"question":"How many female patients have a lab HbA1c > 7 %?","language":"English","expected":{"all":[{"lab":"4548-4","op":">","value":"7","unit":"%"}],"sex":"F"}}
+{"question":"How many patients have a latest HbA1c > 6 %?","language":"English","expected":{"all":[{"lab":"4548-4","op":">","value":"6","unit":"%","latest":true}]}}
+{"question":"Quantos pacientes tinham menos de 51 anos quando receberam o primeiro diagnóstico de epilepsia?","language":"Portuguese","expected":{"anchor":{"diagnosis":"84757009"},"max_age":50}}
+{"question":"How many patients were prescribed aspirin before their first gout diagnosis?","language":"English","expected":{"anchor":{"diagnosis":"90560007"},"all":[{"drug":"aspirin","when":"before"}]}}
+{"question":"How many patients had an HbA1c greater than 6% within 30 days strictly after their first aspirin prescription?","language":"English","expected":{"anchor":{"drug":"aspirin"},"all":[{"lab":"4548-4","op":">","value":"6","unit":"%","when":"after","within_days":30}]}}
+{"question":"How many patients had at least 2 prescriptions of albuterol?","language":"English","expected":{"all":[{"drug":"albuterol","min_count":2}]}}
+{"question":"How many female patients were age 58 or older at their first amoxicillin prescription?","language":"English","expected":{"anchor":{"drug":"amoxicillin"},"min_age":58,"sex":"F"}}
+{"question":"Gout ka diagnosis hui mahila mareezon ki sankhya kitni hai?","language":"Hindi in Latin letters","expected":{"all":[{"diagnosis":"90560007"}],"sex":"F"}}
+{"question":"How many patients had a stroke and were prescribed prednisone?","language":"English","expected":{"all":[{"diagnosis":"230690007"},{"drug":"prednisone"}]}}
+{"question":"How many patients had hypertension but were never prescribed aspirin?","language":"English","expected":{"all":[{"diagnosis":"59621000"},{"drug":"aspirin","exclude":true}]}}
+{"question":"How many patients had diabetes or gout?","language":"English","expected":{"any":[{"diagnosis":"44054006"},{"diagnosis":"90560007"}]}}
+{"question":"How many patients were prescribed both prednisone and lisinopril, on any dates?","language":"English","expected":{"all":[{"drug":"lisinopril"},{"drug":"prednisone"}]}}
+{"question":"¿Cuántos pacientes varones tuvieron una glucosa de laboratorio de ≤ 120 mg/dL?","language":"Spanish","expected":{"all":[{"lab":"2339-0","op":"<=","value":"1.2E+2","unit":"mg/dL"}],"sex":"M"}}
+{"question":"How many patients have a latest BMI greater than 30?","language":"English","expected":{"all":[{"lab":"39156-5","op":">","value":"3E+1","unit":"kg/m2","latest":true}]}}
+{"question":"How many patients were under 70 when they were first diagnosed with a stroke?","language":"English","expected":{"anchor":{"diagnosis":"230690007"},"max_age":69}}
+{"question":"How many patients were prescribed aspirin before their first epilepsy diagnosis?","language":"English","expected":{"anchor":{"diagnosis":"84757009"},"all":[{"drug":"aspirin","when":"before"}]}}
+{"question":"How many patients had an HbA1c greater than 9% within 90 days strictly after their first metformin prescription?","language":"English","expected":{"anchor":{"drug":"metformin"},"all":[{"lab":"4548-4","op":">","value":"9","unit":"%","when":"after","within_days":90}]}}
+{"question":"Combien de patients ont reçu au moins deux prescriptions de prednisone ?","language":"French","expected":{"all":[{"drug":"prednisone","min_count":2}]}}
+{"question":"How many male patients were 70 or older when they first received a lisinopril prescription?","language":"English","expected":{"anchor":{"drug":"lisinopril"},"min_age":70,"sex":"M"}}
+{"question":"How many female patients have been diagnosed with asthma?","language":"English","expected":{"all":[{"diagnosis":"195967001"}],"sex":"F"}}
+{"question":"How many patients have anemia and have been prescribed aspirin?","language":"English","expected":{"all":[{"diagnosis":"271737000"},{"drug":"aspirin"}]}}
+{"question":"How many patients have hypertension but have never been prescribed lisinopril?","language":"English","expected":{"all":[{"diagnosis":"59621000"},{"drug":"lisinopril","exclude":true}]}}
+{"question":"Wie viele Patienten haben Epilepsie oder Diabetes?","language":"German","expected":{"any":[{"diagnosis":"44054006"},{"diagnosis":"84757009"}]}}
+{"question":"How many patients were prescribed both aspirin and amoxicillin, on any dates?","language":"English","expected":{"all":[{"drug":"amoxicillin"},{"drug":"aspirin"}]}}
+{"question":"How many male patients had a lab glucose below 122 mg/dL?","language":"English","expected":{"all":[{"lab":"2339-0","op":"<","value":"122","unit":"mg/dL"}],"sex":"M"}}
+{"question":"How many patients have a latest HbA1c of 6% or lower?","language":"English","expected":{"all":[{"lab":"4548-4","op":"<=","value":"6","unit":"%","latest":true}]}}
+{"question":"How many patients were under 66 years old at their first anemia diagnosis?","language":"English","expected":{"anchor":{"diagnosis":"271737000"},"max_age":65}}
+{"question":"Quantos pacientes receberam metformina antes do primeiro diagnóstico de gota?","language":"Portuguese","expected":{"anchor":{"diagnosis":"90560007"},"all":[{"drug":"metformin","when":"before"}]}}
+{"question":"How many patients had hemoglobin of at least 12 g/dL within 30 days strictly after their first insulin prescription?","language":"English","expected":{"anchor":{"drug":"insulin"},"all":[{"lab":"718-7","op":">=","value":"12","unit":"g/dL","when":"after","within_days":30}]}}
+{"question":"How many patients had at least 2 insulin prescriptions?","language":"English","expected":{"all":[{"drug":"insulin","min_count":2}]}}
+{"question":"How many female patients were 70 or older when albuterol was first prescribed?","language":"English","expected":{"anchor":{"drug":"albuterol"},"min_age":70,"sex":"F"}}
+{"question":"How many female patients were diagnosed with epilepsy?","language":"English","expected":{"all":[{"diagnosis":"84757009"}],"sex":"F"}}
+{"question":"Mirgi ka diagnosis hua ho aur albuterol prescribe kiya gaya ho, aise kitne mareez hain?","language":"Hindi in Latin letters","expected":{"all":[{"diagnosis":"84757009"},{"drug":"albuterol"}]}}
+{"question":"How many patients have asthma but were never prescribed prednisone?","language":"English","expected":{"all":[{"diagnosis":"195967001"},{"drug":"prednisone","exclude":true}]}}
+{"question":"How many patients have diabetes or gout?","language":"English","expected":{"any":[{"diagnosis":"44054006"},{"diagnosis":"90560007"}]}}
+{"question":"How many patients were prescribed both insulin and metformin, on any dates?","language":"English","expected":{"all":[{"drug":"insulin"},{"drug":"metformin"}]}}
+{"question":"How many male patients have a lab LDL cholesterol result greater than 111 mg/dL?","language":"English","expected":{"all":[{"lab":"18262-6","op":">","value":"111","unit":"mg/dL"}],"sex":"M"}}
+{"question":"Combien de patients ont une glycémie la plus récente inférieure à 121 mg/dL ?","language":"Spanish","expected":{"all":[{"lab":"2339-0","op":"<","value":"121","unit":"mg/dL","latest":true}]}}
+{"question":"How many patients were under 35 years old at their first diabetes diagnosis?","language":"English","expected":{"anchor":{"diagnosis":"44054006"},"max_age":34}}
+{"question":"How many patients were prescribed insulin before their first prediabetes diagnosis?","language":"English","expected":{"anchor":{"diagnosis":"15777000"},"all":[{"drug":"insulin","when":"before"}]}}
+{"question":"How many patients had a glucose result greater than 119 mg/dL within 45 days strictly after their first metformin prescription?","language":"English","expected":{"anchor":{"drug":"metformin"},"all":[{"lab":"2339-0","op":">","value":"119","unit":"mg/dL","when":"after","within_days":45}]}}
+{"question":"How many patients have at least two prescriptions of lisinopril?","language":"English","expected":{"all":[{"drug":"lisinopril","min_count":2}]}}
+{"question":"Combien de patients de sexe masculin avaient 66 ans ou plus lors de leur première prescription d’atorvastatine ?","language":"French","expected":{"anchor":{"drug":"atorvastatin"},"min_age":66,"sex":"M"}}
+{"question":"How many male patients were diagnosed with epilepsy?","language":"English","expected":{"all":[{"diagnosis":"84757009"}],"sex":"M"}}
+{"question":"Could you count the patients who have diabetes and were prescribed prednisone?","language":"English","expected":{"all":[{"diagnosis":"44054006"},{"drug":"prednisone"}]}}
+{"question":"How many patients had a stroke but were never prescribed lisinopril?","language":"English","expected":{"all":[{"diagnosis":"230690007"},{"drug":"lisinopril","exclude":true}]}}
+{"question":"How many patients have prediabetes or diabetes?","language":"English","expected":{"any":[{"diagnosis":"15777000"},{"diagnosis":"44054006"}]}}
+{"question":"Wie viele Patientinnen und Patienten bekamen irgendwann sowohl Lisinopril als auch Atorvastatin verschrieben?","language":"German","expected":{"all":[{"drug":"atorvastatin"},{"drug":"lisinopril"}]}}
+{"question":"How many male patients had a lab glucose result of at least 120 mg/dL?","language":"English","expected":{"all":[{"lab":"2339-0","op":">=","value":"1.2E+2","unit":"mg/dL"}],"sex":"M"}}
+{"question":"How many patients had a latest hemoglobin level of 12 g/dL or less?","language":"English","expected":{"all":[{"lab":"718-7","op":"<=","value":"12","unit":"g/dL","latest":true}]}}
+{"question":"How many patients were under 42 years old when they were first diagnosed with anemia?","language":"English","expected":{"anchor":{"diagnosis":"271737000"},"max_age":41}}
+{"question":"Quantos pacientes tiveram colesterol LDL abaixo de 109 mg/dL nos 60 dias estritamente posteriores à primeira prescrição de metformina?","language":"Portuguese","expected":{"anchor":{"drug":"metformin"},"all":[{"lab":"18262-6","op":"<","value":"109","unit":"mg/dL","when":"after","within_days":60}]}}
+{"question":"How many patients had at least 2 prescriptions of prednisone?","language":"English","expected":{"all":[{"drug":"prednisone","min_count":2}]}}
+{"question":"How many male patients were age 70 or older when they first received a lisinopril prescription?","language":"English","expected":{"anchor":{"drug":"lisinopril"},"min_age":70,"sex":"M"}}
+{"question":"How many male patients were diagnosed with gout?","language":"English","expected":{"all":[{"diagnosis":"90560007"}],"sex":"M"}}
+{"question":"How many patients had diabetes and were prescribed aspirin?","language":"English","expected":{"all":[{"diagnosis":"44054006"},{"drug":"aspirin"}]}}
+{"question":"एपिलेप्सी wale kitne patients ko kabhi bhi metformin prescribe nahi ki gayi?","language":"Hindi in Latin letters","expected":{"all":[{"diagnosis":"84757009"},{"drug":"metformin","exclude":true}]}}
+{"question":"How many patients had anemia or diabetes?","language":"English","expected":{"any":[{"diagnosis":"271737000"},{"diagnosis":"44054006"}]}}
+{"question":"How many patients were prescribed both metformin and prednisone, on any dates?","language":"English","expected":{"all":[{"drug":"metformin"},{"drug":"prednisone"}]}}
+{"question":"How many female patients had a lab HbA1c >= 6 %?","language":"English","expected":{"all":[{"lab":"4548-4","op":">=","value":"6","unit":"%"}],"sex":"F"}}
+{"question":"How many patients had a latest glucose >= 121 mg/dL?","language":"English","expected":{"all":[{"lab":"2339-0","op":">=","value":"121","unit":"mg/dL","latest":true}]}}
+{"question":"¿Cuántos pacientes tenían menos de 58 años cuando recibieron su primer diagnóstico de prediabetes?","language":"Spanish","expected":{"anchor":{"diagnosis":"15777000"},"max_age":57}}
+{"question":"How many patients were prescribed atorvastatin before their first diabetes diagnosis?","language":"English","expected":{"anchor":{"diagnosis":"44054006"},"all":[{"drug":"atorvastatin","when":"before"}]}}
+{"question":"How many patients had a hemoglobin level > 12 g/dL within 30 days strictly after their first atorvastatin prescription?","language":"English","expected":{"anchor":{"drug":"atorvastatin"},"all":[{"lab":"718-7","op":">","value":"12","unit":"g/dL","when":"after","within_days":30}]}}
+{"question":"How many patients had at least 2 prescriptions of atorvastatin?","language":"English","expected":{"all":[{"drug":"atorvastatin","min_count":2}]}}
+{"question":"How many female patients were age 70 or older when they first received an albuterol prescription?","language":"English","expected":{"anchor":{"drug":"albuterol"},"min_age":70,"sex":"F"}}
+{"question":"Combien de patientes ont reçu un diagnostic de goutte ?","language":"French","expected":{"all":[{"diagnosis":"90560007"}],"sex":"F"}}
+{"question":"How many patients had hypertension and were prescribed aspirin?","language":"English","expected":{"all":[{"diagnosis":"59621000"},{"drug":"aspirin"}]}}
+{"question":"How many patients had asthma but were never prescribed insulin?","language":"English","expected":{"all":[{"diagnosis":"195967001"},{"drug":"insulin","exclude":true}]}}
+{"question":"How many patients had gout or prediabetes?","language":"English","expected":{"any":[{"diagnosis":"15777000"},{"diagnosis":"90560007"}]}}
+{"question":"Wie viele weibliche Patientinnen hatten einen Labor-BMI > 28?","language":"German","expected":{"all":[{"lab":"39156-5","op":">","value":"28","unit":"kg/m2"}],"sex":"F"}}
+{"question":"How many patients have a latest glucose level < 122 mg/dL?","language":"English","expected":{"all":[{"lab":"2339-0","op":"<","value":"122","unit":"mg/dL","latest":true}]}}
+{"question":"How many patients were under 70 when first diagnosed with diabetes?","language":"English","expected":{"anchor":{"diagnosis":"44054006"},"max_age":69}}
+{"question":"How many patients were prescribed albuterol before their first epilepsy diagnosis?","language":"English","expected":{"anchor":{"diagnosis":"84757009"},"all":[{"drug":"albuterol","when":"before"}]}}
+{"question":"How many patients had LDL cholesterol < 111 mg/dL within 90 days strictly after their first amoxicillin prescription?","language":"English","expected":{"anchor":{"drug":"amoxicillin"},"all":[{"lab":"18262-6","op":"<","value":"111","unit":"mg/dL","when":"after","within_days":90}]}}
+{"question":"Quantos pacientes receberam pelo menos 2 prescrições de metformina?","language":"Portuguese","expected":{"all":[{"drug":"metformin","min_count":2}]}}
+{"question":"How many female patients were 58 or older when first prescribed atorvastatin?","language":"English","expected":{"anchor":{"drug":"atorvastatin"},"min_age":58,"sex":"F"}}
+{"question":"How many male patients were diagnosed with prediabetes?","language":"English","expected":{"all":[{"diagnosis":"15777000"}],"sex":"M"}}
+{"question":"How many patients have diabetes and were prescribed lisinopril?","language":"English","expected":{"all":[{"diagnosis":"44054006"},{"drug":"lisinopril"}]}}
+{"question":"How many patients have hypertension but were never prescribed aspirin?","language":"English","expected":{"all":[{"diagnosis":"59621000"},{"drug":"aspirin","exclude":true}]}}
+{"question":"Diabetes ya gout wale kitne mareez hain?","language":"Hindi in Latin letters","expected":{"any":[{"diagnosis":"44054006"},{"diagnosis":"90560007"}]}}

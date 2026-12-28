@@ -60,6 +60,17 @@ def site(tmp_path_factory):
         with run(site) as port:
             admin = Client(port)
             admin.call("/login", {"email": "owner@example.test", "password": password})
+            officer = join(admin, "officer@example.test", "officer")
+            admin.call("/admin/ai", {"version": 0, "service": "openai"})
+            officer.call(
+                "/officer/ai",
+                {
+                    "version": 1,
+                    "service": "openai",
+                    "draft_hours": 24,
+                    "sent_hours": 168,
+                },
+            )
             yield site, admin
 
 
@@ -274,13 +285,14 @@ def test_budget(amount, days, user, fake):
             db.execute("DELETE FROM quorum_private.ai_spend WHERE draft=%s", (d["id"],))
 
 
-def test_deadline_interrupts_slow_service(monkeypatch):
+def test_deadline_interrupts_slow_service():
     async def slow(*args):
         await asyncio.sleep(10)
 
-    monkeypatch.setattr(planner, "send", slow)
     assert asyncio.run(
-        planner.advance({"question": "how many diabetics", "steps": []}, 0.01)
+        planner.advance(
+            {"question": "how many diabetics", "steps": []}, 0.01, dispatch=slow
+        )
     ) == ("gave_up", planner.RESERVE)
 
 
@@ -416,8 +428,8 @@ def test_muse_deadline_reaches_transport(monkeypatch):
     class Delivered(Exception):
         pass
 
-    def inspect_transport(**options):
-        assert options["timeout"] is None
+    async def inspect_transport(service, body):
+        assert service == planner.SERVICES[1]
         raise Delivered
 
     real = asyncio.timeout
@@ -427,12 +439,14 @@ def test_muse_deadline_reaches_transport(monkeypatch):
         return real(delay)
 
     monkeypatch.setattr(asyncio, "timeout", observe)
-    monkeypatch.setattr(httpx, "AsyncClient", inspect_transport)
     for left in (20, 4):
         with pytest.raises(Delivered):
             asyncio.run(
                 planner.advance(
-                    {"question": "Count patients with asthma", "steps": []}, left
+                    {"question": "Count patients with asthma", "steps": []},
+                    left,
+                    service=planner.SERVICES[1],
+                    dispatch=inspect_transport,
                 )
             )
     assert received == [13, 4]

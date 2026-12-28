@@ -25,6 +25,7 @@ from starlette.middleware.gzip import GZipMiddleware
 
 from .access import ask, provision, reader, reader_url
 from .accounts import Role, authenticated, first_admin, install, session
+from .ai import cleanup, install_ai
 from .catalog import entries, search
 from .drafts import install_drafts
 from .operations import install_manager
@@ -153,6 +154,7 @@ def application(site, url, port, demo=False):
     slots = BoundedSemaphore(8)
     install(app, url, site, demo)
     install_manager(app, demo)
+    install_ai(app, demo)
     install_drafts(app)
 
     @app.exception_handler(psycopg.errors.InsufficientPrivilege)
@@ -336,8 +338,15 @@ class Server:
         url = reader_url()
         if demo and os.getenv("DATABASE_URL"):
             raise ValueError("local demo only")
-        with reader(url, site, "demo" if demo else "reader"):
-            pass
+        connection = (url, site, "demo" if demo else "reader")
+        try:
+            cleanup(connection)
+        except psycopg.errors.UndefinedFunction:
+            if os.getenv("DATABASE_URL") or os.getenv("QUORUM_API_DATABASE_URL"):
+                raise
+            # A previously loaded, embedded hospital may predate AI policies.
+            provision(site)
+            cleanup(connection)
         self.socket = socket.create_server(("127.0.0.1", port))
         self.server_port = self.socket.getsockname()[1]
         self.app = application(site, url, self.server_port, demo)
@@ -355,7 +364,24 @@ class Server:
         )
 
     def serve_forever(self, poll_interval=None):
-        self.server.run(sockets=[self.socket])
+        from threading import Event, Thread
+
+        done = Event()
+
+        def sweep():
+            while not done.wait(60):
+                try:
+                    cleanup(self.app.state.connection)
+                except (psycopg.Error, OSError):
+                    pass  # stale last-success time remains visible
+
+        task = Thread(target=sweep, daemon=True)
+        task.start()
+        try:
+            self.server.run(sockets=[self.socket])
+        finally:
+            done.set()
+            task.join(5)
 
     def shutdown(self):
         self.server.should_exit = True
