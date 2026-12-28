@@ -492,18 +492,36 @@ def decline(data, topic=None):
     return "gave_up"
 
 
+LAB_TERMS = {row["term"] for row in REVIEWED if row["kind"] == "lab"}
+
+
 def selection_supported(question, raw):
     """Do not offer a weaker interpretation for one-click confirmation."""
     text = question.lower()
     rows = raw.get("all", []) + raw.get("any", [])
     first = set()
-    for match in MENTION.finditer(text):
-        term = NAMES[match[0]]
-        if re.search(
-            r"\b(?:first|earliest) (?:recorded |usable )?(?:(?:measurement|test|reading|result) (?:of |for )?)?$",
-            text[: match.start()],
-        ) and any(row["kind"] == "lab" and row["term"] == term for row in REVIEWED):
-            first.add(term)
+    mentions = list(MENTION.finditer(text))
+    for cue in re.finditer(r"\b(?:first|earliest)\b", logic(text)):
+        following = next((m for m in mentions if m.start() >= cue.end()), None)
+        if following and not re.search(
+            r"[,?]|\b(?:after|before|and|or|within)\b",
+            text[cue.end() : following.start()],
+        ):
+            term = NAMES[following[0]]
+            if term in LAB_TERMS:
+                first.add(term)
+        elif re.match(
+            r" (?:available |recorded |usable )?(?:measurement|result|reading|test)\b",
+            text[cue.end() :],
+        ):
+            prior = [
+                NAMES[m[0]]
+                for m in mentions
+                if m.end() < cue.start() and NAMES[m[0]] in LAB_TERMS
+            ]
+            if len(set(prior)) != 1:
+                return False
+            first.add(prior[-1])
     selected = set()
     for event in rows:
         if event.get("first"):
@@ -514,7 +532,15 @@ def selection_supported(question, raw):
     if first != selected:
         # Age at first measurement is a bare dated anchor.
         anchor = raw.get("anchor", {})
-        if not anchor.get("lab") or anchor.get("op"):
+        if (
+            not anchor.get("lab")
+            or anchor.get("op")
+            or not raw.keys() & {"min_age", "max_age"}
+        ):
+            return False
+        # A lifetime first occurrence cannot witness the value of a
+        # different result, especially after a prescription.
+        if any(e.get("lab") and e.get("op") for e in rows):
             return False
         try:
             if first != selected | {resolve("lab", anchor["lab"])["term"]}:

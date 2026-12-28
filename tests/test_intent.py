@@ -308,3 +308,37 @@ def test_separate_day_evidence():
     assert not select_plan(q, dict(event, distinct_days=False))
     assert not select_plan(q.replace("two", "more than two"), event)
     assert not select_plan(q.replace("two", "at most two"), event)
+
+
+@pytest.mark.parametrize(
+    "q",
+    [
+        "first available HbA1c above 6",
+        "first measured HbA1c above 6",
+        "HbA1c above 6 on first measurement",
+        "HbA1c above 6 on the second test",
+    ],
+)
+def test_ordinal_cannot_disappear(q):
+    assert screen(q)
+    assert not select_plan(q, {"lab": "HbA1c", "op": ">", "value": 6})
+
+
+def test_first_anchor_cannot_borrow_a_later_high():
+    q = "Count patients whose first HbA1c result after metformin was above 6"
+    weaker = {
+        "anchor": {"lab": "HbA1c", "words": "first HbA1c"},
+        "all": [
+            {"drug": "metformin", "when": "before", "words": "metformin"},
+            {"lab": "HbA1c", "op": ">", "value": 6, "words": q},
+        ],
+    }
+    data = {"question": q, "steps": []}
+    assert (
+        planner.interpret(
+            data,
+            json.dumps({"action": "plan", "topic": None, "intent": intent(weaker)}),
+        )
+        == "gave_up"
+    )
+    assert "pending_confirmation" not in data
