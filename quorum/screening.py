@@ -4,7 +4,7 @@ import re
 import unicodedata
 
 from .catalog import SPELLINGS, entries
-from .evidence import NAMES, REVIEWED
+from .evidence import BY_ID, NAMES, REVIEWED
 from .language import MENTION, UNRESOLVED_CLINICAL, WORDS, unknown
 from .phrases import INTRODUCTION, render
 from .quantities import UNIT
@@ -406,6 +406,18 @@ def risk(text, *, reply=False):
         "count distinct patients",
         original,
         flags=re.IGNORECASE,
+    )
+
+    # An illness can follow this verb. Never whitelist "from" generally.
+    # The rendered complement still needs full location and name checks.
+    def illness(match):
+        noun = MENTION.match(render(original[match.end() :]).text)
+        if noun and ("diagnosis", NAMES[noun[0].lower()]) in BY_ID:
+            return "have "
+        return match[0]
+
+    original = re.sub(
+        r"\bsuffer(?:ed|ing)? from (?=\w)", illness, original, flags=re.IGNORECASE
     )
     original = noun_slots(original)
     if AMBIGUOUS_PRODUCT.search(original) or LOCATION.search(original):

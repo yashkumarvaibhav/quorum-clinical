@@ -1215,7 +1215,7 @@ def relationships(text, plan, events, labels, matches):
     links = [text[a.end() : b.start()].strip() for a, b in itertools.pairwise(matches)]
     if (
         len(matches) == 2
-        and re.search(r"\b(?:then|followed by)\b", links[0])
+        and re.search(r"\b(?:then|followed by|(?<!or )later)\b", links[0])
         and not (
             plan.get("anchor")
             and labels[0]["term"] == NAMES[matches[0][0]]

@@ -28,6 +28,7 @@ count|cnt|count of
 who have|who've
 recorded|logged
 presented with|came in with
+have|suffer from|suffered from|suffering from
 count distinct patients|count each patient once|count each person once
 /min|beats per minute|bpm
 asthma|asma

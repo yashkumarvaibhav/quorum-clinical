@@ -11,6 +11,7 @@ from math import ceil
 import httpx
 
 from .evidence import (
+    BY_ID,
     MENTION,
     NAMES,
     REVIEWED,
@@ -303,13 +304,33 @@ def conflicts(question, raw):
     )[:8]
 
 
+SIGNAL = re.compile(r"\b(?:high|low|elevated|abnormal|normal)\b")
+
+
+def needs_cutoff(question):
+    """Only a directly attached, compatible lab comparison resolves a qualifier."""
+    text = question.lower()
+    for signal in SIGNAL.finditer(logic(text)):
+        lab = MENTION.match(text, signal.end() + 1)
+        if not lab or ("lab", NAMES[lab[0]]) not in BY_ID:
+            return True
+        direction = {
+            "high": r">=?|over|above|greater than|more than|at least",
+            "elevated": r">=?|over|above|greater than|more than|at least",
+            "low": r"<=?|under|below|less than|at most",
+        }.get(signal[0])
+        if not direction or not re.match(
+            rf"\s*,?\s*(?:{direction})\s*\d", text[lab.end() :]
+        ):
+            return True
+    return False
+
+
 def vague(text, raw):
     # A cutoff for a different measurement cannot resolve "high" here.
     if "any recorded result" in text.splitlines()[1:]:
         return False
-    for signal in re.finditer(
-        r"\b(?:high|low|elevated|abnormal|normal)\b", logic(text)
-    ):
+    for signal in SIGNAL.finditer(logic(text)):
         named = next(
             (m for m in MENTION.finditer(text) if m.start() >= signal.end()), None
         )
@@ -969,9 +990,7 @@ async def _advance(data, seconds, service, dispatch, inside):
             return clarify(data, "smoking"), 0
         if AGE_GROUP.search(question):
             return clarify(data, "age"), 0
-        if re.search(
-            r"\b(?:high|low|elevated|abnormal|normal)\b", logic(question.lower())
-        ):
+        if needs_cutoff(question):
             return clarify(data, "threshold"), 0
     if "active" in data.get("topics", []):
         i = data["topics"].index("active") + 1

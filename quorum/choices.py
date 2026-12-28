@@ -3,9 +3,9 @@
 import re
 
 from .catalog import ALTERNATIVES, SPOKEN
-from .evidence import MENTION
+from .evidence import BY_ID, MENTION, NAMES
 from .language import unknown_spans
-from .phrases import FORM
+from .phrases import FORM, render
 from .screening import screen
 
 STAGES = [f"chronic kidney disease stage {n}" for n in (1, 2, 3)]
@@ -95,9 +95,40 @@ def catalog_choice(question, reply=False):
     }
 
 
+POPULATION_AGE = re.compile(
+    r"(?:(?:how many|count|number of) )?(women|men|patients|people|individuals|males|females) "
+    r"(?:(?:aged?|who are) )?((?:over|under|older than|younger than|at least|at most) [1-9]\d?) "
+    r"(?:with|have|had|were diagnosed with|are diagnosed with|who have|who had) (.+?)[?.!]*",
+    re.IGNORECASE,
+)
+
+
+def age_choice(question):
+    """Offer a reference date, never infer today's age from a historical record."""
+    match = POPULATION_AGE.fullmatch(render(question).text)
+    if not match:
+        return None
+    group, age, phrase = match.groups()
+    term = NAMES.get(phrase.lower())
+    if ("diagnosis", term) not in BY_ID:
+        return None
+    label = BY_ID["diagnosis", term]["name"]
+    candidate = (
+        f"How many {group.lower()} were {age.lower()} at first diagnosis of {label}?"
+    )
+    if screen(candidate) and not list(broad_names(candidate)):
+        return {
+            "prompt": "Age needs a date. Use age at the first recorded diagnosis?",
+            "choices": [candidate],
+        }
+    return None
+
+
 def definitions(question, reply=False):
     if options := catalog_choice(question, reply):
         return options
+    if not reply and (age := age_choice(question)):
+        return age
     spans = list(unknown_spans(question))
     if not spans:
         # "Since" does not say whether to include the starting day.

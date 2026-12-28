@@ -93,3 +93,4 @@
 | Hidden one-run reviewer credential, restricted metadata access, offline form and restart hint | cli.py, prompt.py, ai.py, drafts.py, Ai.tsx | test_prompt.py, test_open.py | [Checks and limits](reports/reviewer-key.md) |
 | Desktop reviewer, Windows access lists and SCRAM, Unix socket fallback, three-system HTTP and Chrome checks | store.py, windows.py, access.py, api.py, exhibit.py, ci.yml | test_store.py, tests/launch.py, tests/browser.py, test_handover_requires_lock_support | [Desktop checks](reports/desktop.md) |
 | Independent one-tap scoring and held-out plans | scripts/stranger_eval.py | test_stranger_eval.py, tests/strangers | [Visitor trials](reports/strangers.md) |
+| Age reference choice, attached cutoff, illness phrases and later events | choices.py, planner.py, screening.py, phrases.py, evidence.py | test_strangers.py | [Visitor trials](reports/strangers.md) |
