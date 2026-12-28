@@ -38,7 +38,7 @@ ALTER TABLE quorum_private.drafts ADD COLUMN IF NOT EXISTS expires timestamptz;
 ALTER TABLE quorum_private.drafts ADD COLUMN IF NOT EXISTS policy_version bigint;
 -- Old approvals and confirmation screens cannot satisfy the new evidence checks.
 CREATE OR REPLACE FUNCTION quorum_api.draft_format() RETURNS integer
-LANGUAGE sql IMMUTABLE AS $$ SELECT 3 $$;
+LANGUAGE sql IMMUTABLE AS $$ SELECT 4 $$;
 -- Old drafts cannot demonstrate a matching approval. Retain only quota metadata.
 UPDATE quorum_private.drafts SET used=true,data='{}',pending=false WHERE policy_version IS NULL AND NOT used;
 DROP FUNCTION IF EXISTS quorum_api.new_draft(bytea,text);

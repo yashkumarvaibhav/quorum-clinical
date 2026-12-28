@@ -10,7 +10,7 @@ from fastapi import Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
 from .access import GRANTS, reader
-from .store import SCHEMA_VERSION
+from .store import DRAFT_FORMAT, SCHEMA_VERSION
 
 EVENTS = frozenset(
     {
@@ -98,7 +98,7 @@ def install_health(app):
             app.state.initialized
             and state["schema"] == SCHEMA_VERSION
             and state["count_revision"] == 2
-            and state["draft_format"] == 3
+            and state["draft_format"] == DRAFT_FORMAT
             and state["cleanup"]
             and state["writable"]
             and state["grants"]

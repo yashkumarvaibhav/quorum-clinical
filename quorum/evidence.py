@@ -491,12 +491,6 @@ def check_event(
             proposal,
         )
         nums.remove(original)
-    if (
-        event.min_count > 1
-        and event.min_count not in nums
-        and not (event.min_count - 1 in nums and re.search(r"more than|over|>", text))
-    ):
-        raise ValueError("min_count is missing from its words")
     if event.within_days and event.within_days not in window(text):
         raise ValueError("within_days must match the quoted interval")
     if event.min_count > 1:
@@ -505,13 +499,27 @@ def check_event(
             source,
         ):
             raise ValueError("unsupported record count maximum")
-        bind(
-            source,
-            spans,
-            event.min_count if event.min_count in nums else event.min_count - 1,
-            used,
-            repetition=True,
-        )
+
+        # A comparison such as "BMI over 30 twice" may not lend
+        # its "over" to the repetition or its 30 to a record count.
+        def repeated(n, m):
+            prefix = source[: m.start()]
+            if re.search(
+                r"(?:at most|less than|fewer than|only|exactly|<=?)\s*$", prefix
+            ):
+                return False
+            strict = bool(re.search(r"(?:more than|over|>)\s*$", prefix))
+            return (
+                m.start() not in used
+                and not INTERVAL.match(source, m.start())
+                and n + strict == event.min_count
+                and n in nums
+            )
+
+        repeat = next((m for n, m in quantities(source, spans) if repeated(n, m)), None)
+        if not repeat:
+            raise ValueError("check the minimum number of records")
+        used.append(repeat.start())
     if event.within_days:
         for m in INTERVAL.finditer(source):
             if any(
@@ -569,13 +577,9 @@ def check_event(
             raise ValueError("check timing direction and inclusivity")
 
 
-def bind(source, spans, value, used, repetition=False):
+def bind(source, spans, value, used):
     for n, m in quantities(source, spans):
-        if (
-            n == value
-            and m.start() not in used
-            and not (repetition and INTERVAL.match(source, m.start()))
-        ):
+        if n == value and m.start() not in used:
             used.append(m.start())
             return
     used.append(-1)
@@ -906,7 +910,7 @@ def check_draft(question, raw, unit_reply=None, *, proposal=False):
     check_numbers(text, p, result)
     if p.keys() & {"max_age", "min_age"} and "anchor" in p:
         result.hints.append(
-            "Age is measured in completed years at the first recorded starting event."
+            "Age means completed years on the first recorded date of the starting event."
         )
     result.hints = list(dict.fromkeys(result.hints))
     return result
@@ -1106,6 +1110,39 @@ def relationships(text, plan, events, labels, matches):
     """Check scope on the whole source independently of provider-selected excerpts."""
     masked = logic(text)
     pairs = list(zip(events, labels))
+    # A quotation can contain the right words attached to the wrong event.
+    # Check nearby, unambiguous operators independently of the model's spans.
+    links = [text[a.end() : b.start()].strip() for a, b in itertools.pairwise(matches)]
+    if "or" in links and "and" in links:
+        yield "check alternatives and required groups separately"
+    if re.search(r"\b(?:then|followed by|since)\b", masked) and not any(
+        ev.get("when") for ev in events
+    ):
+        yield "missing relative timing"
+    if any(ev.get("when") for ev in events) and not re.search(
+        r"\b(?:after|before|since|same|when|at|on|later|earlier|prior|following|followed|then|within|during|post)\b",
+        masked,
+    ):
+        yield "unsupported timing"
+    for m in matches:
+        term = NAMES[m[0]]
+        after = text[m.end() :]
+        if re.match(
+            r"\s+(?:at least )?(?:twice|thrice|(?:\d+|two|three|four|five) times)\b",
+            after,
+        ) and not any(
+            row["term"] == term and ev.get("min_count", 1) > 1 for ev, row in pairs
+        ):
+            yield "check repetition for " + m[0]
+        if re.match(
+            r"\s+(?:(?:diagnosed|diagnosis) )?(?:at age )?(?:under|over) \d+\b", after
+        ) and (
+            ("diagnosis", term) in BY_ID
+            and plan.keys() & {"min_age", "max_age"}
+            and labels
+            and term != labels[0]["term"]
+        ):
+            yield "check age at starting event"
     # A cue may cover a list, but never an unrelated earlier requirement.
     for cue, flag in ((NEGATIVE, "exclude"), (LATEST, "latest")):
         supported = set()
@@ -1198,6 +1235,16 @@ def relationships(text, plan, events, labels, matches):
             continue
         term = NAMES[nearest[0]]
         labs = [ev for ev, row in pairs if row["term"] == term and ev.get("op")]
+        if (
+            ("lab", term) in BY_ID
+            and not labs
+            and not re.match(
+                r"\s*(?:times|tests|readings|results|records|measurements|days|weeks|months|years|distinct|separate|different)\b",
+                text[m.end() :],
+            )
+            and m[0] not in ("twice", "thrice", "once")
+        ):
+            yield "missing lab limit for " + nearest[0]
         if len(labs) == 1 and len([ev for ev in events if ev.get("op")]) > 1:
             try:
                 unit = read_unit(text[m.end() :])

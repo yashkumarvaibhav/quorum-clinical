@@ -182,6 +182,7 @@ function Research({ route }: { route: string }) {
   const [error, fail] = useState('')
   const revision = useRef(0)
   const [starting, start] = useState(false)
+  const [definitions, offer] = useState<string[]>([])
   const [correction, suggest] = useState('')
   const [privacy, warn] = useState('')
   const [notice, explain] = useState('')
@@ -192,6 +193,7 @@ function Research({ route }: { route: string }) {
     const origin = location.hash
     warn('')
     suggest('')
+    offer([])
     start(true)
     try {
       if(!ai.data) {warn('Check the AI destination first or build a plan manually.');return}
@@ -209,6 +211,7 @@ function Research({ route }: { route: string }) {
       if (draft.reason === 'word') {
         const missing=unfamiliar(value,draft.unrecognized)
         warn((missing ? 'Unrecognized wording · '+missing+'. ' : '')+draft.prompt)
+        offer(draft.choices || [])
         suggest(draft.correction || '')
         return
       }
@@ -334,9 +337,11 @@ function Research({ route }: { route: string }) {
             prepare={prepare}
             waitingForPolicy={!ai.data}
             privacy={privacy}
+            definitions={definitions}
+            choose={(question) => {write(question); void prepare(question)}}
             correction={correction}
-            correct={() => {write(correction); void prepare(correction)}}
             write={(value) => {
+              offer([])
               suggest('')
               warn('')
               write(value)

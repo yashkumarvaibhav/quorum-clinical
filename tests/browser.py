@@ -34,6 +34,23 @@ async def fake_service(service, body):
                 ]
             },
         )
+    if "systolic blood pressure above 155" in q:
+        return response(
+            "plan",
+            plan={
+                "sex": "F",
+                "sex_words": "women",
+                "all": [
+                    {
+                        "lab": "systolic",
+                        "op": ">",
+                        "value": 155,
+                        "min_count": 2,
+                        "words": "systolic blood pressure above 155 twice",
+                    }
+                ],
+            },
+        )
     if "BMI between" in q:
         return response(
             "plan",

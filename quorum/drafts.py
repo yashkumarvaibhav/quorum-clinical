@@ -12,9 +12,11 @@ from . import planner
 from .access import reader
 from .accounts import Body, authenticated, session
 from .ai import Dispatch, resolve, settings
+from .choices import definitions
 from .language import alternative, suggestion, unknown, unknown_spans
 from .limits import refusal
 from .screening import REPHRASE, normalize, risk
+from .store import DRAFT_FORMAT
 
 
 class Start(Body):
@@ -40,9 +42,9 @@ def view(which, row):
     if not row:
         return FALLBACK
     data = row["data"]
-    if row["state"] == "ready" and data.get("compiled") != 3:
+    if row["state"] == "ready" and data.get("compiled") != DRAFT_FORMAT:
         return {**FALLBACK, "reason": "expired"}
-    if "pending_confirmation" in data and data.get("review_version") != 3:
+    if "pending_confirmation" in data and data.get("review_version") != DRAFT_FORMAT:
         return {**FALLBACK, "reason": "expired"}
     result = {k: row[k] for k in ("revision", "state", "pending")}
     result.update(id=which, steps=data["steps"])
@@ -97,6 +99,14 @@ def install_drafts(app):
         problem = None if inside else risk(question)
         if not problem and planner.COMPLEX.search(question):
             return {**FALLBACK, "reason": "unsupported"}
+        if not problem and (options := definitions(question)):
+            return dict(
+                state="needs_answer",
+                reason="word",
+                question=question,
+                steps=[],
+                **options,
+            )
         if not inside and not problem and unknown(question):
             proposed = alternative(question)
             spans = list(unknown_spans(question))
@@ -192,6 +202,8 @@ def install_drafts(app):
                         choices=[proposed[0]] if proposed else [],
                         unrecognized=list(unknown_spans(reply)),
                     )
+                    if options := definitions(reply):
+                        current.update(options, unrecognized=[])
                 return current
             if problem == "name":
                 current = read(which, request)

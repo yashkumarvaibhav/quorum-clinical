@@ -25,6 +25,7 @@ from .phrases import render
 from .plan import Event, Plan, parse_json, require
 from .quantities import UNIT
 from .screening import screen
+from .store import DRAFT_FORMAT
 
 # The service selects a topic. The application owns all visible questions and
 # answers, so even a hostile completion cannot recommend a clinical cutoff.
@@ -64,6 +65,7 @@ RULES = """Interpret a researcher's request for a distinct patient count. Never 
 Return one object matching the schema. Default to plan with topic null, unused fields null, empty lists or false. Use English names from the reviewed vocabulary, never codes. Reviewed terms in other languages may have been replaced with English equivalents. Preserve all criteria, including thresholds and age at first event. For ages between X and Y use min_age X and max_age Y inclusive and quote the full age band in age_words. Only a lab range uses upper. Age at an event does not set timing for other criteria. For “aged 40 at first X with Y”, use when null on Y unless its timing is explicit. Translate synonyms and other languages. Use a short brand alone for product. Use drug for ingredients or families including insulin. High blood pressure means hypertension. Diabetes means type 2 diabetes. Glucose means Glucose. Hemoglobin differs from HbA1c.
 Each criterion quotes exact complete excerpts in words, including clinical term, numbers, comparison, unit, negation and timing. Quote narrowly in the original language, never translate excerpts. Copy number as a string and unit as written, null if absent. NEVER convert units, the server does that. Use the comparison requested including strictness. No comparison means any recorded test. Repetition minimum_records means at least that many records. window contains the original interval with integer amount and singular scale. Set first and latest false by default, including for labs with a window. "In the N days before X" and "within N days after X" mean ANY matching record, even when X is the first prescription. Only set first true if the user's words explicitly say first or earliest for that numeric lab itself. Only set latest true if the user explicitly requests the last lab. For "first systolic after first lisinopril under 130" anchor lisinopril, compare systolic < 130 with first true and when after. Quote the entire lab phrase. For a lab between two values use one criterion, comparison >= lower and upper <= higher (strictly between means > and <), quoting both bounds and the word between. Copy the written unit next to each bound or null. Use distinct_days true with minimum_records only for explicitly separate calendar days.
 Group all requires every criterion. Group any is one OR group of alternatives. "The day after/before" means a one day window with strict after/before. "First X after a Y" for a first prescription or diagnosis anchors X with Y before it, never Y with any X after it. Age at the first lab measurement is supported (anchor lab without comparison). An anchor already selects the first dated event for age or timing. Set first false on the anchor. Never repeat the anchor as required. Omit anchor unless timing or age requires it. Each when relates to that anchor. Use completed years inclusive for age. Adults means 18 or older. Under 50 means max_age 49. Preserve all filters and quote ages and sex separately. "On both X and Y" means any prescription for each unless concurrent use is explicit. Use any recorded prescription for taking, on, given, treated with, started or received unless an explicit time restriction applies. Do not ask about unmentioned criteria, time, availability or units.
+A diagnosis with "under N" or "diagnosed under N" means completed age at its first diagnosis (anchor, max_age N minus one). "Obesity diagnosis" is the recorded obesity diagnosis, never a BMI lab. Keep a measurement cutoff and a repetition minimum on the same event. Never treat a number of readings as an age or a lab cutoff.
 Every restriction matters, including slang, age groups, dose changes, timing, counts and exclusions. Never silently discard a word that might change the group. Ask for age and its reference event if the wording is vague. Decline unsupported clinical changes. A restated equivalent duration is one interval. At least twice means minimum_records 2, not a lab cutoff.
 Action ask with intent null and the relevant topic only for genuinely missing definitions (e.g. high lab without cutoff), ambiguous groups or missing reference events. Never suggest cutoffs. Smoking status alone does not establish smoking. Each new line of question answers the corresponding clarification and overrides only that criterion. 'Any recorded result' resolves a threshold question permanently: use that lab with comparison null and keep all other criteria.
 Decline with intent null for individual requests, non-count statistics, stopping, active treatment on a specific date, exact counts of events, nested groups or unsupported operations. Never weaken a request. For decline give topic minimum_delay for a minimum or exact delay (window means maximum only), overlap for simultaneous or during treatment, frequency for daily dosing, unsupported otherwise. Only the literal qualifiers currently, still or right now ask topic active. 'Are taking' alone always means any prescription, plan it. Same day uses when same and window null. A confirmed 'Any recorded prescription' reply replaces current use only. Never A or B, and neither A nor B, exclude both in all. A count of two or more records sets minimum_records to 2. A high lab without its own cutoff asks threshold. Current use of a drug asks active. Use separate excerpts for shared words, no invented contiguous excerpts. Hindi may be in Latin letters.
@@ -377,14 +379,14 @@ def repeated_limits(plan):
 def confirm(data):
     """The claim lock ties approval to the exact server-side proposal and revision."""
     proposal = data.pop("pending_confirmation", None)
-    if data.pop("review_version", None) != 3:
+    if data.pop("review_version", None) != DRAFT_FORMAT:
         return "gave_up", 0
     if not proposal or not data.get("revise") or not data.get("summary"):
         return "gave_up", 0
     data["plan"] = Plan.parse(proposal).model_dump(mode="json", exclude_unset=True)
     data.pop("partial", None)
     data.pop("missing", None)
-    data["compiled"] = 3
+    data["compiled"] = DRAFT_FORMAT
     data["confirmed"] = True
     data["steps"].append("You confirmed these filters")
     return "ready", 0
@@ -417,7 +419,7 @@ def unresolved(data, errors, raw=None):
                 for error in errors
             )
         ):
-            data["review_version"] = 3
+            data["review_version"] = DRAFT_FORMAT
             data["pending_confirmation"] = proposal.plan
             data["sources"] = proposal.sources
             data["matches"] = proposal.labels
@@ -466,6 +468,34 @@ OLDER = r"seniors?|elderly|older (?:people|patients|adults)"
 AGE_GROUP = re.compile(rf"\b(?:(?P<younger>{YOUNGER})|{OLDER})\b", re.IGNORECASE)
 
 
+def ambiguity(data):
+    """Resolve scope before planning. A model cannot choose an unstated group."""
+    text = data["question"].lower()
+    masked = logic(text)
+    if re.search(
+        r"\b(?:except(?: for)?|exclud(?:e|es|ing)|without|not|no|other than|besides|neither) "
+        r"(?:(?:all|the|any|those|people|patients|who|are|is|were|recorded|as) )*"
+        r"(?:wom[ae]n|m[ae]n|females?|males?|ladies|girls?|boys?)\b|"
+        r"\b(?:wom[ae]n|m[ae]n|females?|males?|ladies) (?:are )?(?:excluded|not included)\b",
+        masked,
+    ):
+        prompt = "Which recorded sex should I include? Please state who to include. Missing values make an exclusion different from the opposite group."
+    elif (
+        re.search(
+            r"\b(?:without|except|excluding|no) [^,.?]+ (?:or|and) (?!more|less|older|younger|above|below|higher|lower)\w+",
+            text,
+        )
+        and len(list(MENTION.finditer(text))) > 1
+    ):
+        prompt = "Which conditions or medicines should I exclude? State each exclusion separately."
+    elif re.search(r"\b(?:except|besides|other than|not both)\b", masked):
+        prompt = "Which criteria should I keep and which should I exclude? Please use ‘with’ and ‘without’."
+    else:
+        return False
+    data.update(prompt=prompt, choices=[], revise=True)
+    return True
+
+
 def limitation(question):
     text = logic(question.lower())
     if re.search(
@@ -474,6 +504,11 @@ def limitation(question):
         re.IGNORECASE,
     ):
         return "unsupported"
+    if re.search(
+        r"\b(?:positive (?:test|result)|(?:for|since) \d+ (?:days?|months?|years?)|(?:without|no|never) (?:any )?(?:medications?|drugs?|prescriptions?)\b)",
+        text,
+    ):
+        return "detail"
     if DOSE.search(text):
         return "dose"
     if OUT_OF_SCOPE.search(text):
@@ -620,6 +655,8 @@ def selection_supported(question, raw):
 
 def check(data, raw):
     question = data["question"]
+    if ambiguity(data):
+        return "needs_answer"
     # Shared by internal and external planning. An in-house model may read
     # any wording, but an unexplained restriction cannot become a ready plan.
     reason = limitation(question)
@@ -699,7 +736,7 @@ def check(data, raw):
         return unresolved(data, result.errors, raw)
     data.pop("missing", None)
     data["plan"] = data.pop("partial")
-    data["compiled"] = 3
+    data["compiled"] = DRAFT_FORMAT
     data["intent"] = plan_copy(raw, question)
     data.pop("issues", None)
     for row in result.labels:
@@ -885,6 +922,8 @@ async def _advance(data, seconds, service, dispatch, inside):
         return "gave_up", 0
     if data.get("revise"):
         return "gave_up", 0
+    if ambiguity(data):
+        return "needs_answer", 0
     if "pending_unit" in data:
         raw = data.pop("pending_unit")
         _base, _, unit = data["question"].rpartition("\n")

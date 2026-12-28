@@ -515,7 +515,7 @@ def render(text):
         if any(
             prefix.endswith(" " + name) or prefix == name for name in AGE_DIAGNOSES
         ) and not any(a < m.end() and m.start() < b for a, b, _ in specials):
-            specials.append((m.start(), m.end(), "under " + m[1]))
+            specials.append((m.start(), m.end(), "at age under " + m[1]))
     matches = [
         m
         for m in FORM.finditer(text)

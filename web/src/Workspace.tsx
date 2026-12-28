@@ -128,8 +128,9 @@ export function Ask({
   waitingForPolicy = false,
   privacy,
   destination,
+  definitions,
+  choose,
   correction,
-  correct,
 }: {
   question: string
   write: (s: string) => void
@@ -139,8 +140,9 @@ export function Ask({
   waitingForPolicy?: boolean
   destination?: React.ReactNode
   privacy?: string
+  definitions?: string[]
+  choose?: (question: string) => void
   correction?: string
-  correct?: () => void
 }) {
   const [clarify, setClarify] = useState(false)
   const [issue, setIssue] = useState('')
@@ -220,10 +222,15 @@ export function Ask({
           </fieldset>
         )}
         {(privacy || issue) && (
-          <p className={correction ? 'word-choice' : 'issue'} role="alert">
+          <p className={correction || definitions?.length ? 'word-choice' : 'issue'} role="alert">
             {privacy || issue}
+            {definitions?.map(question => (
+              <button key={question} type="button" className="text" onClick={() => choose?.(question)}>
+                {question}
+              </button>
+            ))}
             {correction && <strong>{correction}</strong>}
-            {correction && <button type="button" className="text" onClick={correct}>Use corrected wording</button>}
+            {correction && <button type="button" className="text" onClick={() => choose?.(correction)}>Use corrected wording</button>}
           </p>
         )}
         <div className="end">

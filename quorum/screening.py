@@ -168,7 +168,7 @@ def isolated_person(line):
         if suspicious(aside[1], ANSWERS):
             return True
     for slot in re.finditer(
-        r"\b(?:for|about|like|besides|including|except|excluding|ask)\s+([a-z]+)\b",
+        r"\b(?:for|about|like|besides|including|except(?: for)?|excluding|ask)\s+([a-z]+)\b",
         line,
         re.IGNORECASE,
     ):
@@ -184,7 +184,7 @@ def isolated_person(line):
         if suspicious(slot[1], MODIFIERS):
             return True
     tail = re.search(
-        r"(?:[,;:!?-]|(?<!\d)\.|\b(?:for|about|like|besides|including|except|excluding|ask|in|and|or|with|on(?! (?:record|file)\b))\s+)\s*([a-z]+)[.?!]*$",
+        r"(?:[,;:!?-]|(?<!\d)\.|\b(?:for|about|like|besides|including|except(?: for)?|excluding|ask|in|and|or|with|on(?! (?:record|file)\b))\s+)\s*([a-z]+)[.?!]*$",
         line,
         re.IGNORECASE,
     )
@@ -314,7 +314,7 @@ def risk(text, *, reply=False):
         return "screen"
     text = re.sub(r"\bpatient (?:hai|hain)\b", "patients", text, flags=re.IGNORECASE)
     if possible or re.search(
-        r"\b(?:patient|person|individual|like|except|excluding)\s+(?!with\b|who\b|has\b|had\b|on\b|taking\b|aged?\b|under\b|over\b|count\b)[a-z]+\b",
+        r"\b(?:(?:except|excluding) (?!for |patients |men\b|women\b|males?\b|females?\b|ladies\b)|(?:patient|person|individual|like)\s+)(?!with\b|who\b|has\b|had\b|on\b|taking\b|aged?\b|under\b|over\b|count\b)[a-z]+\b",
         text,
         re.IGNORECASE,
     ):
