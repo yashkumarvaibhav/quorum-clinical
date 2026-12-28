@@ -16,7 +16,9 @@ Ask about patient data in plain English. Quorum counts the patients and never sh
 
 <img src="docs/pictures/demo.gif" width="860" alt="HbA1c above 5.7 percent gives 66 patients. Another visitor asks for 5.8 percent and Quorum refuses, because both numbers together would give a few people away.">
 
-<a href="https://drive.google.com/file/d/1GFhHPnbjNbmKbphl09tOcyY3uB2LpNs9/view"><img src="docs/pictures/video.jpg" width="430" alt="Watch the demo video, 5 minutes and 20 seconds"></a>
+### Watch the demo · 5:20
+
+https://github.com/user-attachments/assets/3379178f-f6d6-4984-88eb-22aab76d8adb
 
 </div>
 
