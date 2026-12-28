@@ -7,11 +7,34 @@ pass the closed outbound vocabulary and the independent personal-data screen.
 import re
 from dataclasses import dataclass
 
-from .evidence import NAMES
+from .evidence import BY_ID, NAMES
+
+AGE_DIAGNOSES = {name for name, code in NAMES.items() if ("diagnosis", code) in BY_ID}
+# Only complete introductions at the start of a question. Never strip
+# arbitrary text before a comma, which could include an exclusion.
+INTRODUCTION = re.compile(
+    r"^(?:for (?:my|a|our) (?:class(?: project)?|homework|assignment|coursework|study|research|project|startup|presentation|report|dashboard)|"
+    r"quick (?:q|question|check)|doctor here|as a (?:student|founder|doctor)|hey there)"
+    r"\s*[,!:?-]?\s+(?=(?:how|what|count|number|can|could|give|show|patients|people|do|i need|who)\b)",
+    re.IGNORECASE,
+)
 
 # Each line starts with a canonical phrase followed by complete spellings.
 # Do not stem arbitrary words or apply approximate matching to user input.
 _TERMS = """
+count|cnt
+how many|hw many|how mny|how mnay|how manyy
+patients have|patients hav|pts hav|patients hv|pts hv
+patients|pateints|patinets|ptients|patints
+records|occasions
+at least|at or above
+at most|at or below
+at least twice|2+ times
+how many patients|how many pt
+patients with|pts w/|ppl w/
+under|before turning|before they turned|before their age of
+Systolic blood pressure|systolic bp|blood pressure systolic|bp systolic
+Diastolic blood pressure|diastolic bp|blood pressure diastolic|bp diastolic
 number of|no. of|no of|num of|# of
 number of patients|# pts|# patients|n pts|n patients|no. pts|no. patients
 diagnosis|Dx
@@ -359,6 +382,16 @@ for name in NAMES:
         plural = name[:-1] + "ies" if name.endswith("y") else name + "s"
         if plural not in NAMES:
             FORMS.setdefault(plural, name)
+# Match the entire stage designation. Bare numbers and unlisted stages
+# are never admitted on the strength of the word "stage".
+for stage in (1, 2, 3):
+    for name in ("ckd", "chronic kidney disease", "kidney disease"):
+        for phrase in (
+            f"stage {stage} {name}",
+            f"{name} stage {stage}",
+            f"{name}, stage {stage}",
+        ):
+            FORMS[phrase] = f"Chronic kidney disease stage {stage}"
 for i, name in enumerate(DECADES, 2):
     for form in (name, f"{i}0s", f"{i}0's"):
         FORMS["in their " + form] = f"aged {i}0 to {i}9"
@@ -391,6 +424,15 @@ def hindi_event(match):
 
 
 REORDER = (
+    # The component may follow the value. Keep its value, unit and
+    # comparison together, with one highlight over the original phrase.
+    (
+        re.compile(
+            r"\b(?:bp|blood pressure) ((?:(?:was|is) )?(?:above|below|over|under|at least|at most|[<>]=?)\s*\d{1,3}(?:\.\d+)?(?: mmHg)?) (systolic|diastolic)\b",
+            re.IGNORECASE,
+        ),
+        lambda m: m[2].lower() + " blood pressure " + m[1],
+    ),
     (
         re.compile(
             r"\b(?:pehle|pehli|pehla|first) (\w+) (diagnosis|prescription) (se pehle|ke (?:strictly )?baad)\b",
@@ -455,11 +497,25 @@ def render(text):
     # Postpositions bind to the preceding quantity or event in Hindi.
     # Keep each reordered phrase mapped to its entire source, including
     # the comparison. Numbers are locally preserved, never inferred.
-    specials = []
+    intro = INTRODUCTION.match(text)
+    specials = [(0, intro.end(), "Please ")] if intro else []
     for pattern, replace in REORDER:
         for match in pattern.finditer(text):
             if not any(a < match.end() and match.start() < b for a, b, _ in specials):
                 specials.append((match.start(), match.end(), replace(match)))
+    # A clipped age belongs to a diagnosis, never a lab, date, duration
+    # or identifier. Other shapes still require an explicit age reference.
+    for m in re.finditer(
+        r"\bbefore ([1-9]\d?)(?=[?!.,]*(?:$|\n)|, (?:how many|count)\b)",
+        text,
+        re.IGNORECASE,
+    ):
+        prefix = text[: m.start()].lower().rstrip()
+        prefix = re.sub(r" (?:diagnosed|diagnosis|dx)$", "", prefix)
+        if any(
+            prefix.endswith(" " + name) or prefix == name for name in AGE_DIAGNOSES
+        ) and not any(a < m.end() and m.start() < b for a, b, _ in specials):
+            specials.append((m.start(), m.end(), "under " + m[1]))
     matches = [
         m
         for m in FORM.finditer(text)

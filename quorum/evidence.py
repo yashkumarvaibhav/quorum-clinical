@@ -20,6 +20,8 @@ REVIEWED = [
 BY_ID = {(row["kind"], row["term"]): row for row in REVIEWED}
 # Unambiguous short names. Do not silently take the first fuzzy search result.
 ALIASES = {
+    "obesity diagnosis": "162864005",
+    "severe obesity diagnosis": "408512008",
     "heavier": "29463-7",
     "weighing": "29463-7",
     "stand": "8302-2",
@@ -383,6 +385,7 @@ def check_limit(
     if not unit:
         if event.term in ("8302-2", "29463-7", "8310-5"):
             raise ValueError("missing measurement unit for " + event.term)
+        hints.append(f"No unit was given. Using {event.unit}.")
         return
     converted = canonical(event.term, value, unit)
     if unit != event.unit:
@@ -763,6 +766,13 @@ class Checked:
             hints.append(
                 "Any recorded prescription counts, regardless of date or current use."
             )
+        if event.latest or event.first:
+            day = "latest" if event.latest else "first"
+            hints.append(f"All usable readings on the {day} usable day must match.")
+        if event.min_count > 1 and not event.distinct_days:
+            hints.append("Records on the same day can count separately.")
+        if row["term"] == "44054006" and not re.search(r"\btype (?:2|ii)\b", text):
+            hints.append("Diabetes here means the recorded type 2 diagnosis.")
         self.hints.extend(f"{row['name']} — {hint}" for hint in hints)
         if self.unit_reply and event.op:
             spans.append([len(question) - len(self.unit_reply), len(question)])
@@ -894,6 +904,10 @@ def check_draft(question, raw, unit_reply=None, *, proposal=False):
             continue
         errors.append(issue)
     check_numbers(text, p, result)
+    if p.keys() & {"max_age", "min_age"} and "anchor" in p:
+        result.hints.append(
+            "Age is measured in completed years at the first recorded starting event."
+        )
     result.hints = list(dict.fromkeys(result.hints))
     return result
 

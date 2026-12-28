@@ -6,7 +6,7 @@ import unicodedata
 from .catalog import entries
 from .evidence import NAMES, REVIEWED
 from .language import MENTION, UNRESOLVED_CLINICAL, WORDS, unknown
-from .phrases import render
+from .phrases import INTRODUCTION, render
 from .quantities import UNIT
 
 REPHRASE = "Could that be a person’s name? Please rephrase using only group criteria."
@@ -93,6 +93,27 @@ ENDINGS = (
 )
 
 
+# Dictionary words also occur as places. Only accept a location-like
+# preposition when it introduces a reviewed group, time or comparison.
+LOCATION = re.compile(
+    r"\b(?:(?<!in this )city|county|town|resident|residents|near|located|living|based)\b|"
+    r"\b(?:in|from|at|around)\s+(?:(?:the|our|this|their) )?+"
+    r"(?!(?:city|some point|twenties|thirties|forties|fifties|sixties|seventies|eighties|nineties|least|most|or|age[d]?|first|last|earliest|latest|any|same|start|time|"
+    r"diagnosis|prescription|baseline|onset|between|past|under|over|all|both|"
+    r"sample|cohort|group|study|data(?:set|base)?|records|chart|history|"
+    r"naïve|naive|patients|participants|people|individuals|adults|children|men|women|"
+    r"males?|females?|diabetics|asthmatics|smokers|whom|those|one|two|three|four|five|six|seven|eight|nine|ten)\b)"
+    r"[a-z]+\b",
+    re.IGNORECASE,
+)
+# These brand labels are also given names. Keep them in the manual
+# catalog. Spelling or capitalization cannot establish the user's intent.
+AMBIGUOUS_PRODUCT = re.compile(
+    r"\b(?:camila|mirena|kyleena|errin|yaz|levora|liletta|natazia|jolivette|trinessa)\b",
+    re.IGNORECASE,
+)
+
+
 def isolated_person(line):
     # Require a population or applicable clinical noun in a subject,
     # salutation or aside. An ordinary dictionary word is not enough.
@@ -119,6 +140,28 @@ def isolated_person(line):
         line,
         re.IGNORECASE,
     ):
+        # Require the complete population phrase on both original and
+        # rendered text. "Unique has ..." remains a person-like subject.
+        if re.match(
+            r"(?:unique|distinct) (?:patients|people|individuals)\b",
+            line[match.start(1) :],
+            re.IGNORECASE,
+        ):
+            continue
+        if match[1].lower() in {"pt", "pts"} and re.match(
+            r" (?:with|on|who|taking|aged|under|over)\b",
+            line[match.end(1) :],
+            re.IGNORECASE,
+        ):
+            continue
+        # A clinical alias can double as a person's name. It cannot
+        # be the individual taking a drug or receiving a diagnosis.
+        if MENTION.fullmatch(match[1]) and re.match(
+            r" (?:has|takes|took|uses|was prescribed|was diagnosed|has been)\b",
+            line[match.end(1) :],
+            re.IGNORECASE,
+        ):
+            return True
         if suspicious(match[1], INTRO):
             return True
     for aside in re.finditer(r"\(\s*([a-z]+)\s*\)", line, re.IGNORECASE):
@@ -180,6 +223,10 @@ def risk(text, *, reply=False):
         r"^# (?=(?:of )?(?:pts|patients)\b)", "number ", original, flags=re.IGNORECASE
     )
 
+    original = INTRODUCTION.sub("Please ", original)
+    if AMBIGUOUS_PRODUCT.search(original) or LOCATION.search(original):
+        return "name"
+
     def clinical_initial(match):
         following = original[match.end() :]
         return (
@@ -198,6 +245,8 @@ def risk(text, *, reply=False):
     ):
         return "screen"
     text = render(text).text
+    if LOCATION.search(text) or AMBIGUOUS_PRODUCT.search(text):
+        return "name"
     # Match complete, approved units only, after a number. Do this before
     # accent folding so that °F and µmol/L retain their spelling for review.
     text = re.sub(r"(?<=\d)\s*(?:" + UNIT.pattern + r")", " ", text)

@@ -255,11 +255,29 @@ def suggestion(text):
     word = text[start:end].lower()
     if len(word) < 4 or not word.isalpha():
         return None
-    terms = {
-        term
-        for name, term in NAMES.items()
-        if len(name) >= 4 and name.isalpha() and one_edit(word, name)
-    }
+    # Never turn arbitrary near names into diseases, drugs or brands.
+    # Only offer an explicit edit for a repeated final key or an adjacent
+    # swap in a long word in a clinical slot. Never auto-apply an edit.
+    terms = set()
+    if text[start:end].islower() and re.search(
+        r"\b(?:with|have|had|on|taking|prescribed|diagnosed with) $",
+        text[:start],
+        re.IGNORECASE,
+    ):
+        for row in REVIEWED:
+            name = row["name"].lower()
+            if (
+                row["kind"] not in {"diagnosis", "drug", "lab"}
+                or not name.isalpha()
+                or len(name) < 4
+            ):
+                continue
+            repeated = word == name + name[-1]
+            swapped = (
+                len(word) >= 8 and sorted(name) == sorted(word) and one_edit(word, name)
+            )
+            if repeated or swapped:
+                terms.add(name)
     if not terms and len(word) >= 6:
         matches = {candidate for candidate in EDIT_WORDS if one_edit(word, candidate)}
         if len(matches) == 1:
@@ -267,10 +285,8 @@ def suggestion(text):
             return replacement, text[:start] + replacement + text[end:]
     if len(terms) != 1:
         return None
-    term = terms.pop()
-    label = next((r["name"].lower() for r in REVIEWED if r["term"] == term), None)
-    if label:
-        return label, text[:start] + label + text[end:]
+    label = terms.pop()
+    return label, text[:start] + label + text[end:]
 
 
 def outbound(question):
@@ -299,6 +315,10 @@ REWORDS = {
     "for a grant application": "for a study",
     "for a grant": "for a study",
     "folks": "people",
+    "how many ppl": "how many people",
+    "hw many": "how many",
+    "patients hve": "patients have",
+    "pts hve": "patients have",
     "ppl": "people",
     "bouts": "episodes",
     "pulse": "heart rate",

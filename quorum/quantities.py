@@ -74,7 +74,7 @@ CONTINUATION = re.compile(
 def read_unit(suffix):
     suffix = re.sub(r"\s*/\s*", "/", suffix.lstrip())
     if re.match(
-        r"in (?:the|their|a|an|men|women|patients|people|those|adults)\b",
+        r"in (?:the|their|a|an|men|women|patients|people|those|adults|diabetics|asthmatics|individuals|males|females|children|subjects|cases|participants|persons)\b",
         suffix,
         re.IGNORECASE,
     ):
