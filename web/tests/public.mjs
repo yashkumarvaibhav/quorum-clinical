@@ -8,7 +8,7 @@ const browser = await chromium.launch({
 try {
   for (const width of [360,390,1440]) {
     const phone=width<500
-    const page=await browser.newPage({viewport:{width,height:850},hasTouch:phone,ignoreHTTPSErrors:true})
+    const page=await browser.newPage({viewport:{width,height:850},hasTouch:phone,isMobile:phone,ignoreHTTPSErrors:true})
     page.setDefaultTimeout(12000)
     const errors=[]
     page.on('pageerror',e=>errors.push(e.name))
@@ -25,16 +25,33 @@ try {
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),label)
       if (process.env.PUBLIC_SHOTS) await page.screenshot({path:process.env.PUBLIC_SHOTS+'/'+width+'-'+label+'.png',fullPage:true})
     }
+    // Time rendering in the browser. Playwright locator polling and the trip
+    // back to the test driver are not part of when the controls become visible.
+    await page.addInitScript(() => {
+      function visible() {
+        const buttons = document.querySelectorAll('.quick-roles button')
+        if (buttons.length !== 4 || !document.querySelector('#root + script') ||
+            ![...buttons].every(button => button.getBoundingClientRect().height >= 40))
+          return requestAnimationFrame(visible)
+        requestAnimationFrame(() => requestAnimationFrame(() => performance.mark('roles-visible')))
+      }
+      requestAnimationFrame(visible)
+    })
     const home=async()=>{
       await page.goto('https://tour.test/',{waitUntil:'commit'})
       await page.locator('.quick-roles [data-role=researcher]').waitFor()
     }
     const choose=key=>page.locator('[data-role='+key+']').click()
     await home()
-    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
-    const timing=await page.evaluate(()=>({paint:performance.getEntriesByName('first-contentful-paint')[0]?.startTime, visible:performance.now(),size:performance.getEntriesByType('navigation')[0].encodedBodySize}))
+    await page.waitForFunction(()=>performance.getEntriesByName('roles-visible').length &&
+      performance.getEntriesByName('first-contentful-paint').length)
+    const timing=await page.evaluate(()=>({
+      paint:performance.getEntriesByName('first-contentful-paint')[0].startTime,
+      visible:performance.getEntriesByName('roles-visible')[0].startTime,
+      size:performance.getEntriesByType('navigation')[0].encodedBodySize,
+    }))
     console.log(width,timing)
-    assert(timing.visible+600<2000)
+    assert(Math.max(timing.visible,timing.paint)+600<2000)
     assert.match(await page.locator('.quick-roles').innerText(),/4,000 invented patients/)
     await check('home')
     await choose('researcher')

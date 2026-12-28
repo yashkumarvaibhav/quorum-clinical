@@ -2,6 +2,18 @@
 
 A PostgreSQL loader, browser workspace and authenticated count API for the supplied data. The synthetic records are credited to MITRE under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The loader also runs independently of the browser and API.
 
+## Try Quorum on a laptop
+
+With uv and Python 3.11 installed, run this in the checkout.
+
+```sh
+uv run quorum-api --demo
+```
+
+If the default hospital has no loaded folder, Quorum creates a separate invented hospital on first use. Allow time for the initial import. Click **Researcher** on the landing page, then **Build a plan**. The first example counts **112** among 4,000 invented patients. Their histories come from rounded patterns in the supplied synthetic files. No source rows or patient IDs are distributed.
+
+For the supplied files, stop the server, run `uv run quorum --data /path/to/folder`, then start the same demo again. The same interface now queries the loaded folder. **The supplied files give 66** for the first example. Other folders have their own results. The public illustrations on the landing page always use the invented hospital. See [how the examples are checked](docs/reports/online.md).
+
 ## Put the invented hospital online
 
 Use a dedicated 2 GB Ubuntu server with Git, sudo and a DNS name pointing directly to it. Allow inbound TCP 80 and 443, keep both ports free and allow outbound HTTPS. Remove any stale IPv6 record. Run these commands as a regular user. Keep the laptop installation and its files separate.
@@ -13,13 +25,13 @@ Use a dedicated 2 GB Ubuntu server with Git, sudo and a DNS name pointing direct
    cd quorum-clinical
    ```
 
-2. Replace the example host with your lowercase DNS name. Enter the server OpenAI key at the hidden prompt. The installer enables Docker, generates 2,000 fictional patients, runs PostgreSQL locally and obtains a certificate. No patient files or laptop configuration are needed.
+2. Replace the example host with your lowercase DNS name. Enter the server OpenAI key at the hidden prompt. The installer enables Docker, generates the same 4,000 fictional patients, runs PostgreSQL locally and obtains a certificate. No patient files or laptop configuration are needed.
 
    ```sh
    ./server/quorum install counts.example.org
    ```
 
-3. Open the printed HTTPS address. HTTP should redirect there. Choose any role or **Build a plan**. The first example returns **241** after **Run count**. The next two counts stay hidden. For AI, type a fictional group question, choose **Continue as researcher**, then **Review plan**. Check the filters before running.
+3. Open the printed HTTPS address. HTTP should redirect there. Pick any of the four roles directly below the introduction. As **Researcher**, type a fictional group question and choose **Review plan**, or choose **Build a plan**. Check the filters, then select **Run count**.
 4. For later updates, run this from the clean clone on `main`.
 
    ```sh
@@ -28,11 +40,22 @@ Use a dedicated 2 GB Ubuntu server with Git, sudo and a DNS name pointing direct
 
 Docker restarts the services on boot. During the database copy and checks, active requests can get a retry message. A failed check keeps or restores the previous site. Fix the reported problem and rerun the same command. Keep `/var/lib/quorum-public` private. Never expose the database or run the laptop demo on a public interface.
 
-The public site allows 30 AI questions per visitor. To limit cookie resets, a shared IPv4 address or IPv6 /64 also gets 30 starts and up to 60 paid steps per UTC day. The whole site shares a $1 UTC-day cap at the configured rates. The form stays available. [Measurements, recovery checks and limitations](docs/reports/online.md) cover this installation.
+### Public limits
+
+Edit [quorum/limits.json](quorum/limits.json) in the source, commit and push, then use the update command. Only the public server applies the traffic limits. Each IP shares the following rolling windows across roles, browsers, cookies, restarts and updates. IPv4 uses the individual address and IPv6 uses the /64 prefix to cover temporary addresses.
+
+| Action | Per IP in 1 hour | In 24 hours | In 7 days | Per visitor |
+|---|---:|---:|---:|---|
+| AI questions and clarification replies | 40 | 100 | 300 | 30 in 24 hours |
+| Run count | 300 | 1,000 | 3,000 | 100 in 1 hour |
+| Sign-ins and role entries | 100 | 300 | 1,000 | Shared IP limit |
+| All requests including HTML and assets | 5,000 | 20,000 | 60,000 | Shared IP limit |
+
+The burst limit is **500 requests per IP in 10 seconds**. A full office of 20 can share two AI questions and 15 counts each in one hour if divided evenly. Quorum reports the limiting window and a UTC retry time. The form works after the AI limit. The shared model budget is **$1 per UTC day** at the configured rates. A request must fit the remaining reservation before sending. See [measurements, recovery checks and limitations](docs/reports/online.md).
 
 ## Run
 
-For a review, load the folder below and run `uv run quorum-api --demo`. For invitation-only access see [normal startup](#normal-startup).
+For a review using your own synthetic files, load the folder below and run `uv run quorum-api --demo`. For invitation-only access see [normal startup](#normal-startup).
 
 On Linux with uv and Python 3.11, use a normal user account. The project declares its dependencies and uv installs them on first use.
 
@@ -86,7 +109,7 @@ See [capacity and operations](docs/reports/capacity.md) for burst timings, failu
 uv run quorum-api --demo
 ```
 
-The home page has its own fictional sample. Move the HbA1c slider one step to 5.8% and try changing the second count. Neither action sends a research question. Select **Try the demo**, then **Researcher** to use the loaded files.
+The home page illustrates the invented hospital. Move the HbA1c slider one step to 5.8% and try changing the second count. Neither action sends a research question. Select **Try the demo**, then **Researcher** to use the loaded files.
 
 To build the question from scratch, choose **Build a plan**. Search for **metformin** and select the first result for all matching products. Enter **18** for age at first use. Add **type 2 diabetes** and **HbA1c**, select **above**, enter **5.7** and choose **On a later calendar day**. Select **Run count**. You can also pick the first example and choose **Review plan**. The question box recognizes a limited set of phrases locally.
 
@@ -94,7 +117,7 @@ Use the arrow keys and Enter to select search results. Try **high blood pressure
 
 Edit the HbA1c threshold to 5.8 and run again. Check **Earlier questions**, sign out and choose **Privacy officer**. For a close comparison the officer can see the earlier visible question or a known group. Refused totals and exact differences stay hidden. See [the walkthrough and checks](docs/reports/product-pages.md).
 
-Use an isolated private home for reviewer sessions. The four demo identities are shared across reviewers in the same home. They use the hospital release ledger and write real decisions against synthetic data. **Data manager** opens the verified file reports. Pick a load, select a file and open a rule count for its logical data rows. **Unit review** explains which panels qualify and **Bad inputs** shows checks run alongside that load in isolation. **Admin** lists the shared demo accounts. Account and unit changes require normal sign-in. The public picker cannot grant those permissions.
+Use an isolated private home for reviewer sessions. In a folder-backed local demo the four identities are shared across reviewers in the same home. The invented demo assigns separate research sessions. They use the hospital release ledger and write real decisions against synthetic data. **Data manager** opens the verified file reports. Pick a load, select a file and open a rule count for its logical data rows. **Unit review** explains which panels qualify and **Bad inputs** shows checks run alongside that load in isolation. **Admin** lists the shared demo accounts. Account and unit changes require normal sign-in. The public picker cannot grant those permissions.
 
 ### Normal startup
 
