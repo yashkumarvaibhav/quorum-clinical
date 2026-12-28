@@ -2,6 +2,34 @@
 
 A PostgreSQL loader, browser workspace and authenticated count API for the supplied data. The synthetic records are credited to MITRE under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The loader also runs independently of the browser and API.
 
+## Put the invented hospital online
+
+Use a dedicated 2 GB Ubuntu server with Git, sudo and a DNS name pointing directly to it. Allow inbound TCP 80 and 443, keep both ports free and allow outbound HTTPS. Remove any stale IPv6 record. Run these commands as a regular user. Keep the laptop installation and its files separate.
+
+1. Get the code once.
+
+   ```sh
+   git clone https://github.com/yashkumarvaibhav/quorum-clinical.git
+   cd quorum-clinical
+   ```
+
+2. Replace the example host with your lowercase DNS name. Enter the server OpenAI key at the hidden prompt. The installer enables Docker, generates 2,000 fictional patients, runs PostgreSQL locally and obtains a certificate. No patient files or laptop configuration are needed.
+
+   ```sh
+   ./server/quorum install counts.example.org
+   ```
+
+3. Open the printed HTTPS address. HTTP should redirect there. Choose any role or **Build a plan**. The first example returns **241** after **Run count**. The next two counts stay hidden. For AI, type a fictional group question, choose **Continue as researcher**, then **Review plan**. Check the filters before running.
+4. For later updates, run this from the clean clone on `main`.
+
+   ```sh
+   ./server/quorum update
+   ```
+
+Docker restarts the services on boot. During the database copy and checks, active requests can get a retry message. A failed check keeps or restores the previous site. Fix the reported problem and rerun the same command. Keep `/var/lib/quorum-public` private. Never expose the database or run the laptop demo on a public interface.
+
+The public site allows 30 AI questions per visitor. To limit cookie resets, a shared IPv4 address or IPv6 /64 also gets 30 starts and up to 60 paid steps per UTC day. The whole site shares a $1 UTC-day cap at the configured rates. The form stays available. [Measurements, recovery checks and limitations](docs/reports/online.md) cover this installation.
+
 ## Run
 
 For a review, load the folder below and run `uv run quorum-api --demo`. For invitation-only access see [normal startup](#normal-startup).

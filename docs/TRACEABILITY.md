@@ -72,3 +72,6 @@
 | Immediate keyboard navigation after simulated unit approval | Manager.tsx | web/tests/operations.mjs checks approval focus and next navigation | Built |
 | Burst, interruption, outage, sign-in and simulated AI timings | scripts/capacity.py, tests/test_capacity.py, tests/test_ai.py | [Two rounds and operator procedures](reports/capacity.md) | Measured locally |
 | Standalone 2,000-person fictional hospital, whole-group release gate, private visitor histories and restricted database role | invented.py, exhibit.py, exhibit.sql, access.py | tests/test_exhibit.py | Built |
+| Public one-click roles, invented-data banner, HTTPS, install, update, rollback and restart | server/, public.py, showcase/, product.tsx | web/tests/public.mjs, scripts/public_release.py, public-fixture CI job | [Local checks](reports/online.md) |
+| Public visitor and network quotas, atomic UTC spend, AI fallback and isolation | accounts.py, exhibit.sql, drafts.sql, ai.sql, Planning.tsx | tests/test_exhibit.py, scripts/public_load.py | [Quota checks](reports/online.md) |
+| Fifty ordinary questions, reverse-order decisions, 60 simultaneous visitors and mobile landing | questions.sql, access.py, public.py | scripts/public_questions.py, scripts/public_burst.py, web/tests/public.mjs | [Measured locally](reports/online.md) |
