@@ -80,6 +80,33 @@ WITH requested AS (
 SELECT coalesce(jsonb_agg(notice ORDER BY notice),'[]') FROM notices
 $$;
 
+-- A+B-C can isolate a small intersection or remainder even when every
+-- pair is far apart. Try each sign placement, including earlier snapshots
+-- and public denominators. Bound on sizes is necessary, never sufficient:
+-- each affected person contributes at most two to the signed difference.
+CREATE OR REPLACE FUNCTION quorum_private.small_combination(site uuid, ids uuid[])
+RETURNS boolean LANGUAGE sql STABLE SET jit=off AS $$
+WITH earlier AS MATERIALIZED (
+    SELECT row_number() OVER () seq, members, cardinality(members) n FROM (
+        SELECT members FROM quorum_private.releases WHERE hospital=site
+        UNION
+        SELECT members FROM quorum_private.background WHERE hospital=site
+    ) known WHERE members<>ids
+)
+SELECT EXISTS (
+    SELECT FROM earlier a JOIN earlier b ON a.seq<b.seq
+    CROSS JOIN (VALUES (-1,-1),(1,-1),(-1,1)) AS signs(x,y)
+    WHERE abs(cardinality(ids)+x*a.n+y*b.n)<=18
+      AND (SELECT count(*) FROM (
+          SELECT person FROM (
+              SELECT unnest(ids) person,1 weight
+              UNION ALL SELECT unnest(a.members),x
+              UNION ALL SELECT unnest(b.members),y
+          ) contributions GROUP BY person HAVING sum(weight)<>0 LIMIT 10
+      ) exposed) BETWEEN 1 AND 9
+)
+$$;
+
 -- Hold the shared publication lock for both reads. Serialize only the decision.
 DROP FUNCTION IF EXISTS quorum_api.ask(jsonb);
 DROP FUNCTION IF EXISTS quorum_private.decide(uuid,jsonb,text,uuid[]);
@@ -126,6 +153,10 @@ BEGIN
             END IF;
             changed := NULL;
         END LOOP;
+        IF outcome='released' AND quorum_private.small_combination(site,ids) THEN
+            outcome := 'small_combination';
+            reference_id := NULL;
+        END IF;
         IF outcome='released' AND reference_id IS NULL THEN
             INSERT INTO quorum_private.releases(hospital,members) VALUES(site,ids) RETURNING id INTO reference_id;
         END IF;

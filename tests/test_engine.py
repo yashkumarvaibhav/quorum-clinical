@@ -165,8 +165,12 @@ def test_docs_search_and_guardrails(group):
             output = get("/search?q=" + term)
             assert json.loads(output) and b"PrivateCanary" not in output
         assert post(port, {"all": [INS]})["count"] == 30
+        # 30 + 15 - 44 with the known prescription group isolates one person.
+        assert post(port, {"all": [dict(INS, exclude=True)]})["status"] == "refused"
         assert "no matching event" in str(
-            post(port, {"all": [dict(INS, exclude=True)]})["limitations"]
+            post(port, {"all": [{"drug": "insulin lispro", "exclude": True}]})[
+                "limitations"
+            ]
         )
         # The HTTP parser must retain the exact decimal rather than rounding to 150.
         body = b'{"all":[{"lab":"2339-0","op":"=","unit":"mg/dL","value":150.00000000000000000001}]}'

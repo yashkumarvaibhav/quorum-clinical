@@ -444,7 +444,9 @@ def test_first_exclusion_and_known_groups(tmp_path):
         with serving(hospital) as port:
             assert post(port, never)["status"] == "refused"
             assert post(port, dict(never, sex="F"))["status"] == "refused"
-            assert post(port, {"sex": "F"})["count"] == 20
+            # 20 + 35 (other sex group) - 54 (linked prescriptions) = 1.
+            assert post(port, {"sex": "F"})["status"] == "refused"
+            assert history(hospital)[-1][1] == "small_combination"
     with connect() as db:
         assert db.execute(
             "SELECT count(*)=count(DISTINCT members) FROM quorum_private.background WHERE hospital=%s",
@@ -482,3 +484,28 @@ def test_old_population_survives_replacement(tmp_path):
             == "refused"
         )
         assert history(hospital)[-1] == ("api", "small_difference", 1)
+
+
+@pytest.mark.parametrize("order", [(0, 1, 2), (2, 0, 1), (1, 2, 0)])
+@pytest.mark.parametrize("overlap", [False, True])
+def test_three_way_subtraction(tmp_path, order, overlap):
+    # Two groups of twelve. The third is either their union minus one,
+    # or their union when the two groups share one member.
+    hospital = uuid4()
+    data = generate(tmp_path, 60)
+    for j, group in enumerate(
+        [range(12), range(11 if overlap else 12, 23 if overlap else 24), range(23)]
+    ):
+        for i in group:
+            data["conditions"].append(dict(data["conditions"][i], CODE=str(500 + j)))
+    save(tmp_path, data)
+    load.load(tmp_path, hospital)
+    for index in order[:2]:
+        with serving(hospital) as port:
+            assert post(port, condition(str(500 + index)))["status"] == "released"
+    load.load(tmp_path, hospital)
+    with serving(hospital) as port:
+        assert post(port, condition(str(500 + order[-1]))) == post(
+            port, condition("999")
+        )
+    assert history(hospital)[-2][1] == "small_combination"

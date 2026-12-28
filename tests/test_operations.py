@@ -168,7 +168,12 @@ def test_correction_preserves_releases_in_both_directions(hospital, approve_firs
     result = ask(globulin)
     assert result["count"] == result["recount"] == 12
     assert "10834-0" in result["held_tests"]  # ambiguous panel
-    assert ask(lab("2885-2", "6"))["count"] == 22
+    broad = ask(lab("2885-2", "6"))
+    if approve_first:
+        # 11 + 12 - 22 would reveal a one-person intersection.
+        assert set(broad) == {"status", "reason"}
+    else:
+        assert broad["count"] == 22
     load.load(folder, site)
     assert manager.call("/manager/loads/2")["report"] == 1
     assert ask(globulin)["count"] == 12
