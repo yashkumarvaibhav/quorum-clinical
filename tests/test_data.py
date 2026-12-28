@@ -214,7 +214,7 @@ def test_birthday_and_rules(sample, monkeypatch):
         dict(data["observations"][0], CODE="33914-3", UNITS="mL/min")
     )
     for source, rows in data.items():
-        with (folder / (source + ".csv")).open("w", newline="") as f:
+        with (folder / (source + ".csv")).open("w", encoding="utf-8", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=clean.HEADERS[source].split())
             writer.writeheader()
             writer.writerows(rows)
@@ -238,7 +238,7 @@ def test_panel_after_death_keeps_evidence(sample):
     folder, site, data = sample
     patients = data["patients"]
     patients[0]["DEATHDATE"] = "2024-02-29"
-    with (folder / "patients.csv").open("w", newline="") as f:
+    with (folder / "patients.csv").open("w", encoding="utf-8", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=HEADERS["patients"].split())
         writer.writeheader()
         writer.writerows(patients)

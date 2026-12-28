@@ -35,7 +35,7 @@ def isolated(tmp_path_factory):
 
 def save(folder, data):
     for name, rows in data.items():
-        with (folder / (name + ".csv")).open("w", newline="") as f:
+        with (folder / (name + ".csv")).open("w", encoding="utf-8", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=HEADERS[name].split())
             writer.writeheader()
             writer.writerows(rows)

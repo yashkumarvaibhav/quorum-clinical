@@ -64,7 +64,9 @@ def exercise(db, folder, key):
         ("conditions", 1): "A diagnosis without a matching patient",
     }
     for source, rows in cases.items():
-        with (folder / (source + ".csv")).open("w", newline="") as stream:
+        with (folder / (source + ".csv")).open(
+            "w", encoding="utf-8", newline=""
+        ) as stream:
             writer = csv.DictWriter(stream, fieldnames=HEADERS[source].split())
             writer.writeheader()
             writer.writerows(rows)

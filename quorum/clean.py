@@ -16,7 +16,9 @@ from .store import fingerprint, link
 
 
 def vocabulary(name):
-    return json.loads(Path(__file__).with_name(name + ".json").read_text())
+    return json.loads(
+        Path(__file__).with_name(name + ".json").read_text(encoding="utf-8")
+    )
 
 
 DRUGS = vocabulary("drugs")

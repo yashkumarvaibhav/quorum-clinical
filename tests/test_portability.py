@@ -33,7 +33,7 @@ def example(home, tmp_path, monkeypatch):
 def save(example):
     folder, _, data = example
     for name, items in data.items():
-        with (folder / (name + ".csv")).open("w", newline="") as f:
+        with (folder / (name + ".csv")).open("w", encoding="utf-8", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=clean.HEADERS[name].split())
             writer.writeheader()
             writer.writerows(items)
@@ -130,7 +130,10 @@ def test_reference_does_not_follow_broken_mapping(example, monkeypatch):
 def test_missing_header(example, capsys):
     folder, _, _ = example
     path = folder / "conditions.csv"
-    path.write_text(path.read_text().replace("STOP", "SecretMarker"))
+    path.write_text(
+        path.read_text(encoding="utf-8").replace("STOP", "SecretMarker"),
+        encoding="utf-8",
+    )
     assert cli.main() == 1
     err = capsys.readouterr().err
     assert all(x in err for x in ["conditions.csv", "line 1", "column STOP", "restore"])
@@ -271,7 +274,7 @@ def test_unchanged_replay_still_verifies(example, monkeypatch):
 
 def test_invalid_csv_location(example, capsys):
     folder, _, _ = example
-    with (folder / "medications.csv").open("a") as f:
+    with (folder / "medications.csv").open("a", encoding="utf-8") as f:
         f.write('"SecretMarker')
     assert cli.main() == 1
     err = capsys.readouterr().err

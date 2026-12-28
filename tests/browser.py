@@ -14,6 +14,7 @@ from quorum import load, planner
 from quorum.accounts import bootstrap
 from quorum.limits import refusal
 from quorum.plan import BRIEF
+from tests.clusters import local_clusters
 from tests.draft_examples import plain
 from tests.test_accounts import Client, join, run
 from tests.test_planner import ASK, READY, response
@@ -225,5 +226,5 @@ def check(folder):
 
 
 if __name__ == "__main__":
-    with TemporaryDirectory() as root:
+    with TemporaryDirectory() as root, local_clusters(Path(root)):
         check(Path(root))

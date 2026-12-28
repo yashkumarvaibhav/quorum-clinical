@@ -168,7 +168,7 @@ def independent():
     rows = Path(__file__).resolve().parents[1] / "tests" / "ai_language.jsonl"
     return [
         Case(item["question"], item["expected"])
-        for line in rows.read_text().splitlines()
+        for line in rows.read_text(encoding="utf-8").splitlines()
         if (item := json.loads(line))
     ]
 

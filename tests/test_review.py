@@ -71,7 +71,12 @@ def test_corpus_and_every_changed_answer():
     assert len({c.question for c in cases + STYLES}) == 120
     for case in cases + STYLES:
         assert screen(case.question) and not p.unsupported(screen(case.question))
-    lines = Path(__file__).with_name("intent_cases.jsonl").read_text().splitlines()
+    lines = (
+        Path(__file__)
+        .with_name("intent_cases.jsonl")
+        .read_text(encoding="utf-8")
+        .splitlines()
+    )
     failures = []
     count = 0
     for i, (case, line) in enumerate(zip(cases, lines, strict=True)):

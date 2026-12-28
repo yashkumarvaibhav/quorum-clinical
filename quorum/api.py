@@ -388,7 +388,7 @@ def application(
     app.mount("/assets", StaticFiles(directory=static / "assets"), name="assets")
 
     page = "invented" if invented else "demo" if demo else "index"
-    html = (static / (page + ".html")).read_text()
+    html = (static / (page + ".html")).read_text(encoding="utf-8")
     if landing:
         # Only verified, typed aggregates. No paths or data labels in page markup.
         encoded = json.dumps(landing, allow_nan=False, separators=(",", ":")).replace(
@@ -402,7 +402,7 @@ def application(
             "</head>",
             f'<script id="examples" type="application/json">{encoded}</script></head>',
         )
-    early = (files("quorum") / "early.js").read_text()
+    early = (files("quorum") / "early.js").read_text(encoding="utf-8")
     digest = base64.b64encode(hashlib.sha256(early.encode()).digest()).decode()
     html = html.replace("</body>", "<script>" + early + "</script></body>")
     if demo:
@@ -500,7 +500,12 @@ class Server:
         task = Thread(target=sweep, daemon=True)
         task.start()
         try:
-            self.server.run(sockets=[self.socket])
+            # psycopg's async handoff needs socket readers on Windows.
+            if sys.platform == "win32":
+                with asyncio.Runner(loop_factory=asyncio.SelectorEventLoop) as runner:
+                    runner.run(self.server.serve(sockets=[self.socket]))
+            else:
+                self.server.run(sockets=[self.socket])
         finally:
             done.set()
             task.join(5)

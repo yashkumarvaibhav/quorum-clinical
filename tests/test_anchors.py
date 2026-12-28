@@ -27,7 +27,12 @@ BAND = {
 
 
 def test_every_saved_anchor_accepts_explicit_first():
-    corpus = Path(__file__).with_name("intent_cases.jsonl").read_text().splitlines()
+    corpus = (
+        Path(__file__)
+        .with_name("intent_cases.jsonl")
+        .read_text(encoding="utf-8")
+        .splitlines()
+    )
     for case, line in zip(ORIGINAL + ADDITIONAL, corpus, strict=True):
         raw = json.loads(line)
         for event in raw["events"]:

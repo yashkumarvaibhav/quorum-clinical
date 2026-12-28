@@ -18,15 +18,15 @@ from fastapi.responses import HTMLResponse, JSONResponse
 BASE = Path(__file__).parent
 LIMIT_PAGE = (
     (BASE / "limit.html")
-    .read_text()
+    .read_text(encoding="utf-8")
     .replace(
         "@logo",
         (BASE / "static/quorum.svg")
-        .read_text()
+        .read_text(encoding="utf-8")
         .replace("<svg ", '<svg width="34" height="34" aria-hidden="true" '),
     )
 )
-CONFIG = json.loads(Path(__file__).with_name("limits.json").read_text())
+CONFIG = json.loads(Path(__file__).with_name("limits.json").read_text(encoding="utf-8"))
 WINDOW = {"burst": CONFIG["burst_seconds"], "hour": 3600, "day": 86400, "week": 604800}
 LABEL = {
     "requests": "request",

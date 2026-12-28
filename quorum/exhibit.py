@@ -18,7 +18,7 @@ from .landing import threshold
 from .limits import CONFIG
 from .load import bind_date_check, load
 from .plan import BRIEF, Plan
-from .store import connect, fingerprint, home, migrate, secret
+from .store import connect, fingerprint, home, local_database, migrate, secret
 
 SITE = UUID("24949ae8-cd10-4458-b72b-6fd8ed53e14c")
 MARKER = "invented-v3"
@@ -67,7 +67,7 @@ def publish(db, invented):
         "ai.sql",
         "exhibit.sql",
     ):
-        db.execute(Path(__file__).with_name(name).read_text())
+        db.execute(Path(__file__).with_name(name).read_text(encoding="utf-8"))
     db.execute(
         """INSERT INTO quorum_private.public_limits(singleton,starts,budget,invented) VALUES(true,%s,%s,%s)
         ON CONFLICT(singleton) DO UPDATE SET starts=excluded.starts,budget=excluded.budget,invented=excluded.invented""",
@@ -85,6 +85,10 @@ def publish(db, invented):
         (role, SITE),
     ).fetchone():
         db.execute(sql.SQL("CREATE ROLE {} LOGIN NOINHERIT").format(ident))
+        if os.name == "nt":
+            from .windows import role_password
+
+            role_password(db, role)
         db.execute("INSERT INTO quorum_private.readers VALUES(%s,%s)", (role, SITE))
     # No normal service or local demo login can connect to this database.
     for mode in ("auth", "reader", "demo"):
@@ -139,7 +143,7 @@ def prepare(folder=None, *, reset=False):
         or not (directory / "pg/PG_VERSION").is_file()
     ):
         raise ValueError("not a public installation")
-    stamp = marker.read_text() if not fresh else MARKER
+    stamp = marker.read_text(encoding="utf-8") if not fresh else MARKER
     if folder is not None:
         if not fresh and stamp != LOADED:
             raise ValueError("stage a separate installation when changing sources")
@@ -216,12 +220,24 @@ def backup():
     validate_environment()
     source = home()
     destination = source.parent / "next"
-    destination.mkdir(mode=0o700)
-    server = get_server(source / "pg")
+    if os.name == "nt":
+        from .windows import PASSFILE, directory
+
+        if destination.exists():
+            raise FileExistsError
+        directory(destination)
+        shutil.copyfile(source / PASSFILE, destination / PASSFILE)
+    else:
+        destination.mkdir(mode=0o700)
+    server = get_server(source / "pg", start=False)
     with connect() as db:
         subprocess.run(
             [
-                server.bin_path / "pg_basebackup",
+                server.bin_path
+                / ("pg_basebackup.exe" if os.name == "nt" else "pg_basebackup"),
+                "-p",
+                str(db.info.port),
+                "-w",
                 "-h",
                 db.info.host,
                 "-U",
@@ -234,6 +250,9 @@ def backup():
             ],
             check=True,
             timeout=120,
+            env={**os.environ, "PGPASSFILE": str(source / PASSFILE)}
+            if os.name == "nt"
+            else None,
         )
     # pg_basebackup skips Unix sockets but can copy their PID locks.
     # Only this unstarted copy is safe to clean. The source stays live.
@@ -251,16 +270,13 @@ def reconcile():
     stable identities, load receipts and accumulated background populations.
     No requests can reach either copy.
     """
-    from pixeltable_pgserver import get_server
-
     validate_environment()
     latest = home().parent / "latest"
-    if (latest / "public.version").read_text() != LOADED or (
+    if (latest / "public.version").read_text(encoding="utf-8") != LOADED or (
         latest / "identity.key"
     ).read_bytes() != secret():
         raise ValueError("incompatible backup")
-    server = get_server(latest / "pg")
-    with psycopg.connect(server.get_uri()) as live, connect() as staged:
+    with psycopg.connect(local_database(latest)) as live, connect() as staged:
         migrate(live)
         if live.execute(
             "SELECT hospital,key_tag FROM quorum_private.sites"

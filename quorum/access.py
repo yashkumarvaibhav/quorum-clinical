@@ -8,7 +8,7 @@ import psycopg
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
-from .store import SCHEMA_VERSION, connect, home, migrate
+from .store import SCHEMA_VERSION, connect, home, local_database, migrate
 
 COMMON = (
     "identity(bytea,text)",
@@ -112,6 +112,10 @@ def grant_reader(db, site):
             db.execute(
                 sql.SQL("CREATE ROLE {} LOGIN NOINHERIT").format(sql.Identifier(role))
             )
+            if os.name == "nt" and not os.getenv("DATABASE_URL"):
+                from .windows import role_password
+
+                role_password(db, role)
             db.execute(
                 "INSERT INTO quorum_private.readers VALUES (%s,%s)", (role, site)
             )
@@ -145,9 +149,7 @@ def reader_url():
         return url
     if os.getenv("DATABASE_URL"):
         raise ValueError("configure the reader separately")
-    from pixeltable_pgserver import get_server
-
-    return get_server(home() / "pg").get_uri()
+    return local_database(home())
 
 
 SETUP = """

@@ -2,16 +2,27 @@
 
 import hmac
 import os
+import re
 import secrets
+import sys
+from functools import cache
+from hashlib import sha256
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import NamedTemporaryFile, gettempdir
 from uuid import uuid4
 
 import psycopg
 
 
 def home():
-    directory = Path(os.getenv("QUORUM_HOME") or Path.home() / ".local/share/quorum")
+    configured = os.getenv("QUORUM_HOME")
+    if os.name == "nt":
+        from .windows import directory as private_directory
+
+        return private_directory(
+            Path(configured or Path(os.environ["LOCALAPPDATA"]) / "Quorum")
+        )
+    directory = Path(configured or Path.home() / ".local/share/quorum")
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     if directory.stat().st_mode & 0o077:
         raise PermissionError("private directory required")
@@ -23,17 +34,23 @@ def secret():
     keyfile = Path(path) if path else home() / "identity.key"
     if not path and not keyfile.exists():
         # Concurrent first loads must never observe a partially written key.
-        with TemporaryDirectory(dir=keyfile.parent) as folder:
-            candidate = Path(folder) / "new"
-            with open(
-                candidate, "xb", opener=lambda p, flags: os.open(p, flags, 0o600)
-            ) as f:
-                f.write(secrets.token_bytes(32))
-            try:
+        with NamedTemporaryFile(dir=keyfile.parent, delete=False) as f:
+            candidate = Path(f.name)
+            f.write(secrets.token_bytes(32))
+        try:
+            if os.name == "nt":
+                candidate.rename(keyfile)  # Windows refuses to replace an existing key.
+            else:
                 os.link(candidate, keyfile)
-            except FileExistsError:
-                pass
-    if keyfile.stat().st_mode & 0o077:
+        except FileExistsError:
+            pass
+        finally:
+            candidate.unlink(missing_ok=True)
+    if os.name == "nt":
+        from .windows import private
+
+        private(keyfile)
+    elif keyfile.stat().st_mode & 0o077:
         raise PermissionError("private key required")
     key = keyfile.read_bytes()
     if len(key) != 32:
@@ -41,12 +58,56 @@ def secret():
     return key
 
 
-def connect():
-    url = os.getenv("DATABASE_URL")
-    if not url:
-        from pixeltable_pgserver import get_server
+def local_database(root):
+    if os.name == "nt":
+        from .windows import database
 
-        url = get_server(home() / "pg").get_uri()
+        return database(root)
+
+    return _unix_server((root / "pg").resolve()).get_uri()
+
+
+@cache
+def _unix_server(pg):
+    from pixeltable_pgserver import PostgresServer, get_server
+
+    # The pinned launcher passes the socket directory unquoted through
+    # pg_ctl. Keep it short, shell-safe and private, even under shared /tmp.
+    server = get_server(pg, start=False)
+    safe = re.compile(r"[/a-zA-Z0-9_.-]+")
+    limit = 104 if sys.platform == "darwin" else 108
+    if safe.fullmatch(str(pg)) and len(os.fsencode(pg / ".s.PGSQL.5432")) < limit:
+        return get_server(pg)
+    runtime = Path(gettempdir())
+    if runtime.stat().st_mode & 0o077 or runtime.stat().st_uid != os.getuid():
+        runtime = runtime / f"quorum-{os.getuid()}"
+    if (
+        not safe.fullmatch(str(runtime))
+        or len(os.fsencode(runtime / "0123456789/.s.PGSQL.5432")) >= limit
+    ):
+        runtime = Path("/tmp") / f"quorum-{os.getuid()}"
+    runtime.mkdir(mode=0o700, exist_ok=True)
+    info = runtime.lstat()
+    if runtime.is_symlink() or info.st_uid != os.getuid() or info.st_mode & 0o077:
+        raise PermissionError("private socket directory required")
+
+    if not safe.fullmatch(str(pg)):
+        # get_server resolves links. Use its checked data directory via a
+        # private, stable alias so even a short path with spaces is safe.
+        alias = runtime / sha256(os.fsencode(pg)).hexdigest()[:10]
+        try:
+            alias.symlink_to(pg, target_is_directory=True)
+        except FileExistsError:
+            if not alias.is_symlink() or alias.readlink() != pg:
+                raise PermissionError("invalid database alias") from None
+        server = PostgresServer(alias)
+    server.runtime_path = runtime
+    server.start()
+    return server
+
+
+def connect():
+    url = os.getenv("DATABASE_URL") or local_database(home())
     return psycopg.connect(url, connect_timeout=10)
 
 
@@ -79,7 +140,7 @@ def migrate(db):
         "ai.sql",
         "health.sql",
     ):
-        db.execute(Path(__file__).with_name(name).read_text())
+        db.execute(Path(__file__).with_name(name).read_text(encoding="utf-8"))
     db.execute(
         "INSERT INTO quorum_private.installation(version) VALUES (%s) "
         "ON CONFLICT(singleton) DO UPDATE SET version=excluded.version",

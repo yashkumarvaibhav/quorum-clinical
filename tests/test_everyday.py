@@ -58,7 +58,7 @@ def test_every_eligible_selector_reaches_review():
     async def failed():
         return [
             (kind, term, phrase)
-            for kind, terms in json.loads(PROBES.read_text()).items()
+            for kind, terms in json.loads(PROBES.read_text(encoding="utf-8")).items()
             for term, phrase in terms.items()
             if not await reaches(kind, term, phrase)
         ]

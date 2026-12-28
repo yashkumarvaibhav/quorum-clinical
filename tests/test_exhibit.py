@@ -40,7 +40,7 @@ def test_generated_alone(tmp_path):
         generate(folder)
     for path in a.glob("*.csv"):
         assert path.read_bytes() == (b / path.name).read_bytes()
-    with (a / "patients.csv").open() as f:
+    with (a / "patients.csv").open(encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
         assert len({row["Id"] for row in rows}) == len(rows) == SIZE
         assert all(not row["SSN"] and not row["FIRST"] for row in rows)
@@ -50,12 +50,14 @@ def test_generated_alone(tmp_path):
 
 
 def test_foreign_home_fails_closed(tmp_path, monkeypatch):
-    monkeypatch.setenv("QUORUM_HOME", str(tmp_path))
+    monkeypatch.setenv("QUORUM_HOME", str(tmp_path / "private"))
     monkeypatch.setenv("DATABASE_URL", "invalid")
     with pytest.raises(ValueError, match="dedicated"):
         prepare()
     monkeypatch.delenv("DATABASE_URL")
-    (tmp_path / "unrelated").touch()
+    from quorum.store import home
+
+    (home() / "unrelated").touch()
     with pytest.raises(ValueError, match="not a public"):
         prepare()
 
@@ -374,7 +376,7 @@ def test_landing_matches_real_counter(exhibition):
 
     from scripts.demo_landing import examples
 
-    expected = json.loads(Path("web/src/landing.json").read_text())
+    expected = json.loads(Path("web/src/landing.json").read_text(encoding="utf-8"))
     assert examples(exhibition) == expected
 
 

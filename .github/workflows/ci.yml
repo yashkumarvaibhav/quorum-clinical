@@ -17,8 +17,12 @@ jobs:
           fetch-depth: 0
       - run: bash scripts/check-repo.sh
   synthetic-data:
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -27,15 +31,21 @@ jobs:
       - run: uv sync --locked
       - run: uv run --locked ruff check quorum tests
       - run: uv run --locked ruff format --check quorum tests
-      - run: uv run --locked pytest -q
       - name: Exercise installed command with invented records
         run: |
-          uv run --locked python -m tests.generate "$RUNNER_TEMP/sample"
-          uv run --locked quorum --data "$RUNNER_TEMP/sample"
-          uv run --locked quorum --no-shift --data "$RUNNER_TEMP/sample"
+          uv run --locked python -c "from pathlib import Path; from tests.test_questions import generate; generate(Path('fixtures-generated'), 12)"
+          uv run --locked quorum --data fixtures-generated
+          uv run --locked quorum --no-shift --data fixtures-generated
+      - name: Open the reviewer, fetch the website and verify a signed-in count
+        run: uv run --locked python -m tests.launch --data fixtures-generated --open --port 0
+      - run: uv run --locked pytest -q --tb=short
   connected-browser:
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -44,9 +54,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: npm ci && npm test && npm run product
+      - run: npm ci
+        working-directory: web
+      - run: npm test
+        working-directory: web
+      - run: npm run product
         working-directory: web
       - name: Check packaged files match the source
+        if: runner.os == 'Linux'
         run: test -z "$(git status --porcelain -- quorum/static)"
       - run: uv run --locked python -m tests.browser
   public-fixture:

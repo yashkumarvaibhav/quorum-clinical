@@ -4,7 +4,7 @@
 uv run quorum --data /path/to/folder --open
 ```
 
-Install [uv](https://docs.astral.sh/uv/) first. Run the command from this checkout, replacing the path with the folder containing the four synthetic CSVs. Use a regular user account. Quorum uses Python 3.11–3.13. uv can install Python and the dependencies on the first run, including local PostgreSQL. The website is bundled.
+On **Windows, macOS or Linux**, install [uv](https://docs.astral.sh/uv/) and run from this checkout as a regular user. Point to the four synthetic CSVs. In PowerShell, for example, use `uv run quorum --data "C:\Sample data" --open`. Quorum uses Python 3.11–3.13. uv can install Python and the dependencies on the first run, including local PostgreSQL. The website is bundled.
 
 The terminal shows the research question and answer and prints the local address. If a browser doesn’t open, follow that address. If port 8080 is busy, add `--port 0` for a free port. Keep the terminal open. Press **Ctrl+C** to stop. Running the same command again skips the import when the latest verified load still matches the files and settings. Omit `--open` for a full verification and terminal report only.
 
@@ -33,7 +33,7 @@ Without a folder, `uv run quorum-api --demo` opens the last loaded local hospita
 
 ## Put the demo online
 
-Use a dedicated two-core Ubuntu server with 2 GB RAM, Git, sudo and a DNS name pointing directly to it. Allow inbound TCP 80 and 443 and outbound HTTPS. Leave room on disk for the working database, private staging copies and Docker images.
+**Linux only.** Use a dedicated two-core Ubuntu server with 2 GB RAM, Git, sudo and a DNS name pointing directly to it. Allow inbound TCP 80 and 443 and outbound HTTPS. Leave room on disk for the working database, private staging copies and Docker images.
 
 1. As a regular user, clone the project. Replace the host and path below before running the installer. Keep the supplied folder **outside the checkout**, separate from the submission. The short-lived loader runs as UID 10001 and needs read access to the four CSVs and search access to their directory. Keep the containing parent directory private.
 
@@ -73,8 +73,6 @@ The burst limit is **500 requests per IP in 10 seconds**. A full office of 20 ca
 
 For a review using your own synthetic files, load the folder below and run `uv run quorum-api --demo`. For invitation-only access see [normal startup](#normal-startup).
 
-On Linux with uv and Python 3.11, use a normal user account. The project declares its dependencies and uv installs them on first use.
-
 ```sh
 uv run quorum --data /path/to/folder
 ```
@@ -83,7 +81,7 @@ The folder must contain patients.csv, conditions.csv, medications.csv and observ
 
 **Upgrading the count engine** requires a fresh load of each hospital with its existing home and key. Stop the API, run `uv run quorum --data /path/to/folder` with the usual hospital option, then restart the API. Provisioning alone cannot rebuild the clinical projection. The release ledger stays in place.
 
-The embedded server uses a Unix socket and stops after use. Data persists under ~/.local/share/quorum/pg. Set QUORUM_HOME to a private directory to isolate a run. Set DATABASE_URL in the environment to use an existing PostgreSQL database instead. Use a dedicated, trusted database and a loader role able to create a schema, tables, views and temporary tables. The loader owns the private schema. Do not give that role to researchers. No .env file is read automatically.
+The embedded database stops after use. Linux and macOS use a Unix socket and `~/.local/share/quorum`. Windows uses authenticated loopback and `%LOCALAPPDATA%\Quorum` on local NTFS. Keep the whole folder private, including `database.conf`. For a separate run, set `QUORUM_HOME` to a new folder and let Quorum create it. A shared drive without Windows access controls cannot protect the key. Set DATABASE_URL in the environment to use an existing PostgreSQL database instead. Use a dedicated, trusted database and a loader role able to create a schema, tables, views and temporary tables. The loader owns the private schema. Do not give that role to researchers. No .env file is read automatically.
 
 Use `--hospital UUID` with a different operator-assigned UUID for each hospital. Omitting it uses one local demonstration namespace. Each changed load replaces that hospital's current rows. Load reports, logical row positions, review decisions and the release ledger survive replacement. Never reuse a namespace for unrelated sources. An operator can load any hospital. Application accounts and sessions belong to one hospital.
 
@@ -163,7 +161,7 @@ Researchers can use the same docs to run `GET /search?q=insulin`, `POST /questio
 
 ### Ask in plain language
 
-The manual builder works without any key. Fresh normal hospitals start with AI off. The local reviewer demo has its own read-only OpenAI approval. Set `OPENAI_API_KEY` in the server environment to try it. A missing key never selects a different service. After loading, start the entire demo with `uv run quorum-api --demo`. Existing local installations install the policy functions on startup if absent. For an existing external database, stop the API and run `uv run quorum-api --provision` as operator for each hospital before restarting. Old drafts with no verifiable approval are cleared during migration.
+The manual builder works without any key. Fresh normal hospitals start with AI off. The local reviewer demo has its own read-only OpenAI approval. Use the `--open` prompt or set `OPENAI_API_KEY` in the server environment. A missing key never selects a different service. After loading, start the entire demo with `uv run quorum-api --demo`. Existing local installations install the policy functions on startup if absent. For an existing external database, stop the API and run `uv run quorum-api --provision` as operator for each hospital before restarting. Old drafts with no verifiable approval are cleared during migration.
 
 1. The operator sets server credentials as needed. Outside connections use `OPENAI_API_KEY`, `META_MODEL_API_KEY` or `GROQ_API_KEY`. For hospital AI, set `QUORUM_INTERNAL_URL` to the trusted OpenAI-compatible HTTP(S) base, including the version path, for example `http://127.0.0.1:8001/v1`. An address ending in `/chat/completions` also works. Use `QUORUM_INTERNAL_KEY` only if required. Never put a credential in the URL. Verify network isolation, logging and retention at that service before treating it as internal.
 2. An administrator opens **Connections** and registers the intended service. Enter the served model name for an internal connection. Replacing the active connection switches AI off.

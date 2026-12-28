@@ -84,7 +84,7 @@ async def reaches(kind, term, phrase):
 
 
 async def measure(folder=None, verbose=False):
-    probes = json.loads(PROBES.read_text())
+    probes = json.loads(PROBES.read_text(encoding="utf-8"))
     denominator = eligible(folder) if folder else probes
     results = Counter()
     for k, terms in denominator.items():

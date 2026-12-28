@@ -32,3 +32,6 @@ test-results/
 /log.txt
 /.quorum/
 /fixtures-generated/
+
+# Credentials for the embedded Windows database
+database.conf

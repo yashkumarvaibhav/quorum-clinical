@@ -94,7 +94,7 @@ def generate(folder: Path, adults=12):
     drug(raw, stop="2023-01-02T00:00:00Z")
     patient("UnparseableMarker", "2000-13-39")
     for name, rows in data.items():
-        with (folder / (name + ".csv")).open("w", newline="") as f:
+        with (folder / (name + ".csv")).open("w", encoding="utf-8", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=HEADERS[name].split())
             writer.writeheader()
             writer.writerows(rows)
