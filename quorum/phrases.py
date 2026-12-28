@@ -64,6 +64,7 @@ medication|medicamento|médicament|medikament
 taking|usaram|usando|tomando|prenant
 received|erhalten|bekamen|paya|milne|mili|diya
 age|alter|idade|edad|âge|umar
+aged between|between the ages of|between ages
 male|hombres de sexo masculino|de sexo masculino
 female|de sexo femenino|de sexo feminino
 or|o bien

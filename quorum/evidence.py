@@ -207,6 +207,47 @@ def numbers(text):
     return (n for n, _ in quantities(text))
 
 
+AGE_BAND = re.compile(r"\bbetween (\d{1,3}) and (\d{1,3})\b(?!\.\d|%)")
+
+
+def age_bands(text):
+    """Distinguish age language from numeric tests and time intervals."""
+    for band in AGE_BAND.finditer(text):
+        before, after = text[: band.start()], text[band.end() :]
+        if re.match(r" (?:days?|weeks?|months?|tests?|records?)\b", after):
+            continue
+        if (
+            not before
+            or re.search(
+                r"\b(?:age|aged|ages|women|men|patients|people|adults|those|anyone|everyone|how many)(?: (?:who )?(?:was|were|are))? $",
+                before,
+            )
+            or re.match(r" years? old\b", after)
+        ):
+            yield band
+
+
+def ranges_supported(text, raw, events):
+    """Each 'between' needs its own evidence, including mixed age/lab questions."""
+    intervals = len(re.findall(r"\bbetween\b", text))
+    lab_ranges = sum("upper_op" in e for e in events)
+    bands = list(age_bands(text))
+    if not bands:
+        return intervals == lab_ranges
+    if len(bands) != 1 or intervals != lab_ranges + 1:
+        return False
+    band = bands[0]
+    if (int(band[1]), int(band[2])) != (raw.get("min_age"), raw.get("max_age")):
+        return False
+    try:
+        _, spans = quotes(text, raw.get("age_words"))
+    except ValueError:
+        return False
+    return all(
+        any(a <= band.start(i) and band.end(i) <= b for a, b in spans) for i in (1, 2)
+    )
+
+
 def age_number(field, age, words, source, spans):
     """Return the number actually cited, or None for the adult convention."""
     if type(age) is not int or not 0 <= age <= 150:
@@ -359,6 +400,8 @@ def check_band(event, question, spans, claims, used, hints):
     if len(matches) != 1:
         raise ValueError("quote one range")
     lower, upper = matches[0]
+    if any(band.start(1) == lower.start() for band in age_bands(source)):
+        raise ValueError("age bounds cannot supply a lab range")
     strict = re.search(r"\bstrictly between\s+$", source[: lower.start()])
     if re.search(
         r"\bor (?:above|below|higher|lower|more|less)\b|\b(?:excluding|exclusive|except|outside|not between)\b",

@@ -47,7 +47,12 @@ class Criterion(Closed):
                 upper_unit=self.upper.unit,
             )
         if self.first:
-            out["first"] = True
+            if self.group != "anchor":
+                out["first"] = True
+            elif self.latest or self.comparison or self.upper:
+                # Only a plain anchor is implicitly first. Filtering a lab
+                # before choosing its date could change the requested cohort.
+                raise ValueError("ambiguous first anchor")
         if self.distinct_days:
             out["distinct_days"] = True
         if self.minimum_records is not None:
