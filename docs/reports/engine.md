@@ -1,5 +1,7 @@
 # Question engine and FastAPI
 
+For current selection, tie, ingestion and disclosure rules see [Counting on written calendar days](counting.md). Measurements below describe the earlier engine.
+
 ## Progress
 
 Profiling both count paths and the release lock on the existing database. Keeping the original concurrency, refusal and isolation tests intact.
@@ -36,7 +38,7 @@ Each line below is a complete request to `POST /questions`.
 - Exclusion means no recorded match under that clause. Missing history, unrecognized ingredients or an incomplete observation period can change the interpretation. A released exclusion carries this warning.
 - `within_days` limits the specified direction inclusively. Strictly after with 90 days means days 1 through 90. Use `on_or_after` to include day zero. The same rule applies backwards.
 - `min_count` counts retained matching records after exact deduplication. Two different retained results on the same day can qualify. A single prescription containing multiple matching ingredients contributes once.
-- A numeric latest comparison first chooses the last usable reading inside the window, then checks its value. A later low result defeats an earlier high result. Ties on the same written day use the later CSV position. A bare lab means occurrence, including a held value with usable timing. A latest lab occurrence can also anchor other events. No value filter on a latest anchor. Latest and exclusion each require a minimum of one.
+- A numeric latest comparison first chooses the last usable reading inside the window, then checks its value. A later low result defeats an earlier high result. The updated engine requires all usable readings tied on the selected day to pass. A bare lab means occurrence, including a held value with usable timing. A latest lab occurrence can also anchor other events. No value filter on a latest anchor. Latest and exclusion each require a minimum of one.
 
 ## Verification and performance
 
