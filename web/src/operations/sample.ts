@@ -156,7 +156,7 @@ export const badInputs = [
 export const roles = {
   researcher: ['Researcher', 'Ask questions and count patients.'],
   manager: ['Data manager', 'Check imports and data quality.'],
-  officer: ['Privacy officer', 'Review requests for counts.'],
+  officer: ['Privacy officer', 'Review decisions and control AI access.'],
   admin: ['Admin', 'Manage roles and access.'],
 }
 export type Role = keyof typeof roles
@@ -173,10 +173,12 @@ export const permissions: Record<Role, string[]> = {
   officer: [
     'Read the decision log and exact reasons',
     'Compare requests with earlier answers',
+    'Approve AI connections, set text retention and inspect activity',
   ],
   admin: [
     'Invite, block and restore members',
     'Assign roles and review permissions',
+    'Register AI connections for officer approval',
   ],
 }
 export type Member = {

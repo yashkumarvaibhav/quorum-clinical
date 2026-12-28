@@ -1,0 +1,209 @@
+.ai-panel,
+.ai-route {
+  overflow-wrap: anywhere;
+  line-height: 1.48;
+}
+.ai-panel {
+  max-width: 900px;
+}
+.ai-panel > p,
+.ai-panel form > p {
+  margin: 14px 0;
+  color: var(--muted);
+}
+.ai-panel fieldset {
+  border: 0;
+  margin: 28px 0 12px;
+  min-width: 0;
+  padding: 0;
+}
+.ai-panel legend {
+  font-size: 21px;
+  font-weight: 650;
+  margin-bottom: 6px;
+}
+.ai-current,
+.ai-item,
+.ai-entry {
+  padding: 20px 24px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: white;
+  margin: 10px 0;
+}
+.ai-current,
+.ai-item,
+.ai-route,
+.ai-actions,
+.ai-time {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.ai-current {
+  background: #e1ecff;
+  border-color: #c4d8ff;
+}
+.ai-current > div,
+.ai-item > div:first-of-type,
+.ai-route > div {
+  flex: 1;
+  min-width: 0;
+}
+.ai-current svg,
+.ai-route svg,
+.ai-route a,
+.ai-panel .op-link {
+  color: var(--blue);
+}
+.ai-item:has(:checked) {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 1px var(--blue);
+}
+.ai-item p,
+.ai-entry p,
+.ai-current p,
+.ai-item small,
+.ai-entry small {
+  font-size: 14px;
+  color: var(--muted);
+}
+.ai-panel label,
+.ai-panel strong {
+  font-weight: 600;
+}
+.ai-panel input[type='radio'] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--blue);
+}
+.ai-panel input:not([type='radio']) {
+  display: block;
+  background: white;
+  border: 1px solid #afbdd0;
+  padding: 10px;
+  border-radius: 9px;
+  margin-top: 5px;
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+}
+.ai-panel .ai-time label {
+  flex: 1 1 190px;
+}
+.ai-panel .ai-item div > label:has(input) {
+  display: block;
+  margin-top: 12px;
+}
+.ai-panel .op-link,
+.ai-stop {
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 8px 0;
+}
+.ai-stop {
+  border: 1px solid #9a3434;
+  border-radius: 12px;
+  background: white;
+  color: #942a2a;
+  padding: 10px 17px;
+}
+.ai-entry h3 {
+  font-size: 18px;
+  margin: 6px 0;
+}
+.ai-entry pre {
+  max-height: 55vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: #f3f6fa;
+  padding: 12px;
+  border-radius: 8px;
+  font: 13px/1.5 monospace;
+}
+.ai-route {
+  margin: 16px 0;
+  padding: 14px 16px;
+  background: #f1f6ff;
+  color: #384d68;
+  font-size: 14px;
+  align-items: flex-start;
+  border-radius: 14px;
+  gap: 9px;
+}
+.ai-route a {
+  display: inline-flex;
+  align-items: center;
+  font-weight: 600;
+  gap: 3px;
+}
+.ai-route svg {
+  flex-shrink: 0;
+}
+.ai-route strong {
+  color: #152f52;
+}
+.ai-route span {
+  font-size: 13px;
+}
+.ai-route p {
+  margin: 3px 0;
+}
+.word-choice strong {
+  display: block;
+  margin: 8px 0;
+}
+@media (max-width: 680px) {
+  .ai-item,
+  .ai-entry,
+  .ai-current {
+    padding: 16px;
+    gap: 10px;
+  }
+  .ai-item .ai-actions {
+    width: 100%;
+  }
+  .ops nav:has([href='#activity']),
+  .ops nav:has([href='#connections']) {
+    gap: 12px;
+    font-size: 14px;
+  }
+  .ops nav:has([href='#activity']) svg,
+  .ops nav:has([href='#connections']) svg {
+    display: none;
+  }
+}
+
+.ai-entry h4 {
+  margin: 12px 0 6px;
+}
+.ai-entry .ai-quote {
+  white-space: pre-wrap;
+  font-size: 17px;
+  color: var(--ink);
+  border-left: 3px solid var(--blue);
+  padding-left: 12px;
+}
+.ai-panel .ai-item label {
+  display: inline-block;
+}
+.ai-panel .ai-current {
+  align-items: flex-start;
+}
+.ai-panel .ai-current svg {
+  flex-shrink: 0;
+}
+.ai-panel .ai-item input[type='radio'] {
+  flex-shrink: 0;
+}
+@media (max-width: 540px) {
+  .ai-current .ai-stop {
+    width: 100%;
+  }
+  .ai-route {
+    font-size: 14px;
+  }
+}

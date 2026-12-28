@@ -1,0 +1,556 @@
+import { useEffect, useState } from 'react'
+import {
+  ArrowUpRight,
+  ShieldCheck,
+  Server,
+  Power,
+  RefreshCw,
+} from 'lucide-react'
+import { api } from './client'
+import { useResource } from './operations/resource'
+import './ai.css'
+
+type Route = {
+  service: string
+  endpoint: string
+  model: string
+  available: boolean
+}
+export type Policy = {
+  version: number
+  chosen: string | null
+  active: Route | null
+  connections: Route[]
+  options?: Route[]
+  demo: boolean
+  draft_hours: number
+  sent_hours: number
+  cleaned: string | null
+}
+const names: Record<string, string> = {
+  openai: 'OpenAI',
+  muse: 'Meta',
+  groq: 'Groq',
+  inside: 'Hospital AI',
+}
+const stamp = (t: string) =>
+  new Date(t).toLocaleString('en-GB', { timeZone: 'UTC' }) + ' UTC'
+const hours = (n: number) =>
+  n === 168 ? '7 days' : n === 1 ? '1 hour' : n + ' hours'
+
+export function Destination({ policy }: { policy?: Policy }) {
+  const r = policy?.active
+  return (
+    <div className="ai-route">
+      <ShieldCheck size={18} />
+      <div>
+        <strong>
+          {!policy
+            ? 'Checking AI settings…'
+            : !r
+              ? 'AI is off'
+              : (r.service === 'inside'
+                  ? 'Inside the hospital'
+                  : 'Outside the hospital · ' + names[r.service]) +
+                ' · ' +
+                r.model}
+        </strong>
+        {r && policy && (
+          <>
+            {' '}
+            <span>{r.endpoint}</span>
+            <p>
+              {r.available
+                ? r.service === 'inside'
+                  ? 'Questions and replies go to this hospital connection.'
+                  : 'Screened questions and earlier replies may be sent together.'
+                : 'Connection unavailable. No backup will be used.'}{' '}
+              Draft text up to {hours(policy.draft_hours)}. Request text up to{' '}
+              {hours(policy.sent_hours)} here.
+            </p>
+          </>
+        )}
+        <a href="#activity">
+          View AI activity <ArrowUpRight size={14} />
+        </a>
+      </div>
+    </div>
+  )
+}
+
+export function AiSettings({ admin = false }: { admin?: boolean }) {
+  const { data, notice, reload } = useResource<Policy>('/ai', 'AI settings')
+  const [busy, wait] = useState(false)
+  const [status, say] = useState('')
+  async function save(body: object | null) {
+    if (!data || busy) return
+    wait(true)
+    say('')
+    try {
+      await api(
+        body === null
+          ? '/officer/ai/stop'
+          : admin
+            ? '/admin/ai'
+            : '/officer/ai',
+        {
+          version: data.version,
+          ...body,
+        },
+      )
+      say(
+        admin
+          ? 'Connections updated. The officer decides what may be used.'
+          : 'Hospital settings saved. Older drafts must be restarted.',
+      )
+    } catch {
+      say(
+        'Could not confirm this change. Check the current settings and try again.',
+      )
+    } finally {
+      wait(false)
+      reload()
+    }
+  }
+  return (
+    <section className="ai-panel">
+      <div className="op-heading">
+        <h1>{admin ? 'AI connections' : 'AI permissions'}</h1>
+        <button className="op-link" onClick={reload} disabled={busy}>
+          <RefreshCw size={16} />
+          Refresh
+        </button>
+      </div>
+      {status && <p role="status">{status}</p>}
+      {data ? (
+        <Settings key={data.version} {...{ data, admin, save, busy }} />
+      ) : (
+        notice
+      )}
+    </section>
+  )
+}
+
+function Settings({
+  data,
+  admin,
+  save,
+  busy,
+}: {
+  data: Policy
+  admin: boolean
+  save: (b: object | null) => void
+  busy: boolean
+}) {
+  const [chosen, pick] = useState(data.chosen)
+  const [model, type] = useState(
+    data.connections.find((x) => x.service === 'inside')?.model || '',
+  )
+  const [draft, draftTime] = useState(String(data.draft_hours))
+  const [sent, sentTime] = useState(String(data.sent_hours))
+  const routes = data.options ?? data.connections
+  return (
+    <>
+      <div className="ai-current">
+        {data.active ? <Server /> : <Power />}
+        <div>
+          <small>
+            Current decision · {data.demo ? 'Read-only demo' : 'This hospital'}
+          </small>
+          <h2>
+            {data.active
+              ? names[data.active.service] + ' · ' + data.active.model
+              : 'AI off'}
+          </h2>
+          {data.active && (
+            <p>
+              {data.active.endpoint}{' '}
+              {data.active.available ? '' : ' · Unavailable'}
+            </p>
+          )}
+        </div>
+        {!admin && !data.demo && data.active && (
+          <button
+            className="ai-stop"
+            disabled={busy}
+            onClick={() => save(null)}
+          >
+            Turn AI off
+          </button>
+        )}
+      </div>
+      {data.demo && (
+        <p>
+          Only the listed demo service is approved. A missing key leaves the
+          manual builder available. Demo visitors cannot change settings.
+        </p>
+      )}
+      {!data.demo && (
+        <p>
+          {admin
+            ? 'Register a connection for officer review. Changing the active connection switches AI off. Keys stay on the server.'
+            : 'Only one connection can be active. No other service will take over if it fails. Turning AI off cancels unsent questions. Sent text cannot be recalled.'}
+        </p>
+      )}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (!admin && !data.demo)
+            save({
+              service: chosen,
+              draft_hours: Number(draft),
+              sent_hours: Number(sent),
+            })
+        }}
+      >
+        <fieldset disabled={data.demo || busy}>
+          <legend>
+            {admin ? 'Available connections' : 'Where can questions go?'}
+          </legend>
+          {!admin && (
+            <div className="ai-item">
+              <input
+                type="radio"
+                id="none"
+                name="service"
+                checked={!chosen}
+                onChange={() => pick(null)}
+              />
+              <div>
+                <label htmlFor="none">No AI</label>
+                <p>Researchers can build and run plans manually.</p>
+              </div>
+            </div>
+          )}
+          {!routes.length && (
+            <p>No connections registered. An administrator can set one up.</p>
+          )}
+          {routes.map((r) => {
+            const inside = r.service === 'inside'
+            const existing = data.connections.find(
+              (x) => x.service === r.service,
+            )
+            return (
+              <div className="ai-item" key={r.service}>
+                {!admin && (
+                  <input
+                    type="radio"
+                    id={'route-' + r.service}
+                    name="service"
+                    checked={chosen === r.service}
+                    onChange={() => pick(r.service)}
+                  />
+                )}
+                <div>
+                  <label htmlFor={'route-' + r.service}>
+                    <strong>
+                      {inside
+                        ? 'Inside the hospital'
+                        : 'Outside · ' + names[r.service]}
+                      {r.model ? ' · ' + r.model : ''}
+                    </strong>
+                  </label>
+                  <p>
+                    {r.endpoint ||
+                      'Ask the operator to set QUORUM_INTERNAL_URL on this server.'}
+                  </p>
+                  <small>
+                    {inside
+                      ? 'Any wording allowed. Verify that the service stays inside the hospital.'
+                      : 'Strict vocabulary for every question and reply.'}{' '}
+                    {!r.available && 'Unavailable on this server.'}
+                  </small>
+                  {admin && existing && (
+                    <p>
+                      Registered · {existing.endpoint} · {existing.model}
+                    </p>
+                  )}
+                  {admin && inside && !data.demo && r.endpoint && (
+                    <label>
+                      Model name
+                      <input
+                        id="route-inside"
+                        value={model}
+                        maxLength={150}
+                        onChange={(e) => type(e.target.value)}
+                        placeholder="Model served by this address"
+                      />
+                    </label>
+                  )}
+                </div>
+                {admin && !data.demo && (
+                  <div className="ai-actions">
+                    {r.endpoint &&
+                      (!inside || model.trim()) &&
+                      (!existing ||
+                        existing.endpoint !== r.endpoint ||
+                        (inside && existing.model !== model)) && (
+                        <button
+                          type="button"
+                          className="op-link"
+                          onClick={() =>
+                            save({
+                              service: r.service,
+                              model: inside ? model.trim() : r.model,
+                            })
+                          }
+                        >
+                          {existing ? 'Replace' : 'Register'} {names[r.service]}
+                        </button>
+                      )}
+                    {existing && (
+                      <button
+                        type="button"
+                        className="op-link"
+                        onClick={() =>
+                          save({ service: r.service, remove: true })
+                        }
+                      >
+                        Remove {names[r.service]}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </fieldset>
+        {!admin && (
+          <>
+            <fieldset className="ai-time" disabled={data.demo || busy}>
+              <legend>Delete text automatically</legend>
+              <label>
+                Draft hours · 1 to 24
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  max={24}
+                  value={draft}
+                  onChange={(e) => draftTime(e.target.value)}
+                />
+              </label>
+              <label>
+                Sent text hours · 1 to 168
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  max={168}
+                  value={sent}
+                  onChange={(e) => sentTime(e.target.value)}
+                />
+              </label>
+            </fieldset>
+            <p>
+              Shortening a limit also applies to existing text. Longer limits
+              apply only to new text. Providers may keep separate copies.
+            </p>
+            <p>
+              Last successful cleanup ·{' '}
+              {data.cleaned ? stamp(data.cleaned) : 'No completed run'}
+            </p>
+            {!data.demo && (
+              <button className="button" disabled={busy}>
+                Save permissions
+              </button>
+            )}
+          </>
+        )}
+        {busy && <p role="status">Saving changes…</p>}
+      </form>
+    </>
+  )
+}
+
+function RequestBody({ text }: { text: string }) {
+  let question = ''
+  try {
+    const context = JSON.parse(JSON.parse(text).messages[1].content)
+    if (typeof context.question === 'string') question = context.question
+  } catch {
+    /* The exact body below is the authoritative receipt. */
+  }
+  return (
+    <>
+      {question && (
+        <>
+          <h4>Question and replies in this request</h4>
+          <p className="ai-quote">{question}</p>
+        </>
+      )}
+      <h4>Exact request body</h4>
+      <pre tabIndex={0}>{text}</pre>
+    </>
+  )
+}
+
+type Entry = {
+  id: number
+  at: string
+  who: string
+  event: string
+  target: Route & Partial<Policy>
+  original?: number
+  expires?: string
+  outcome?: string
+  available: boolean
+}
+export function Activity({
+  officer = false,
+  demo = false,
+}: {
+  officer?: boolean
+  demo?: boolean
+}) {
+  const [prior, page] = useState<number[]>([])
+  const { data, notice, reload } = useResource<Entry[]>(
+    '/ai/activity' + (prior.length ? '?before=' + prior.at(-1) : ''),
+    'AI activity',
+  )
+  const [opened, show] = useState<{
+    id: number
+    text: string
+    expiry: string
+  }>()
+  const [busy, wait] = useState(false)
+  const [error, fail] = useState(false)
+  useEffect(() => {
+    if (!opened) return
+    const timer = setTimeout(
+      () => show(undefined),
+      Math.max(0, Math.min(60000, Date.parse(opened.expiry) - Date.now())),
+    )
+    return () => clearTimeout(timer)
+  }, [opened])
+  async function open(e: Entry) {
+    wait(true)
+    fail(false)
+    show(undefined)
+    try {
+      const r = await api<{ body: string }>('/ai/activity/' + e.id, {})
+      show({ id: e.id, text: r.body, expiry: e.expires! })
+    } catch {
+      fail(true)
+    } finally {
+      wait(false)
+    }
+  }
+  function load(ids: number[]) {
+    page(ids)
+    show(undefined)
+    fail(false)
+    reload()
+  }
+  return (
+    <section className="ai-panel">
+      <div className="op-heading">
+        <h1>AI activity</h1>
+        <button className="op-link" onClick={() => load([])} disabled={busy}>
+          <RefreshCw size={16} />
+          Refresh
+        </button>
+      </div>
+      <p>
+        {officer
+          ? 'Hospital requests and settings.'
+          : 'Your requests and text views.'}{' '}
+        Opening a request is recorded. Text closes after one minute. Refresh to
+        see new entries.
+      </p>
+      {demo && officer && (
+        <p>
+          Demo visitors can inspect their own texts only in their researcher
+          session.
+        </p>
+      )}
+      {error && (
+        <p role="alert">
+          Text expired or unavailable. Refresh to check its status.
+        </p>
+      )}
+      {busy && <p role="status">Opening request…</p>}
+      {!data ? (
+        notice
+      ) : !data.length ? (
+        <p className="ai-item">No activity here yet.</p>
+      ) : (
+        data.map((e) => {
+          const r = e.target
+          const chosen = r.connections?.find((v) => v.service === r.chosen)
+          return (
+            <article key={e.id} className="ai-entry">
+              <small>
+                #{e.id} · {stamp(e.at)} · {e.who}
+              </small>
+              <h3>
+                {e.event === 'request'
+                  ? names[r.service] + ' · ' + r.model + ' · ' + e.outcome
+                  : e.event === 'opened'
+                    ? 'Opened request #' + e.original
+                    : e.event === 'stop'
+                      ? 'AI switched off'
+                      : e.event === 'policy'
+                        ? 'Permissions saved · ' +
+                          (chosen ? names[chosen.service] : 'AI off')
+                        : (e.event === 'remove' ? 'Removed ' : 'Registered ') +
+                          names[r.service]}
+              </h3>
+              {r.endpoint && <p>{r.endpoint}/chat/completions</p>}
+              {e.event === 'policy' && (
+                <p>
+                  Drafts {r.draft_hours}h · Sent text {r.sent_hours}h
+                </p>
+              )}
+              {e.expires && (
+                <p>
+                  {e.available
+                    ? 'Text expires ' + stamp(e.expires)
+                    : 'Text expired or restricted'}
+                </p>
+              )}
+              {opened?.id === e.id ? (
+                <>
+                  <button className="op-link" onClick={() => show(undefined)}>
+                    Close text
+                  </button>
+                  <RequestBody text={opened.text} />
+                </>
+              ) : (
+                e.available && (
+                  <button
+                    className="op-link"
+                    disabled={busy}
+                    onClick={() => open(e)}
+                  >
+                    Open request text
+                  </button>
+                )
+              )}
+            </article>
+          )
+        })
+      )}
+      <div className="ai-actions">
+        {!!prior.length && (
+          <button
+            disabled={busy}
+            className="op-link"
+            onClick={() => load(prior.slice(0, -1))}
+          >
+            Newer entries
+          </button>
+        )}
+        {data?.length === 40 && (
+          <button
+            disabled={busy}
+            className="op-link"
+            onClick={() => load([...prior, data[39].id])}
+          >
+            Older entries
+          </button>
+        )}
+      </div>
+    </section>
+  )
+}

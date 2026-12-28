@@ -4,7 +4,7 @@ import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 
 // Run against an isolated, loaded demo server. No real accounts or data.
-const browser = await chromium.launch({ channel: 'chrome' })
+const browser = await chromium.launch({ channel: 'chrome', env: {...process.env,TMPDIR:process.env.CHROME_TEMP || process.env.TMPDIR} })
 const url = process.env.PRODUCT_URL || 'http://127.0.0.1:4197/'
 const expected = Number(process.env.EXPECT_RELEASE)
 try {
@@ -82,7 +82,15 @@ try {
     invited.on('request', (request) => {
       if (new URL(request.url()).pathname === '/questions') counts.push(request)
     })
+    await invited.getByText(/Outside the hospital/).waitFor()
     await inspectReview('empty')
+    await ask.fill('Count folks with gout')
+    await reviewPlan.click()
+    await invited.locator('.word-choice strong').waitFor()
+    assert.equal(await invited.locator('.word-choice strong').innerText(),'Count people with gout')
+    await invited.getByRole('button',{name:'Use corrected wording'}).tap()
+    await runCount.waitFor()
+    await invited.getByRole('link',{name:'New question'}).click()
     await ask.fill('Count people named Example')
     await reviewPlan.click()
     await invited.getByText(/looks personal/).waitFor()
@@ -243,6 +251,48 @@ try {
     console.log(
       'Clarification, reload, review, explicit Run and offline fallback passed',
     )
+    const reviewer = await browser.newPage()
+    reviewer.setDefaultTimeout(10000)
+    await reviewer.context().addCookies([{name:'quorum_session',value:process.env.REVIEW_COOKIE.split('=')[1],url:normal}])
+    await reviewer.goto(normal+'#permissionsAI')
+    await reviewer.getByText(/Last successful cleanup/).waitFor()
+    async function capture(page,label) {
+      for(const width of [360,1440]){
+        await page.setViewportSize({width,height:900})
+        await page.evaluate(()=>document.fonts.ready)
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,label)
+        if(process.env.REVIEW_SHOTS)await page.screenshot({path:process.env.REVIEW_SHOTS+'/'+label+width+'.png',fullPage:true})
+      }
+    }
+    await capture(reviewer,'permissions')
+    await reviewer.getByRole('link',{name:'AI activity'}).click()
+    await reviewer.getByRole('button',{name:'Open request text'}).first().click()
+    await reviewer.locator('pre').waitFor()
+    assert.match(await reviewer.locator('pre').innerText(),/messages/)
+    await capture(reviewer,'inspect')
+    await reviewer.getByRole('button',{name:'Refresh'}).click()
+    await reviewer.getByText(/Opened request/).first().waitFor()
+    await invited.getByRole('link',{name:/View AI activity/}).click()
+    await invited.getByRole('button',{name:'Open request text'}).first().waitFor()
+    await capture(invited,'personal')
+    await admin.getByRole('link',{name:'Connections'}).click()
+    await admin.getByRole('button',{name:'Remove OpenAI'}).waitFor()
+    await capture(admin,'connections')
+    await admin.getByLabel('Model name').fill('local/example')
+    await adminButton('Register Hospital AI').click()
+    await adminButton('Remove Hospital AI').waitFor()
+    await admin.getByRole('link',{name:'Members'}).click()
+    await reviewer.getByRole('link',{name:'AI permissions'}).click()
+    await reviewer.getByText(/Inside the hospital/).waitFor()
+    await capture(reviewer,'multiple')
+    await reviewer.getByRole('button',{name:'Turn AI off'}).click()
+    await reviewer.getByRole('heading',{name:'AI off'}).waitFor()
+    await invited.getByRole('link',{name:'Ask',exact:true}).click()
+    await invited.getByText('AI is off',{exact:true}).waitFor()
+    await reviewer.getByLabel(/Outside · OpenAI/).check()
+    await reviewer.getByRole('button',{name:'Save permissions'}).click()
+    await reviewer.getByRole('button',{name:'Turn AI off'}).waitFor()
+    await reviewer.close()
     const manage = () => adminButton('Manage ' + email).click()
     await manage()
     await admin
@@ -455,6 +505,13 @@ try {
       /Earlier question.*5.7%/s,
     )
     await check('officer')
+    await page.getByRole('link',{name:'AI permissions'}).click()
+    await page.getByText(/Last successful cleanup/).waitFor()
+    await check('demo-policy')
+    await page.getByRole('link',{name:'AI activity'}).click()
+    await page.getByText(/Hospital requests/).waitFor()
+    await page.locator('.ai-entry, .ai-item').first().waitFor()
+    await check('demo-activity')
     await leave()
     await button(/Data manager/).click()
     await page.getByText(/rows accounted for/).waitFor()
@@ -478,6 +535,12 @@ try {
     await page.getByText('Demo admin', { exact: true }).first().waitFor()
     assert.equal(await button('Invite member').count(), 0)
     await check('members')
+    await page.getByRole('link',{name:'Permissions',exact:true}).click()
+    await page.getByRole('heading',{name:'Role permissions'}).waitFor()
+    await check('grants')
+    await page.getByRole('link',{name:'Connections'}).click()
+    await page.getByText(/Only the listed demo/).waitFor()
+    await check('demo-connections')
     await leave()
     assert.deepEqual(errors, [])
     console.log(

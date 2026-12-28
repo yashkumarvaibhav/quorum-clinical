@@ -15,10 +15,14 @@ import { Brand } from '../shared'
 import { roles, type Role } from './sample'
 import { Manager } from './Manager'
 import { Officer } from './Officer'
+import { Activity, AiSettings } from '../Ai'
 import { Admin } from './Admin'
 import './operations.css'
 
 const pages = {
+  connections: ['Connections', Database, '', ''],
+  permissionsAI: ['AI permissions', ShieldCheck, '', ''],
+  activity: ['AI activity', ScrollText, '', ''],
   loads: [
     'Load history',
     Files,
@@ -64,8 +68,8 @@ export const home = {
 } as const
 const tabs = {
   manager: ['loads', 'units', 'inputs'],
-  officer: ['decisions'],
-  admin: ['members', 'permissions'],
+  officer: ['decisions', 'permissionsAI', 'activity'],
+  admin: ['members', 'permissions', 'connections'],
 } as const
 
 export function Operations({
@@ -81,7 +85,11 @@ export function Operations({
   demo?: boolean
   children?: ReactNode
 }) {
-  const page = tabs[role].find((key) => key === route) ?? home[role]
+  const visible = tabs[role].filter(
+    (k) =>
+      connected || !['connections', 'permissionsAI', 'activity'].includes(k),
+  )
+  const page = visible.find((key) => key === route) ?? home[role]
   const [title, , empty, hint] = pages[page]
   const [done, finish] = useState(false)
   const simulation =
@@ -134,7 +142,7 @@ export function Operations({
         <div className="op-width">
           <Brand />
           <nav aria-label={roles[role][0]}>
-            {tabs[role].map((key) => {
+            {visible.map((key) => {
               const [label, Icon] = pages[key]
               return (
                 <a
@@ -182,7 +190,11 @@ export function Operations({
             demo={demo}
           />
         )}
-        {role === 'admin' && (
+        {(page === 'connections' || page === 'permissionsAI') && (
+          <AiSettings admin={role === 'admin'} />
+        )}
+        {page === 'activity' && <Activity officer demo={demo} />}
+        {role === 'admin' && page !== 'connections' && (
           <Admin
             page={page}
             paused={!!phase}
@@ -190,7 +202,10 @@ export function Operations({
             demo={demo}
           />
         )}
-        {role === 'officer' && !phase && (children ?? <Officer />)}
+        {role === 'officer' &&
+          page === 'decisions' &&
+          !phase &&
+          (children ?? <Officer />)}
       </main>
     </div>
   )

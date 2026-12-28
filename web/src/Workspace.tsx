@@ -216,6 +216,7 @@ export function Ask({
         {(privacy || issue) && (
           <p className={correction ? 'word-choice' : 'issue'} role="alert">
             {privacy || issue}
+            {correction && <strong>{correction}</strong>}
             {correction && <button type="button" className="text" onClick={correct}>Use corrected wording</button>}
           </p>
         )}
@@ -231,8 +232,6 @@ export function Ask({
         </div>
       </form>
       <small className="note">
-        {prepare &&
-          'When configured, external AI services receive screened questions and replies to draft your plan. '}
         Use made-up questions only. Leave out names and personal details.
       </small>
       <div className="examples">

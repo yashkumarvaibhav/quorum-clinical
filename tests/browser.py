@@ -1,5 +1,6 @@
 """Run the packaged product against a disposable, invented hospital."""
 
+import json
 import os
 import secrets
 import subprocess
@@ -7,11 +8,13 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
+import httpx
+
 from quorum import load, planner
 from quorum.accounts import bootstrap
 from quorum.plan import BRIEF
 from tests.draft_examples import plain
-from tests.test_accounts import run
+from tests.test_accounts import Client, join, run
 from tests.test_planner import ASK, READY, response
 from tests.test_questions import generate, save
 
@@ -150,7 +153,16 @@ def check(folder):
     for service in planner.SERVICES:
         os.environ.pop(service.key, None)
     os.environ["OPENAI_API_KEY"] = "fake"
-    planner.send = fake_service
+    os.environ["QUORUM_INTERNAL_URL"] = "http://127.0.0.1:9950/v1"
+    client = httpx.AsyncClient
+
+    async def respond(request):
+        result = await fake_service(None, json.loads(request.content))
+        return httpx.Response(200, json=result)
+
+    httpx.AsyncClient = lambda **kw: client(
+        transport=httpx.MockTransport(respond), **kw
+    )
     os.environ["QUORUM_HOME"] = str(folder / "private")
     site = uuid4()
     data = generate(folder, 40)
@@ -160,12 +172,21 @@ def check(folder):
     password = secrets.token_urlsafe(24)
     bootstrap(site, "owner@example.test", password)
     with run(site, True) as demo, run(site) as normal:
+        admin = Client(normal)
+        admin.call("/login", {"email": "owner@example.test", "password": password})
+        officer = join(admin, "review@example.test", "officer")
+        admin.call("/admin/ai", {"version": 0, "service": "openai"})
+        officer.call(
+            "/officer/ai",
+            {"version": 1, "service": "openai", "draft_hours": 24, "sent_hours": 168},
+        )
         subprocess.run(
             ["node", "tests/product.mjs"],
             cwd="web",
             check=True,
             env={
                 **os.environ,
+                "REVIEW_COOKIE": officer.cookie,
                 "PRODUCT_URL": f"http://127.0.0.1:{demo}/",
                 "NORMAL_URL": f"http://127.0.0.1:{normal}/",
                 "EXPECT_RELEASE": "40",

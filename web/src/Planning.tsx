@@ -35,7 +35,7 @@ type Draft = {
   conflicts?: string[]
   revise?: boolean
   correction?: string
-  reason?: 'word' | 'screen' | 'offline' | 'name' | 'unsupported'
+  reason?: 'word' | 'screen' | 'offline' | 'name' | 'unsupported' | 'changed'
 }
 
 export const unsupported = 'Not possible with these filters. Try one test value or range, the first or latest usable day, or a minimum number of records or days.'
@@ -47,8 +47,8 @@ export function unfamiliar(text:string, spans?: [number,number][]) {
   return spans?.map(([a,b])=>chars.slice(a,b).join('')).filter(Boolean).join(', ')
 }
 
-export async function begin(question: string) {
-  return api<Draft>('/drafts', { question })
+export async function begin(question: string,version:number) {
+  return api<Draft>('/drafts', { question,version })
 }
 
 export function Steps({ steps }: { steps: string[] }) {
@@ -113,7 +113,9 @@ export function Planning({
         }
         if (current.state === 'gave_up')
           return manual(
-            current.reason === 'unsupported'
+            current.steps?.includes('Planning service unavailable')
+              ? 'The approved AI service did not respond successfully. No backup was used. Build a plan manually or try later.'
+              : current.reason === 'unsupported'
               ? 'Not possible. ' + (current.missing?.[0] || 'Try a patient count using the available filters.')
               : current.missing?.length
                 ? 'Incomplete plan. ' + current.missing.join(' ')
@@ -186,7 +188,7 @@ export function Planning({
                     submit({reply:choice})
                   }}
                 >
-                  {choice}
+                  {unrecognized ? `Use corrected reply · ${choice}` : choice}
                 </button>
               ))}
             </div>

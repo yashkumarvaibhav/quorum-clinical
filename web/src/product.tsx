@@ -28,6 +28,8 @@ import {
 import { Planning, begin, unfamiliar, Steps, fallback, unsupported, type Review } from './Planning'
 import { interpret } from './demo'
 import { Builder } from './Builder'
+import { Destination, Activity, type Policy } from './Ai'
+import { useResource } from './operations/resource'
 import { Logbook } from './Logbook'
 import './product.css'
 
@@ -173,6 +175,7 @@ function SignIn({ demo, done }: { demo: boolean; done: () => Promise<void> }) {
 }
 
 function Research({ route }: { route: string }) {
+  const ai=useResource<Policy>(route==='history'||route==='activity'?'':'/ai','AI destination')
   const [text, write] = useState('')
   const [plan, set] = useState<Query>({})
   const [answer, show] = useState<Answer>()
@@ -192,7 +195,9 @@ function Research({ route }: { route: string }) {
     suggest('')
     start(true)
     try {
-      const draft = await begin(value)
+      if(!ai.data) {warn('Check the AI destination first or build a plan manually.');return}
+      const draft = await begin(value,ai.data.version)
+      if(draft.reason==='changed'){ai.reload();warn('AI settings changed. Check the new destination before continuing.');return}
       if (location.hash !== origin) return
       if (draft.reason === 'unsupported') {
         warn(unsupported)
@@ -226,7 +231,7 @@ function Research({ route }: { route: string }) {
         edit(
           {},
           draft.reason === 'offline'
-            ? 'AI planning is off. Choose your filters below.'
+            ? 'AI is off or unavailable. Choose your filters below.'
             : fallback,
         )
     } catch {
@@ -277,7 +282,7 @@ function Research({ route }: { route: string }) {
     }
   }
   const page =
-    route === 'history'
+    route==='activity'?'activity':route === 'history'
       ? 'history'
       : route === 'result' && answer
         ? 'result'
@@ -315,7 +320,9 @@ function Research({ route }: { route: string }) {
         </div>
       </header>
       <main className={page}>
-        {page !== 'plan' && page !== 'draft' && <Ribbon />}
+        {page !== 'plan' && page !== 'draft' && page!=='activity' && <Ribbon />}
+        {page==='activity'&&<Activity/>}
+        {(page==='ask'||page==='draft')&& (ai.data?<Destination policy={ai.data}/>:ai.notice)}
         {page === 'ask' && starting && <h1 role="status">Thinking…</h1>}
         {page === 'ask' && !starting && (
           <Ask
@@ -333,7 +340,7 @@ function Research({ route }: { route: string }) {
             manual={() => edit({})}
           />
         )}
-        {page === 'history' && <Logbook open={edit} />}
+        {page === 'history' && <><a className="op-link" href="#activity">View AI activity ↗</a><Logbook open={edit} /></>}
         {page === 'draft' && id && (
           <Planning
             key={id}
