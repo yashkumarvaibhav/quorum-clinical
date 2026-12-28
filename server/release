@@ -22,17 +22,27 @@ if [[ ${1:-} = --local ]]; then
         prefix+="-$QUORUM_TEST_INSTANCE"
         state+="-$QUORUM_TEST_INSTANCE"
     fi
-    port=44483
-    plain=44080
-    http=127.0.0.1:44080:80
+    port=${QUORUM_TEST_HTTPS:-44483}
+    plain=${QUORUM_TEST_HTTP:-44080}
+    http=127.0.0.1:$plain:80
     mapping=127.0.0.1:$port:443
 else
     [[ $EUID = 0 ]] || { echo 'Use server/quorum.'; exit 2; }
 fi
-[[ $action = install || $action = update || $action = reset-history ]] || exit 2
+case "$action" in
+    backup|reset-history) [[ $# = 1 ]] || exit 2 ;;
+    restore)
+        [[ $# = 2 ]] || exit 2
+        archive=$(realpath -e -- "$2")
+        [[ $archive != *,* && $archive != *:* ]] || exit 2
+        host=$(python3 -I server/recovery.py check "$archive")
+        ;;
+    install|update) ;;
+    *) exit 2 ;;
+esac
 data=
 args=1
-if [[ $action = install ]]; then args=2; fi
+if [[ $action = install || $action = restore ]]; then args=2; fi
 if (( $# != args )); then
     [[ $action != reset-history && $# = $((args+2)) && ${@: -2:1} = --data ]] || exit 2
     data=$(realpath -- "${!#}")
@@ -41,8 +51,8 @@ if (( $# != args )); then
         [[ -f $data/$file.csv && ! -L $data/$file.csv ]] || { echo 'Supply four regular CSV files.'; exit 2; }
     done
 fi
-if [[ $action = install ]]; then
-    host=${2:-}
+if [[ $action = install || $action = restore ]]; then
+    if [[ $action = install ]]; then host=${2:-}; fi
     [[ $host =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ && ${#host} -le 253 ]] || {
         echo 'Enter the lowercase DNS name without scheme, port or path.'; exit 2;
     }
@@ -59,6 +69,11 @@ mkdir -p "$state"
 chmod 700 "$state"
 exec 9>"$state/lock"
 flock -n 9 || { echo 'Another release is in progress.'; exit 1; }
+if [[ $action = restore ]] && [[ -e $state/config/Caddyfile || -L $state/config/Caddyfile || -e $state/domain ||
+       -n $(find "$state/releases" "$state/usage" -mindepth 1 -print -quit 2>/dev/null) ]]; then
+    echo 'Restore needs an empty server. Never overwrite newer answers.' >&2
+    exit 1
+fi
 mkdir -p "$state"/{config,releases,sockets,certificates,usage}
 current="$state/config/Caddyfile"
 proxy=$prefix-https
@@ -69,22 +84,39 @@ if [[ -L $current ]]; then
     [[ $old =~ ^r[0-9]+-[0-9]+$ ]]
     host=$(cat "$state/domain")
     [[ $host =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ ]]
+    if [[ $action = backup ]]; then
+        # Pin the running image, even when the checkout has advanced.
+        image=$(docker inspect --format '{{.Image}}' "$prefix-$old")
+        release="$state/releases/$old"
+        remove_snapshot() {
+            docker run --rm --network none --user 0:0 --entrypoint rm \
+                -v "$release:/release" "$image" -rf /release/next
+        }
+        mkdir -p -m 700 "$state/backups"
+        remove_snapshot
+        # Leave room for a base copy, an incompressible archive and live writes.
+        docker run --rm --network none --user 0:0 --entrypoint sh \
+            -v "$release/home:/home:ro" -v "$state/usage:/usage:ro" "$image" -ec '
+                need=$(du -skc /home /usage | tail -1 | cut -f1)
+                free=$(df -Pk /home | tail -1 | tr -s " " | cut -d" " -f4)
+                test "$free" -gt "$((2 * need + 262144))" || {
+                    echo "Not enough space for a private copy. Free space and retry." >&2
+                    exit 1
+                }'
+        trap remove_snapshot EXIT
+        docker exec "$prefix-$old" python -m quorum.public backup
+        saved=$(docker run --rm --network none --user 0:0 -e XDG_RUNTIME_DIR=/tmp/runtime-0 --entrypoint python \
+            -v "$PWD/server/recovery.py:/recovery.py:ro" -v "$release/next:/snapshot:ro" \
+            -v "$state/usage:/usage:ro" -v "$state/domain:/domain:ro" \
+            -v "$state/backups:/backups" "$image" -I /recovery.py pack)
+        echo "$state/backups/$saved"
+        exit 0
+    fi
     docker exec "$prefix-$old" python -m quorum.public probe
     # The committed pointer is authoritative after a killed switch.
     docker exec "$proxy" caddy reload --config /etc/quorum/Caddyfile --adapter caddyfile >/dev/null
 else
-    [[ $action = install ]] || { echo 'Install the hospital first.'; exit 1; }
-    printf '%s\n' "$host" >"$state/domain"
-    if ! $local_test; then
-        read -rsp 'Server OpenAI key (hidden): ' key
-        printf '\n'
-        [[ -n $key && $key != *[[:space:]]* ]] || { echo 'A key is required.'; exit 1; }
-        install -d -m 0700 -o 10001 -g 10001 "$state/secret"
-        (umask 077; printf '%s' "$key" >"$state/secret/openai")
-        unset key
-        chown 10001:10001 "$state/secret/openai"
-        chmod 0400 "$state/secret/openai"
-    fi
+    [[ $action = install || $action = restore ]] || { echo 'Install the hospital first.'; exit 1; }
 fi
 slot="r$(date +%s)-$RANDOM"
 app="$prefix-$slot"
@@ -131,6 +163,12 @@ rollback() {
         exit 1
     fi
     echo 'Release failed. Keeping the previous installation.' >&2
+    if [[ -z $old ]]; then
+        rm -f "$state/domain"
+        if [[ $action = restore ]]; then
+            helper 'rm -f /work/usage/usage.sqlite*'
+        fi
+    fi
     if $switched; then
         docker exec "$proxy" caddy reload --config /etc/quorum/Caddyfile --adapter caddyfile || {
             docker restart "$proxy" >/dev/null || {
@@ -177,6 +215,25 @@ snapshot() {
     fi
 }
 staged=false
+if [[ $action = restore ]]; then
+    invented=$(docker run --rm --network none --user 0:0 -e XDG_RUNTIME_DIR=/tmp/runtime-0 --entrypoint python \
+        -v "$PWD/server/recovery.py:/recovery.py:ro" -v "$archive:/backup:ro" \
+        -v "$state/releases/$slot:/state" "$image" -I /recovery.py extract)
+    helper 'cd /work; mv "releases/$1/usage.sqlite" usage/'
+fi
+if [[ -z $old ]]; then
+    printf '%s\n' "$host" >"$state/domain"
+    if ! $local_test; then
+        read -rsp 'Server OpenAI key (hidden): ' key
+        printf '\n'
+        [[ -n $key && $key != *[[:space:]]* ]] || { echo 'A key is required.'; exit 1; }
+        install -d -m 0700 -o 10001 -g 10001 "$state/secret"
+        (umask 077; printf '%s' "$key" >"$state/secret/openai")
+        unset key
+        chown 10001:10001 "$state/secret/openai"
+        chmod 0400 "$state/secret/openai"
+    fi
+fi
 if [[ -n $data && $invented = true ]]; then
     if [[ -n $old ]]; then
         helper 'cd /work; cp -p "releases/$2/home/identity.key" "releases/$1/previous.key"'
@@ -279,5 +336,13 @@ if [[ -n $old ]]; then
     else
         echo 'Check previous container.' >&2
     fi
+fi
+if ! $local_test; then
+    # Never have a privileged timer execute files in a user-writable checkout.
+    install -d -m 0700 "$state/operator/server"
+    install -m 0600 server/{release,recovery.py} "$state/operator/server/"
+    install -m 0644 server/quorum-backup.{service,timer} /etc/systemd/system/
+    systemctl daemon-reload
+    systemctl enable --now quorum-backup.timer
 fi
 echo "Ready at https://$host ($slot)"

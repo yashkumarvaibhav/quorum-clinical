@@ -102,7 +102,7 @@ The AI never sees a patient and never counts. It only turns the words of the que
 
 ## Put the demo online
 
-**Linux only.** Use a dedicated two-core Ubuntu server with 2 GB RAM, Git, sudo and a DNS name pointing directly to it. Allow inbound TCP 80 and 443 and outbound HTTPS. Leave room on disk for the working database, private staging copies and Docker images.
+**Linux only.** Use a dedicated two-core Ubuntu server with 2 GB RAM, Python 3.10+, systemd, Git, sudo and a DNS name pointing directly to it. Allow inbound TCP 80 and 443 and outbound HTTPS. Leave room on disk for the working database, private staging copies and Docker images.
 
 1. As a regular user, clone the project. Replace the host and path below before running the installer. Keep the supplied folder **outside the checkout**, separate from the submission. The short-lived loader runs as UID 10001 and needs read access to the four CSVs and search access to their directory. Keep the containing parent directory private.
 
@@ -119,11 +119,20 @@ The AI never sees a patient and never counts. It only turns the words of the que
    |---|---|
    | Switch to the supplied folder or reload it | `./server/quorum update --data /private/path/to/folder` |
    | Update the code and keep the installed hospital and history | `./server/quorum update` |
+   | Save a private copy now | `./server/quorum backup` |
    | Start fresh on the current hospital | `./server/quorum reset-history` |
 
 **Reset clears the shared answer history for everyone.** It reserves the research question and page examples again. It keeps the known populations, load reports, traffic limits and AI spending. People may have saved past answers. Use reset only between independent synthetic demonstrations.
 
 During import the prior installation serves visitors. A brief handover can return a retry message. Refresh open tabs after a switch. Moving from invented to supplied data starts a separate hospital and ends old sessions. Leave `/var/lib/quorum-public` private. Never expose PostgreSQL or serve the laptop API publicly. See [verification and recovery](docs/reports/online.md).
+
+### Back up and recover the Linux server
+
+Install, update and restore enable `quorum-backup.timer` at 02:15 server time. Run `sudo systemctl list-timers quorum-backup.timer` and check `sudo journalctl -u quorum-backup.service` for failures. The manual command prints a directory under `/var/lib/quorum-public/backups`. The seven newest completed copies stay there. Backups leave the site open. A second copy or a data load must wait and retry. The timer retries a failed run after 15 minutes.
+
+**Copy both files off the server to separate private storage.** A local copy disappears with its disk. Keep `database.tar.gz` and its matching `identity.key` under separate access controls. Each has mode 0600. Together they allow linkage to the supplied data. The archive is compressed, not encrypted. It contains accounts, sessions, clinical records, answer history, traffic limits and any retained questions and AI receipts. Deleting live text does not erase an older copy. Protect and expire off-site copies too. The provider key, TLS certificates and input CSVs are excluded.
+
+To recover, use a clean checkout on an empty Linux server for the same DNS name. Bring the two trusted files together temporarily in a private directory, keep mode 0600 and run `./server/quorum restore /private/recovered-pair`. Enter the provider key again at the hidden prompt. Caddy obtains a new certificate. Quorum checks the pair and the database, upgrades the private copy and checks the site. It refuses to replace an existing installation. Use the newest trustworthy copy. Answers released after the snapshot are missing and could affect disclosure protection. Reconcile that gap before reopening access. See the [recovery drill](docs/reports/backups.md).
 
 ### Public limits
 
@@ -245,7 +254,7 @@ The manual builder works without any key. Fresh normal hospitals start with AI o
 
 1. The operator sets server credentials as needed. Outside connections use `OPENAI_API_KEY`, `META_MODEL_API_KEY` or `GROQ_API_KEY`. For hospital AI, set `QUORUM_INTERNAL_URL` to the trusted OpenAI-compatible HTTP(S) base, including the version path, for example `http://127.0.0.1:8001/v1`. An address ending in `/chat/completions` also works. Use `QUORUM_INTERNAL_KEY` only if required. Never put a credential in the URL. Verify network isolation, logging and retention at that service before treating it as internal.
 2. An administrator opens **Connections** and registers the intended service. Enter the served model name for an internal connection. Replacing the active connection switches AI off.
-3. A privacy officer opens **AI permissions** and saves one destination or **No AI**. The **Turn AI off** button stops pending sends. A request body already handed to the network cannot be recalled. There is no automatic backup. Draft text lives up to 24 hours and request bodies up to 168 hours. The officer can shorten both. Cleanup runs at startup and every minute while the server is running.
+3. A privacy officer opens **AI permissions** and saves one destination or **No AI**. The **Turn AI off** button stops pending sends. A request body already handed to the network cannot be recalled. There is no automatic switch to another provider. Draft text lives up to 24 hours and request bodies up to 168 hours. The officer can shorten both. Cleanup runs at startup and every minute while the server is running.
 4. Researchers see the destination above their question. Outside services receive only screened wording. Review any proposed changes carefully. Only accepting a rewrite submits it for planning. Inside services accept unfamiliar wording, still subject to input size, operation, evidence and count checks. **View AI activity** opens your request history. Officers can inspect hospital activity. Opening exact text creates a separate entry. The shared demo restricts text to the originating researcher session.
 
 See [AI controls and evaluation](docs/reports/ai-control.md) for trust assumptions, attack tests, costs and remaining risks.

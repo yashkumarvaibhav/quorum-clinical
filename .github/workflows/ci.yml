@@ -91,3 +91,5 @@ jobs:
           uv run --locked python -m scripts.public_questions
           node web/tests/public.mjs
           uv run --locked python -m scripts.public_release
+      - name: Recover a separate disposable installation
+        run: uv run --locked python -m scripts.public_recovery

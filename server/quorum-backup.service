@@ -1,0 +1,12 @@
+[Unit]
+Description=Quorum online backup
+After=docker.service
+Requires=docker.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /var/lib/quorum-public/operator/server/release backup
+Restart=on-failure
+RestartSec=15min
+TimeoutStartSec=1h

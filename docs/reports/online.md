@@ -26,6 +26,10 @@ The officer sees decisions across visits, local time, structured filters, outcom
 - The installer checks the candidate through the private Unix socket and Caddy’s HTTPS route. The active configuration link changes atomically. Until that rename, the candidate refuses public reads and writes against its copy. If interrupted, the next update restores the committed route before starting another copy. The database can return a retryable 503 during the final handover.
 - Common drug occurrences and one-sided lab filters use per-person indexes. The independent counter reads normalized original records, including full combination medicines, ranges on one reading and tied boundary days. The public service runs two active SQL count jobs and keeps the existing 96-request queue limit. It still checks each visitor and records a decision per authorized request. No completed answer cache or additional library was introduced.
 
+### Backup and recovery
+
+The Linux [backup and restore commands](../../README.md#back-up-and-recover-the-linux-server) use the release lock. They never replace an active database with an older ledger. The online base copy includes accounts, release decisions and role grants. The SQLite online backup follows it, so the traffic limits may include slightly later activity. These two stores do not share a transaction. The rotating archive and key file stay local until the operator copies them off host. Keep the files separately and restrict both. After deleting and restoring the supplied installation, the original session read its history, received a refusal for 5.8% and got 66 for 5.7%. The [recovery drill](backups.md) documents destructive testing on disposable servers and the limits of this protection.
+
 ### Installation boundaries
 
 The public HTTPS server applies the [configured rolling limits](../../README.md#public-limits) before parsing questions. Caddy overwrites the peer header and strips internal check headers. SQLite stores keyed usage tags in a persistent directory. The application and PostgreSQL share a 640 MiB container with a two-CPU ceiling. Caddy has 128 MiB. The network-disabled loader has 1,100 MiB and up to two CPUs while active. Only the serving process mounts the provider secret. The loader uses the installation’s private identity key. Keep the dedicated host and backups private.
@@ -94,7 +98,7 @@ Neither round found another product failure. These tests used the isolated local
 ## Remaining limits
 
 - These are local HTTPS measurements under Docker resource ceilings. The client, Caddy and loader have separate scheduling. A physical two-core, 2 GB host, internet routing, public certificate issuance, provider latency and a full machine reboot were outside this test. The three-second measurement covers the stated batches. Arbitrary plans and long histories can take longer.
-- The server is a single host. Monitor storage and keep independent private backups. The supplied folder is synthetic. Do not use real patient data. The officer log is intentionally available to demo visitors, so only ask fictional questions. The plan language limits what a filter can contain.
+- The server is a single host. Monitor storage and timer failures. Move copies off host and test recovery. The supplied folder is synthetic. Do not use real patient data. The officer log is intentionally available to demo visitors, so only ask fictional questions. The plan language limits what a filter can contain.
 - Visitors sharing an IP also share the IP limits. The budget is independent of the provider invoice. Screening cannot detect every sensitive phrase. [Hospital controls](ai-control.md) describe the risks and retention settings.
 
 ## Invented fallback and credit

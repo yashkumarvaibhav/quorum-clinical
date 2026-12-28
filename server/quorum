@@ -9,7 +9,8 @@ publish() {
     }
     case "${1:-}" in
         install) [[ $# = 2 || ( $# = 4 && $3 = --data ) ]] || { echo 'Usage: server/quorum install host.example.org [--data folder]'; exit 2; } ;;
-        reset-history) [[ $# = 1 ]] || exit 2 ;;
+        restore) [[ $# = 2 ]] || exit 2 ;;
+        backup|reset-history) [[ $# = 1 ]] || exit 2 ;;
         update)
             [[ $# = 1 || ( $# = 3 && $2 = --data ) ]] || exit 2
             git pull --ff-only origin main
@@ -17,7 +18,7 @@ publish() {
                 echo 'Local main differs from origin. Review the clone.'; exit 1;
             }
             ;;
-        *) echo 'Use install with a domain, update, or reset-history.'; exit 2 ;;
+        *) echo 'Use install with a domain, update, backup, restore <directory>, or reset-history.'; exit 2 ;;
     esac
     exec sudo bash server/release "$@"
 }
