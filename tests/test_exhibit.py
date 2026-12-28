@@ -63,7 +63,9 @@ def test_foreign_home_fails_closed(tmp_path, monkeypatch):
 def test_visitor_grants(exhibition):
     ticket = secrets.token_bytes(32)
     with reader(exhibition, SITE, "public") as db:
-        db.execute("SELECT quorum_api.visit('researcher',%s,%s)", (ticket, ticket))
+        db.execute(
+            "SELECT quorum_api.visit('researcher',%s,%s,%s)", (ticket, ticket, ticket)
+        )
         for signature in (
             "review(bytea,bigint,integer,boolean)",
             "block(bytea,text,boolean)",
@@ -203,7 +205,10 @@ def test_visitor_quota_is_transactional(exhibition):
     sessions = [secrets.token_bytes(32) for _ in range(3)]
     with reader(exhibition, SITE, "public") as db:
         for token in sessions:
-            db.execute("SELECT quorum_api.visit('researcher',%s,%s)", (token, browser))
+            db.execute(
+                "SELECT quorum_api.visit('researcher',%s,%s,%s)",
+                (token, browser, token),
+            )
         version = db.execute(
             "SELECT quorum_api.ai_status(%s)->>'version'", (sessions[0],)
         ).fetchone()[0]
@@ -240,6 +245,13 @@ def test_public_dispatch_and_daily_ceiling(exhibition, monkeypatch):
         async with client(app) as a, client(app) as b:
             await role(a)
             await role(b)
+            async with client(app, "192.0.2.47") as other:
+                await role(other)
+                prior = (
+                    await other.post(
+                        "/drafts", json={"question": "Count patients with asthma"}
+                    )
+                ).json()
             monkeypatch.setattr(
                 httpx,
                 "AsyncClient",
@@ -270,7 +282,7 @@ def test_public_dispatch_and_daily_ceiling(exhibition, monkeypatch):
             with connect() as db:
                 db.execute(
                     "INSERT INTO quorum_private.ai_spend(draft,revision,micros) SELECT %s,i,6000 FROM generate_series(1001,1165) i",
-                    (d["id"],),
+                    (prior["id"],),
                 )
             try:
                 await asyncio.gather(
@@ -288,7 +300,43 @@ def test_public_dispatch_and_daily_ceiling(exhibition, monkeypatch):
                 with connect() as db:
                     db.execute(
                         "DELETE FROM quorum_private.ai_spend WHERE draft=%s AND revision>1000",
-                        (d["id"],),
+                        (prior["id"],),
                     )
+
+    asyncio.run(run())
+
+
+def test_network_quota_survives_cookie_deletion(exhibition, monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "simulation")
+    app = application(SITE, exhibition, 0, True, public_host="tour.test")
+
+    async def run():
+        async with client(app, "2001:db8:1::1") as c:
+
+            async def start():
+                return (
+                    await c.post(
+                        "/drafts", json={"question": "Count patients with asthma"}
+                    )
+                ).json()
+
+            await role(c)
+            for _ in range(29):
+                assert (await start())["state"] == "thinking"
+            c.cookies.clear()
+            c.headers.update(
+                {"x-quorum-peer": "2001:db8:1::2", "x-forwarded-for": "192.0.2.5"}
+            )
+            await role(c)
+            burst = await asyncio.gather(*(start() for _ in range(6)))
+            assert sum(x.get("reason") == "network_limit" for x in burst) == 5
+            c.cookies.clear()
+            await role(c)
+            assert (await start())["reason"] == "network_limit"
+            assert (await c.post("/questions", json=BRIEF)).json()["count"] == 241
+            c.cookies.clear()
+            c.headers["x-quorum-peer"] = "2001:db8:2::1"
+            await role(c)
+            assert (await start())["state"] == "thinking"
 
     asyncio.run(run())

@@ -25,6 +25,7 @@ from .ai import cleanup
 from .api import application
 from .exhibit import QUESTIONS, SITE, backup, prepare
 from .health import incident
+from .store import fingerprint, secret
 
 SOCKET = Path("/run/quorum/api.sock")
 GATE = Path("/run/traffic.lock")
@@ -36,6 +37,13 @@ def domain(value):
     if len(value) > 253 or not re.fullmatch(rf"(?:{label}\.)+[a-z]{{2,63}}", value):
         raise ValueError("invalid host")
     return value
+
+
+def network(address):
+    ip = ipaddress.ip_address(address)
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    return ip.packed if ip.version == 4 else ip.packed[:8]
 
 
 class Limits:
@@ -51,10 +59,9 @@ class Limits:
             self.entries.clear()
             self.window = now
         try:
-            ip = ipaddress.ip_address(address)
+            peer = network(address)
         except ValueError:
             return False
-        peer = (ip.version, int(ip) if ip.version == 4 else int(ip) >> 64)
         if peer not in self.entries and len(self.entries) >= 4096:
             return False
         entry = self.entries.setdefault(peer, [0, 0])
@@ -66,6 +73,7 @@ class Limits:
 def protect_public(app, host):
     domain(host)
     limits = Limits()
+    key = secret()
     page = Path(__file__).with_name("showcase").joinpath("index.html").read_text()
 
     script = page.split("<script>")[1].split("</script>")[0]
@@ -117,6 +125,10 @@ def protect_public(app, host):
         if not limits.admit(headers["x-quorum-peer"], path == "/demo"):
             return JSONResponse(
                 {"detail": "Please wait a minute."}, 429, headers={"Retry-After": "60"}
+            )
+        if path == "/demo":
+            request.state.network = fingerprint(
+                key, SITE, b"public-network", network(headers["x-quorum-peer"]).hex()
             )
         # The host holds this lock during the database handover. Only the
         # socket-local self-test is allowed to write to a staged copy.

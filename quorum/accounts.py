@@ -181,8 +181,13 @@ def install(app, url, site, demo, public=False):
                     if not re.fullmatch(r"[A-Za-z0-9_-]{43}", visitor):
                         visitor = secrets.token_urlsafe(32)
                     db.execute(
-                        "SELECT quorum_api.visit(%s,%s,%s)",
-                        (body.role, digest(token), digest(visitor)),
+                        "SELECT quorum_api.visit(%s,%s,%s,%s)",
+                        (
+                            body.role,
+                            digest(token),
+                            digest(visitor),
+                            request.state.network,
+                        ),
                     )
                     response.set_cookie(
                         ALLOWANCE,

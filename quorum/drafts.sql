@@ -97,6 +97,14 @@ BEGIN
     IF EXISTS(SELECT FROM quorum_private.drafts d JOIN quorum_private.ai_policy p
         ON p.hospital=d.hospital AND p.demo=(d.demo_session IS NOT NULL)
         WHERE d.id=which AND p.version=d.policy_version AND p.chosen='inside') THEN reserve:=0; END IF;
+    IF online THEN
+        IF quorum_private.network_full((SELECT owner FROM quorum_private.drafts WHERE id=which),today) THEN
+            UPDATE quorum_private.drafts SET state='gave_up',revision=revision+1,
+              data=(data - ARRAY['feedback','topics','choices','prompt','trace']) || '{"reason":"network_limit"}'::jsonb
+              WHERE id=which;
+            RETURN NULL;
+        END IF;
+    END IF;
     IF reply='' OR (reserve>0 AND (SELECT (NOT online AND coalesce(sum(micros),0)+trial_micros+6000>5000000) OR
         coalesce(sum(micros) FILTER(WHERE charged=today),0)+6000
             + CASE WHEN NOT online AND today=trial_day THEN trial_micros ELSE 0 END >1000000
