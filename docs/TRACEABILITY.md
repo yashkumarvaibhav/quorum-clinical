@@ -68,3 +68,4 @@
 | Asynchronous model wait and cancellable approval handoff | drafts.py, ai.py, access.py | test_slow_dispatch_releases_worker_and_connection, test_stop_while_connecting, test_deadline_interrupts_slow_service | Built |
 | Health, liveness, database compatibility and safe incident events | health.py, health.sql, api.py, access.py | test_health_version_and_redacted_failures, test_database_unreachable_at_start | Built |
 | AI policy still loading when a reviewer presses Enter or clicks Review plan | product.tsx, Workspace.tsx | web/tests/product.mjs holds the first policy response | Built |
+| Read-only or missing grants, late three-group refusal after 5,000 distinct earlier groups | health.py, questions.sql | test_readiness_needs_writable_database_and_count_grant, test_late_triple_in_long_history | Built |

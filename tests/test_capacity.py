@@ -272,3 +272,67 @@ def test_database_unreachable_at_start(monkeypatch, tmp_path):
         assert browser.call("/health/live") == {"status": "alive"}
         assert browser.call("/health", status=503)["database"] == "unavailable"
         assert "count" not in browser.call("/questions", BRIEF, 503)
+
+
+def test_readiness_needs_writable_database_and_count_grant(cluster, tmp_path):
+    from psycopg import sql
+
+    from quorum.access import login
+
+    site = uuid4()
+    generate(tmp_path, 40)
+    load.load(tmp_path, site)
+
+    def change(statement):
+        with connect() as db:
+            db.execute(sql.SQL(statement).format(sql.Identifier(login(site, "demo"))))
+
+    with run(site, True) as port:
+        user = visitor(port)
+        for disable, restore in [
+            (
+                "ALTER ROLE {} SET default_transaction_read_only=on",
+                "ALTER ROLE {} RESET default_transaction_read_only",
+            ),
+            (
+                "REVOKE EXECUTE ON FUNCTION quorum_api.ask_batch(bytea[],jsonb) FROM {}",
+                "GRANT EXECUTE ON FUNCTION quorum_api.ask_batch(bytea[],jsonb) TO {}",
+            ),
+        ]:
+            change(disable)
+            try:
+                assert user.call("/health", status=503)["status"] == "unavailable"
+            finally:
+                change(restore)
+            assert user.call("/health")["status"] == "ready"
+
+
+def test_late_triple_in_long_history(cluster, tmp_path):
+    site = uuid4()
+    generate(tmp_path, 40)
+    load.load(tmp_path, site)
+    with connect() as db:
+        db.execute(
+            """
+            INSERT INTO quorum_private.releases(hospital,members)
+            SELECT %s,array_agg(gen_random_uuid()) FROM generate_series(1,5000) j,
+            generate_series(1,10) GROUP BY j
+        """,
+            (site,),
+        )
+        db.execute(
+            """
+            INSERT INTO quorum_private.releases(hospital,members)
+            SELECT hospital,part FROM quorum_private.releases
+            CROSS JOIN LATERAL (VALUES (members[1:15]),(members[15:40])) parts(part)
+            WHERE hospital=%s AND population=40
+        """,
+            (site,),
+        )
+    with run(site, True) as port:
+        assert visitor(port).call("/questions", BRIEF)["status"] == "refused"
+    with connect() as db:
+        assert db.execute(
+            "SELECT reason FROM quorum_private.decisions WHERE hospital=%s ORDER BY seq DESC LIMIT 1",
+            (site,),
+        ).fetchone() == ("small_combination",)

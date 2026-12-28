@@ -9,7 +9,7 @@ import psycopg
 from fastapi import Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
-from .access import reader
+from .access import GRANTS, reader
 from .store import SCHEMA_VERSION
 
 EVENTS = frozenset(
@@ -38,6 +38,17 @@ def incident(event):
         )
 
 
+def capabilities(db, mode):
+    return db.execute(
+        """
+        SELECT NOT pg_is_in_recovery() AND current_setting('transaction_read_only')='off',
+            bool_and(has_function_privilege(signature,'EXECUTE'))
+        FROM unnest(%s::text[]) signature
+    """,
+        (["quorum_api." + fn for fn in GRANTS[mode]],),
+    ).fetchone()
+
+
 def inspect(connection):
     url, site, mode = connection
     state = {
@@ -47,6 +58,8 @@ def inspect(connection):
         "count_revision": None,
         "draft_format": None,
         "cleanup": False,
+        "writable": False,
+        "grants": False,
         "sign_in": "demo" if mode == "demo" else "unavailable",
     }
     try:
@@ -58,11 +71,12 @@ def inspect(connection):
                     if type(row.get(field)) is int:
                         state[field] = row[field]
                 state["cleanup"] = row.get("cleanup") is True
+            state["writable"], state["grants"] = capabilities(db, mode)
         if mode != "demo":
             with reader(url, site, "auth", probe=True) as db:
-                if db.execute("SELECT quorum_api.schema_version()").fetchone() == (
-                    SCHEMA_VERSION,
-                ):
+                if all(capabilities(db, "auth")) and db.execute(
+                    "SELECT quorum_api.schema_version()"
+                ).fetchone() == (SCHEMA_VERSION,):
                     state["sign_in"] = "connected"
     except (psycopg.Error, OSError, ValueError):
         pass
@@ -86,6 +100,8 @@ def install_health(app):
             and state["count_revision"] == 2
             and state["draft_format"] == 3
             and state["cleanup"]
+            and state["writable"]
+            and state["grants"]
             and state["sign_in"] != "unavailable"
         )
         status = 200 if ready else 503
