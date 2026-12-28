@@ -53,13 +53,13 @@ try {
     console.log(width,timing)
     assert(Math.max(timing.visible,timing.paint)+600<2000)
     const loaded = !!process.env.LOADED
-    assert.match(await page.locator('.quick-roles').innerText(),loaded ? /Using your loaded folder/ : /4,000 invented patients/)
+    assert.match(await page.locator('.quick-roles').innerText(),loaded ? /Demo host’s data/ : /4,000 invented patients/)
     await page.locator('#root[data-ready] .cards').waitFor()
     const example = await page.locator('#examples').evaluate(node=>JSON.parse(node.textContent).slider)
     assert.equal(example[57].kind,'released')
     assert.equal(example[58].kind,'withheld')
     assert.equal(example[58].comparison,true)
-    const first = page.locator('.cards article').first()
+    const first = page.locator('.cards article').filter({hasText:'Remembers every answer'})
     assert((await first.innerText()).includes(example[57].count+' patients'))
     await first.getByRole('button',{name:'5.8%'}).click()
     assert.match(await first.innerText(),/Refused.*Comparing/)
@@ -94,6 +94,10 @@ try {
       await home()
       await choose(role)
       await page.getByText(label).first().waitFor()
+      if (role === 'manager') {
+        const check = page.getByRole('region',{name:'Date shifting checked'})
+        assert.deepEqual(await check.locator('.date-pair strong').allTextContents(), [String(example[57].count),String(example[57].count)])
+      }
       await check(role)
       await page.getByLabel('Sign out').click()
       await page.locator('.roles').waitFor()

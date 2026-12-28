@@ -774,3 +774,38 @@ body:has(.ops dialog[open]) {
     scroll-margin-top: 22px;
   }
 }
+
+.op-dates {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 14px 24px;
+  margin-bottom: 18px;
+  padding: 18px 22px;
+  background: #f4f8ff;
+  border: 1px solid #c9dafb;
+  border-radius: 18px;
+}
+.op-dates h2, .date-pair {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 20px;
+}
+.op-dates svg, .date-pair strong {
+  color: var(--blue);
+}
+.op-dates p {
+  margin-top: 6px;
+}
+.op-dates small {
+  display: block;
+}
+.date-pair {
+  font-size: 16px;
+  flex-wrap: wrap;
+}
+.date-pair strong {
+  font-size: 22px;
+}

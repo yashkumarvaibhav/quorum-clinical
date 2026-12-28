@@ -582,3 +582,21 @@ section[tabindex='-1']:focus {
     width: min(74px, 100%);
   }
 }
+
+.workspace .thinking {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  cursor: progress;
+  pointer-events: none;
+}
+.thinking svg {
+  animation: spin 1s linear infinite;
+}
+.composer:has(.thinking) {
+  border-color: #6791ff;
+  box-shadow: 0 0 0 4px #c1d4ff55, 0 10px 32px #1245ff0d;
+}
+.examples button:disabled {
+  cursor: default;
+}

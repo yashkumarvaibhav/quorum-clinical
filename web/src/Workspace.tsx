@@ -126,6 +126,7 @@ export function Ask({
   manual,
   prepare,
   waitingForPolicy = false,
+  thinking = false,
   privacy,
   destination,
   definitions,
@@ -138,6 +139,7 @@ export function Ask({
   manual: () => void
   prepare?: () => void
   waitingForPolicy?: boolean
+  thinking?: boolean
   destination?: React.ReactNode
   privacy?: string
   definitions?: string[]
@@ -162,7 +164,7 @@ export function Ask({
         className="composer"
         onSubmit={(e) => {
           e.preventDefault()
-          if (waitingForPolicy) return
+          if (waitingForPolicy || thinking) return
           const p = interpret(question)
           if (!question.trim())
             setIssue('Enter a question or choose an example below.')
@@ -187,6 +189,7 @@ export function Ask({
       >
         <textarea
           aria-label="Research question"
+          readOnly={thinking}
           placeholder="How many patients…"
           value={question}
           onChange={(e) => update(e.target.value)}
@@ -238,10 +241,16 @@ export function Ask({
             <SlidersHorizontal size={18} />
             Build a plan
           </button>
-          <button className="button" disabled={waitingForPolicy}>
-            Review plan
-            <ArrowRight />
-          </button>
+          {thinking ? (
+            <span className="button thinking" role="status">
+              Thinking… <LoaderCircle size={20} aria-hidden="true" />
+            </span>
+          ) : (
+            <button className="button" disabled={waitingForPolicy}>
+              Review plan
+              <ArrowRight />
+            </button>
+          )}
         </div>
       </form>
       <small className="note">
@@ -252,6 +261,7 @@ export function Ask({
         {[...examples, ambiguous].map((q) => (
           <button
             key={q}
+            disabled={thinking}
             onClick={() => {
               update(q)
               document.querySelector('textarea')?.focus()

@@ -35,7 +35,17 @@ type Review = {
   revision: number
   policy: string
 }
+type DateCheck = {
+  enabled: boolean
+  patients: number
+  files: number
+  agesChecked: number
+  agesChanged: number
+  original: number | null
+  shifted: number | null
+}
 type Receipt = {
+  dateCheck: DateCheck | null
   report: number
   current: boolean
   files: FileReport[]
@@ -197,9 +207,43 @@ function Rows({
   )
 }
 
+function DateSummary({ check }: { check: DateCheck | null }) {
+  if (!check?.enabled || !check.files)
+    return (
+      <p className="op-dates">
+        {!check ? 'No date check recorded for this load.' : !check.enabled
+          ? 'Date shifting was off for this load.' : 'No dates to shift in this load.'}
+      </p>
+    )
+  return (
+    <section className="op-dates" aria-labelledby="date-check">
+      <div>
+        <h2 id="date-check"><ShieldCheck aria-hidden="true" /> Date shifting checked</h2>
+        <p>
+          <strong>{number(check.patients)} {check.patients === 1 ? 'patient' : 'patients'} shifted</strong>
+          {' · '}One shift per patient across {check.files === 4 ? 'all four files' : check.files + (check.files === 1 ? ' file' : ' files')}.
+          {' '}{!check.agesChecked ? 'No event ages to check.' : check.agesChanged === 0
+            ? 'No ages changed.' : number(check.agesChanged) + ' ages changed.'}
+        </p>
+      </div>
+      <div>
+        <small>Research question</small>
+        {check.original === null || check.shifted === null
+          ? <strong>Count withheld</strong>
+          : <div className="date-pair">
+              Original <strong>{number(check.original)}</strong>
+              <ArrowRight size={17} aria-hidden="true" />
+              Shifted <strong>{number(check.shifted)}</strong>
+            </div>}
+      </div>
+    </section>
+  )
+}
+
 function History({
   loads = samples.map(x => ({...x, time: localTime(x.time)})),
   files,
+  dateCheck,
   index,
   select,
   file,
@@ -208,6 +252,7 @@ function History({
 }: {
   loads?: { id: string | number; time: string }[]
   files?: FileReport[]
+  dateCheck?: DateCheck | null
   index: number
   select: (index: number) => void
   file: string
@@ -238,6 +283,7 @@ function History({
           </select>
         </label>
       </div>
+      {dateCheck !== undefined && <DateSummary check={dateCheck} />}
       <section aria-label="Files in this load" className="op-box op-files">
         <div className="op-grid" aria-hidden="true">
           <span>Source file</span>
@@ -719,6 +765,7 @@ function LiveManager({ page, demo }: { page: string; demo?: boolean }) {
       approved={approved}
       loads={loads.data.map((x) => ({ id: x.id, time: localTime(x.time) }))}
       files={data.files}
+      dateCheck={data.dateCheck}
     />
   )
 }

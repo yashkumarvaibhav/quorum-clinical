@@ -176,7 +176,7 @@ figure {
   width: 100%;
   display: block;
   height: 42px;
-  accent-color: var(--blue);
+  background-size: 100% 6px;
   margin: 0;
   appearance: none;
   background: linear-gradient(#c7d9ff, #c7d9ff) center/100% 4px no-repeat;
@@ -532,11 +532,14 @@ figure {
 .cards article > svg, .cards small {
   color: var(--blue);
 }
-.cards .bonus {
-  float: right;
+.additions .bonus {
+  display: inline-block;
+  vertical-align: middle;
+  font-size: 16px;
+  color: #1548c1;
   border-radius: 16px;
   background: #e2ebff;
-  padding: 2px 11px;
+  padding: 6px 14px;
   font-weight: 650;
 }
 .cards h3 {
@@ -578,4 +581,94 @@ figure {
 }
 @media (max-width: 650px) {
   .cards { grid-template-columns: minmax(0, 1fr) }
+}
+
+.cards .date-shift {
+  background: linear-gradient(120deg, #f4f8ff, #eaf1ff);
+  border-color: #b8cffd;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  container-type: inline-size;
+}
+.date-shift > div, .date-shift label, .shift-result span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.date-shift svg, .date-shift strong {
+  color: var(--blue);
+}
+.date-shift h3 {
+  margin: 0 0 0 4px;
+}
+.date-shift small {
+  display: block;
+  margin: 8px 0 12px;
+  color: #425576;
+  line-height: 1.35;
+}
+.date-shift div:first-child {
+  flex-wrap: wrap;
+}
+.date-shift div > small {
+  margin: 0 0 0 auto;
+  padding: 4px 9px;
+  font-size: 13px;
+  font-weight: 620;
+  background: white;
+  border-radius: 12px;
+  color: #1548c1;
+}
+.date-shift table {
+  table-layout: fixed;
+  width: 100%;
+  border-collapse: collapse;
+}
+.date-shift th, .date-shift td {
+  text-align: right;
+  padding: 5px 0;
+  border-bottom: 1px solid #d3dff5;
+  font-weight: 530;
+}
+.date-shift th:first-child {
+  width: 37%;
+  text-align: left;
+}
+.date-shift thead {
+  color: var(--muted);
+  font-size: 14px;
+}
+.date-shift tr > :last-child {
+  color: #0043dd;
+  font-weight: 680;
+}
+.date-shift label {
+  gap: 14px;
+  min-height: 46px;
+}
+.date-shift input {
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+  height: 36px;
+  background-size: 100% 6px;
+}
+.date-shift strong {
+  min-width: 9ch;
+  text-align: right;
+}
+.shift-result {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.shift-result span:last-child, .shift-result svg {
+  color: #00674e;
+}
+@container (max-width: 325px) {
+  .date-shift div > small {
+    padding: 4px 6px;
+  }
+  .date-shift table, .shift-result, .date-shift small {
+    font-size: 13px;
+  }
 }

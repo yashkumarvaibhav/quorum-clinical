@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { localTime } from './localTime'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, LoaderCircle } from 'lucide-react'
 import { api, RateLimit, remember, type Concept, type Query } from './client'
 
 export type Review = {
@@ -75,10 +75,12 @@ export function Planning({
   finish,
   manual,
   onQuestion,
+  onClarify,
 }: {
   id: string
   finish: (review: Review) => void
   onQuestion: (question: string) => void
+  onClarify: (needed: boolean) => void
   manual: (message?: string) => void
 }) {
   const [draft, show] = useState<Draft>()
@@ -136,6 +138,7 @@ export function Planning({
         setUnrecognized(unfamiliar(answer?.reply || '', current.unrecognized) || '')
         if(current.unrecognized && answer?.reply) write(answer.reply)
         submit(undefined)
+        onClarify(current.state === 'needs_answer')
         show(current)
       } catch (error) {
         if (!cancelled) manual(error instanceof RateLimit ? error.message : undefined)
@@ -146,12 +149,13 @@ export function Planning({
       cancelled = true
       clearTimeout(timer)
     }
-  }, [id, draft, answer, waiting, manual, finish, onQuestion])
+  }, [id, draft, answer, waiting, manual, finish, onQuestion, onClarify])
 
+  if (draft?.state !== 'needs_answer') return null
   return (
     <>
       <h1 aria-live="polite">
-        {!waiting ? 'Thinking…' : draft.revise && !draft.summary ? 'Check the wording' :
+        {draft.revise && !draft.summary ? 'Check the wording' :
           draft.revise || draft.choice_only ? 'Please confirm' : 'One more detail'}
       </h1>
       <p>
@@ -160,8 +164,9 @@ export function Planning({
       <div role="status">
         <Steps steps={draft?.steps || []} />
       </div>
-      {waiting && draft.revise ? (
-        <section className="composer clarification review-choice" aria-label="Confirm interpretation">
+      {answer && <p className="thinking" role="status">Thinking… <LoaderCircle size={20} aria-hidden="true" /></p>}
+      {draft.revise ? (
+        <section inert={!!answer} className="composer clarification review-choice" aria-label="Confirm interpretation">
           <strong>{draft.prompt}</strong>
           {!!draft.conflicts?.length && <p>Words to check · {draft.conflicts.map(word => <mark key={word}>{word}</mark>)}</p>}
           {draft.summary && <>
@@ -175,8 +180,9 @@ export function Planning({
           <button type="button" className="text" onClick={() => manual('Check each filter before running.')}>Build a plan</button>
           </div>
         </section>
-      ) : waiting ? (
+      ) : (
         <form
+          inert={!!answer}
           className="composer clarification"
           onSubmit={(event) => {
             event.preventDefault()
@@ -226,14 +232,6 @@ export function Planning({
             </button>
           </div></>}
         </form>
-      ) : (
-        <button
-          type="button"
-          className="text"
-          onClick={() => manual('Choose your criteria below.')}
-        >
-          Build a plan
-        </button>
       )}
       <small className="note">
         Use a made-up example. Leave out names and personal details.

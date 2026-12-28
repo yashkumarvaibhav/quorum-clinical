@@ -238,10 +238,10 @@ export default function Landing({
               <div className="quick-roles">
                 <strong>{generated
                   ? (snapshot?.population?.toLocaleString('en-US') ?? 'DEMO_SIZE') + ' invented patients'
-                  : 'Using your loaded folder' + (snapshot?.population ? ' · ' + snapshot.population.toLocaleString('en-US') + ' patients' : '')}</strong>
+                  : 'Demo host’s data' + (snapshot?.population ? ' · ' + snapshot.population.toLocaleString('en-US') + ' patients' : '')}</strong>
                 <small>{generated
                   ? 'To use the supplied files on a laptop, run uv run quorum --data /path/to/folder and restart the demo.'
-                  : 'These counts and the four roles use the same files. MITRE · CC BY 4.0'}</small>
+                  : 'Supplied synthetic data by MITRE · CC BY 4.0'}</small>
                 <div aria-label="Open a demo role">
                   {roleKeys.map(role => (
                     <button key={role} data-role={role} disabled={!!opening}

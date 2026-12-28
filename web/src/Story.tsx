@@ -26,8 +26,57 @@ const additions = [
   [ListChecks, 'Two independent counts', 'Quorum checks every count twice. Both methods must find the same people.'],
   [ScanText, 'Questions in your words', 'Ask in plain language. Before you run the count, see which words led to each filter.'],
   [Users, 'Four roles with undo', 'Researchers count and privacy officers review decisions. Managers can undo unit corrections and admins can restore access.'],
-  [CalendarDays, 'Date shifting', 'We calculate age first, then shift each person’s dates together across all four files. The time between visits stays the same.'],
 ] as const
+
+const day = 86_400_000
+const displayDate = new Intl.DateTimeFormat('en-GB', {
+  day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC',
+})
+const visits = [
+  { event: 'Starts metformin', date: Date.UTC(2024, 0, 8) },
+  { event: 'HbA1c test', date: Date.UTC(2024, 3, 15) },
+]
+
+function DateShift() {
+  const [days, shift] = useState(35)
+  const stored = visits.map(visit => visit.date + days * day)
+  const gap = (stored[1] - stored[0]) / day
+  const progress = 100 * (days + 365) / 730
+  const amount = (days > 0 ? '+' : '') + days + (Math.abs(days) === 1 ? ' day' : ' days')
+  return (
+    <article className="date-shift">
+      <div>
+        <CalendarDays aria-hidden="true" />
+        <h3>Date shifting</h3>
+        <small>Invented patient</small>
+      </div>
+      <small>Age 42 · Type 2 diabetes · HbA1c 6.2%</small>
+      <table aria-label="Dates for one invented patient">
+        <thead><tr><th scope="col">Event</th><th scope="col">In the file</th><th scope="col">In Quorum</th></tr></thead>
+        <tbody>
+          {visits.map(({ event, date }, i) => (
+            <tr key={event}>
+              <th scope="row">{event}</th>
+              <td>{displayDate.format(date)}</td>
+              <td>{displayDate.format(stored[i])}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <label>
+        <input type="range" min={-365} max={365} value={days}
+          style={{ backgroundImage: `linear-gradient(to right, var(--blue) ${progress}%, #c6d6fb 0)` }}
+          aria-label="Shift both dates" aria-valuetext={amount + ' · ' + stored.map(d => displayDate.format(d)).join(' and ')}
+          onChange={e => shift(e.target.valueAsNumber)} />
+        <strong>{amount}</strong>
+      </label>
+      <div className="shift-result">
+        <span>Days in between: <b>{gap}</b></span>
+        <span><Check size={16} aria-hidden="true" /> Counted: <b>{gap > 0 ? 'yes' : 'no'}</b></span>
+      </div>
+    </article>
+  )
+}
 
 export function Additions() {
   const [limit, choose] = useState(57)
@@ -35,8 +84,9 @@ export function Additions() {
   const label = snapshot && !invented ? 'Loaded files' : 'Invented patients'
   return (
     <section className="additions wrap" aria-labelledby="added">
-      <h2 id="added">What we <em>added.</em></h2>
+      <h2 id="added">What we <em>added.</em> <small className="bonus">Bonus</small></h2>
       <div className="cards">
+        <DateShift />
         <article>
           <History aria-hidden="true" />
           <h3>Remembers every answer</h3>
@@ -53,7 +103,6 @@ export function Additions() {
         {additions.map(([Icon, title, description]) => (
           <article key={title}>
             <Icon aria-hidden="true" />
-            {title === 'Date shifting' && <small className="bonus">Bonus</small>}
             <h3>{title}</h3>
             <p>{description}</p>
           </article>

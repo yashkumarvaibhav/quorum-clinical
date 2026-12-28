@@ -2,4 +2,4 @@ export const demoMode = typeof document !== 'undefined' && document.documentElem
 export const invented = typeof document !== 'undefined' && document.documentElement.hasAttribute('data-invented')
 export const source = invented
   ? 'Invented patients modelled on the supplied files. Load your folder to see its own count.'
-  : 'Using the sample records in your files'
+  : 'Sample records loaded by the site operator'

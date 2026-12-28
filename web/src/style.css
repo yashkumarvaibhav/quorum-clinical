@@ -920,13 +920,13 @@ footer > a {
 .switcher {
   min-height: 104px;
 }
-.range input {
+.range input, .date-shift input {
   appearance: none;
   background: no-repeat center/100% 7px;
   border-radius: 24px;
   display: block;
 }
-.range input::-webkit-slider-thumb {
+.range input::-webkit-slider-thumb, .date-shift input::-webkit-slider-thumb {
   appearance: none;
   height: 26px;
   width: 26px;
@@ -935,7 +935,7 @@ footer > a {
   border-radius: 50%;
   box-shadow: 0 2px 6px #11369940;
 }
-.range input::-moz-range-thumb {
+.range input::-moz-range-thumb, .date-shift input::-moz-range-thumb {
   height: 13px;
   width: 13px;
   background: white;

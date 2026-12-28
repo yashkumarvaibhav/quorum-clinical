@@ -458,4 +458,4 @@ def test_empty_demo_then_loaded_folder(tmp_path, monkeypatch):
     load(files, default)
     assert reviewer_site(default) == (default, False)
     with Server(default, 0, True) as server:
-        asyncio.run(verify(server, 40, "Using your loaded folder"))
+        asyncio.run(verify(server, 40, "Demo host’s data"))

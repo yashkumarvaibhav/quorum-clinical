@@ -182,6 +182,7 @@ function Research({ route }: { route: string }) {
   const [error, fail] = useState('')
   const revision = useRef(0)
   const [starting, start] = useState(false)
+  const [clarifying, clarify] = useState(false)
   const [definitions, offer] = useState<string[]>([])
   const [correction, suggest] = useState('')
   const [privacy, warn] = useState('')
@@ -228,6 +229,7 @@ function Research({ route }: { route: string }) {
       if (draft.state === 'thinking' && draft.id) {
         ready(undefined)
         explain('')
+        clarify(false)
         go('draft/' + draft.id)
         return
       }
@@ -297,6 +299,14 @@ function Research({ route }: { route: string }) {
           : route === 'plan' || id
             ? 'plan'
             : 'ask'
+  const composing = page === 'ask' || (page === 'draft' && !clarifying)
+  useEffect(() => {
+    if (id && !composing) {
+      const main = document.querySelector('main')
+      main?.focus({ preventScroll: true })
+      window.scrollTo(0, 0)
+    }
+  }, [id, composing, page])
   return (
     <div className="workspace">
       <header>
@@ -305,7 +315,7 @@ function Research({ route }: { route: string }) {
           <nav>
             <a
               href="#ask"
-              aria-current={page === 'ask' ? 'page' : undefined}
+              aria-current={composing ? 'page' : undefined}
               onClick={() => { write(''); warn(''); suggest(''); offer([]) }}
             >
               <Plus /> Ask
@@ -325,17 +335,17 @@ function Research({ route }: { route: string }) {
           </div>
         </div>
       </header>
-      <main className={page}>
-        {page !== 'plan' && page !== 'draft' && page!=='activity' && <Ribbon />}
+      <main className={composing ? 'ask' : page}>
+        {(composing || page === 'history' || page === 'result') && <Ribbon />}
         {page==='activity'&&<Activity/>}
-        {page==='draft'&& (ai.data?<Destination policy={ai.data}/>:ai.notice)}
-        {page === 'ask' && starting && <h1 role="status">Thinking…</h1>}
-        {page === 'ask' && !starting && (
+        {page==='draft' && !composing && (ai.data?<Destination policy={ai.data}/>:ai.notice)}
+        {composing && (
           <Ask
             question={text}
             destination={ai.data ? <Destination policy={ai.data}/> : ai.notice}
             prepare={prepare}
             waitingForPolicy={!ai.data}
+            thinking={starting || page === 'draft'}
             privacy={privacy}
             definitions={definitions}
             choose={(question) => {write(question); void prepare(question)}}
@@ -356,6 +366,7 @@ function Research({ route }: { route: string }) {
             key={id}
             id={id}
             onQuestion={write}
+            onClarify={clarify}
             manual={(reason) => edit({}, reason || fallback)}
             finish={(draft) => {
               revise(draft.original)

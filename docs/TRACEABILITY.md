@@ -4,7 +4,9 @@
 |---|---|---|---|
 | Configurable local or external PostgreSQL | quorum/cli.py, store.py | test_cli_privacy_and_sites, test_linkage | Built |
 | Hospital-scoped identity continuity and key mismatch | store.py, schema.sql | test_linkage, test_load, test_cli_privacy_and_sites | Built |
-| Calendar days, age before shift, consistent offsets | clean.py | test_birthday_and_rules, test_load | Built |
+| Calendar days, age before shift, consistent offsets | clean.py, check.py | test_birthday_and_rules, test_load, test_date_check_rejects_bad_projection | Built |
+| Aggregate shift evidence per load and final released counts | load.py, operations.sql, exhibit.py, Manager.tsx | test_reports_and_replacement, test_date_receipt_replay_and_withheld_answer, test_reconcile_activity_during_replacement, product.mjs | [Checked](reports/date-shifting.md) |
+| Invented date slider, source credit and inline planning status | Story.tsx, Landing.tsx, Workspace.tsx, Workbench.tsx, Planning.tsx | product.mjs, public.mjs, test_empty_demo_then_loaded_folder | [Demo](reports/date-shifting.md) |
 | Typed measurements, generic names, exact duplicates, uncertain rows | clean.py, two JSON vocabularies, measure.py, schema.sql | test_load, test_birthday_and_rules, test_panel_after_death_keeps_evidence | Built for documented vocabulary |
 | Reconciled outcomes, rollback and replacement | load.py, schema.sql | test_load, test_replacement_is_atomic | Built |
 | Direct file recount and row checks | check.py, load.py | test_swapped_before_copy, test_replacement_is_atomic | Built |

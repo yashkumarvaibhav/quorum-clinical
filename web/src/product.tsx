@@ -69,7 +69,7 @@ function Product() {
     if (demoMode && pending && Object.hasOwn(roles, pending)) void enter(pending)
     function change() {
       move(location.hash.slice(1))
-      window.scrollTo(0, 0)
+      if (!location.hash.startsWith('#draft/')) window.scrollTo(0, 0)
     }
     function expire() {
       set(undefined)
@@ -124,7 +124,7 @@ function Product() {
         : user
           ? roles[user.role][0]
           : 'Sign in') + ' · Quorum'
-    if (landing && !route) return
+    if ((landing && !route) || route.startsWith('draft/')) return
     const target =
       document.getElementById(route) ||
       document.querySelector<HTMLElement>('main')
