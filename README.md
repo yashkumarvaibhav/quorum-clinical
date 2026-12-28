@@ -1,6 +1,32 @@
-[Live site — quorum.yashkumarvaibhav.in](https://quorum.yashkumarvaibhav.in)
+<div align="center">
 
 # Quorum
+
+### A count, never a name.
+
+Ask about patient data in plain English. Quorum counts the patients and never shows who they are.
+
+**[Open the live site](https://quorum.yashkumarvaibhav.in)** &nbsp;·&nbsp; [Watch the demo](https://drive.google.com/file/d/1GFhHPnbjNbmKbphl09tOcyY3uB2LpNs9/view) &nbsp;·&nbsp; [Run it yourself](#run-it-yourself) &nbsp;·&nbsp; [How it works](#how-it-works) &nbsp;·&nbsp; [What we added](#what-we-added)
+
+[![Checks](https://github.com/yashkumarvaibhav/quorum-clinical/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/yashkumarvaibhav/quorum-clinical/actions/workflows/ci.yml)
+![Windows, macOS, Linux](https://img.shields.io/badge/runs_on-Windows_·_macOS_·_Linux-0047ff)
+![Python, FastAPI](https://img.shields.io/badge/Python-FastAPI-0b1a4a)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-0b1a4a)
+![React, TypeScript](https://img.shields.io/badge/React-TypeScript-0b1a4a)
+
+<img src="docs/pictures/demo.gif" width="860" alt="HbA1c above 5.7 percent gives 66 patients. Another visitor asks for 5.8 percent and Quorum refuses, because both numbers together would give a few people away.">
+
+<a href="https://drive.google.com/file/d/1GFhHPnbjNbmKbphl09tOcyY3uB2LpNs9/view"><img src="docs/pictures/video.jpg" width="430" alt="Watch the demo video, 5 minutes and 20 seconds"></a>
+
+</div>
+
+> **The research question:** How many patients with type 2 diabetes were at least 18 when they first started metformin and had HbA1c above 5.7% on a later day? &nbsp;**66.**
+>
+> Change one digit to 5.8%, and Quorum says no. With both numbers, someone could find out something about just a few people.
+
+## Run it yourself
+
+One command loads a folder, answers the research question and opens the website on your own computer:
 
 ```sh
 uv run quorum --data /path/to/folder --open
@@ -15,6 +41,36 @@ The terminal shows the research question and answer and prints the local address
 Open **Researcher → Build a plan** and follow the [research question](#reviewer-demo). The supplied data gives **66**. Other folders give their own answers. Counts below ten stay hidden. Try 5.8% after 5.7% to see why Quorum withholds the next count. The [landing examples](docs/reports/online.md) and workspace use the same hospital.
 
 Without a folder, `uv run quorum-api --demo` opens the last loaded local hospital or a clearly labelled invented hospital if none is loaded. The supplied synthetic records are credited to MITRE under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[Four CSV files] --> B[Check every row<br>keep, remove or set aside<br>with a reason]
+    B --> C[(PostgreSQL<br>made-up IDs<br>shifted dates)]
+    Q[Question in<br>plain English] --> N{Names or<br>unknown words?}
+    N -- yes --> X[Stays here,<br>nothing is sent]
+    N -- no --> P[AI suggests filters<br>you check them]
+    P --> K[Count twice,<br>two methods]
+    C --> K
+    K --> G{Fewer than 10 people,<br>or too close to an<br>earlier answer?}
+    G -- yes --> R[Refused]
+    G -- no --> O[66 patients]
+    G --> L[Decision log for the<br>privacy officer]
+```
+
+The AI never sees a patient and never counts. It only turns the words of the question into filters, and a person checks them before anything is counted.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/pictures/loads.jpg" alt="Load history with kept, removed and set aside rows for each file"><br><strong>Every row is accounted for.</strong> 1,891,032 rows, each one kept, removed or set aside with a reason.</td>
+<td width="50%"><img src="docs/pictures/plan.jpg" alt="The filters found in the question"><br><strong>You see what will be counted.</strong> Click a filter to see the words it came from.</td>
+</tr>
+<tr>
+<td><img src="docs/pictures/decisions.jpg" alt="Decision log with a refused and an answered question"><br><strong>The privacy officer sees why.</strong> Which question was refused, and which earlier answer was too close.</td>
+<td><img src="docs/pictures/dates.jpg" alt="Slider that shifts both dates of an invented patient by the same number of days"><br><strong>Dates move together.</strong> The time in between stays the same, and so does the answer.</td>
+</tr>
+</table>
 
 ## What we added
 
