@@ -83,3 +83,24 @@ def test_visitor_quota_cannot_be_moved_to_a_new_address():
     for i in range(1000):
         assert not g.admit(str(i).encode(), "signin")
     g.db.close()
+
+
+def test_burst_shares_commit_without_overspending():
+    import asyncio
+
+    async def run():
+        gate = Limits(":memory:", secrets.token_bytes(32))
+        statements = []
+        gate.db.set_trace_callback(statements.append)
+        results = await asyncio.gather(
+            *(gate.reserve(b"office", "ai", str(i).encode()) for i in range(60))
+        )
+        assert results.count(None) == 40 and statements.count("COMMIT") == 1
+        before = len(statements)
+        for i in range(100):
+            assert await gate.reserve(b"office", "ai", str(i).encode())
+        assert len(statements) == before
+        assert not await gate.reserve(b"other", "ai", b"other")
+        gate.db.close()
+
+    asyncio.run(run())

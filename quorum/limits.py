@@ -1,5 +1,6 @@
 """Admission before body parsing or PostgreSQL. One shared local file across releases."""
 
+import asyncio
 import hmac
 import ipaddress
 import json
@@ -79,6 +80,7 @@ class Limits:
     """Serialized by the serving event loop. SQLite also serializes overlapping releases."""
 
     def __init__(self, path, key, config=CONFIG):
+        self.pending = []
         self.key = key
         self.config = config
         self.blocked = OrderedDict()
@@ -110,10 +112,7 @@ class Limits:
             "sha256",
         )[:16]
 
-    def admit(self, peer, kind=None, visitor=None, *, now=None, extra=False):
-        now = time.time() if now is None else now
-        if now >= self.next_sweep:
-            self.sweep(now)
+    def rules(self, peer, kind, visitor, extra=False):
         checks = [] if extra else [("ip", "requests", peer)]
         if kind:
             checks.append(("ip", kind, peer))
@@ -122,46 +121,93 @@ class Limits:
         rules = []
         for scope, category, identity in checks:
             tag = self.tag(scope, category, identity)
-            previous = self.blocked.get(tag)
-            if previous and previous[0] > now:
-                return previous
             rules.append((tag, scope, category, self.config[scope][category]))
+        return rules
 
+    def cached(self, rules, now):
+        for tag, *_ in rules:
+            prior = self.blocked.get(tag)
+            if prior and prior[0] > now:
+                return prior
+        return None
+
+    async def reserve(self, peer, kind, visitor):
+        # Rejections cost no file access. Requests arriving together share
+        # one durable commit, but each sees the earlier tickets in that batch.
+        rules = self.rules(peer, kind, visitor)
+        denied = self.cached(rules, time.time())
+        if denied:
+            return denied
+        loop = asyncio.get_running_loop()
+        future = loop.create_future()
+        if not self.pending:
+            loop.call_later(0.003, self.flush)
+        self.pending.append((rules, future))
+        return await future
+
+    def flush(self):
+        pending, self.pending = self.pending, []
+        live = [(rules, future) for rules, future in pending if not future.cancelled()]
+        if not live:
+            return
+        try:
+            results = self.batch([rules for rules, _ in live], time.time())
+        except sqlite3.Error as error:
+            for _, future in live:
+                future.set_exception(error)
+        else:
+            for (_, future), result in zip(live, results, strict=True):
+                future.set_result(result)
+
+    def admit(self, peer, kind=None, visitor=None, *, now=None, extra=False):
+        now = time.time() if now is None else now
+        rules = self.rules(peer, kind, visitor, extra)
+        return self.cached(rules, now) or self.batch([rules], now)[0]
+
+    def batch(self, requests, now):
+        if now >= self.next_sweep:
+            self.sweep(now)
         self.db.execute("BEGIN IMMEDIATE")
         try:
-            inserts = []
-            for tag, scope, category, limits in rules:
-                row = self.db.execute(
-                    "SELECT seq,at FROM hits WHERE tag=? ORDER BY seq DESC LIMIT 1",
-                    (tag,),
-                ).fetchone()
-                seq = 1 if not row else row[0] + 1
-                if row:
-                    now = max(now, row[1])
-                # The Nth most recent event determines the precise next opening.
-                # Direct primary-key probes avoid scanning an address's entire week.
-                block = None
-                for period, n in limits.items():
-                    if seq <= n:
-                        continue
-                    prior = self.db.execute(
-                        "SELECT at FROM hits WHERE tag=? AND seq=?", (tag, seq - n)
-                    ).fetchone()
-                    if prior:
-                        expiry = prior[0] + WINDOW[period]
-                        if expiry > now and (not block or expiry > block[0]):
-                            block = (expiry, scope, category, period)
-                if block:
-                    self.db.execute("ROLLBACK")
-                    self.blocked[tag] = block
-                    if len(self.blocked) > 8192:
-                        self.blocked.popitem(last=False)
-                    return block
-                inserts.append((tag, seq, now))
-            self.db.executemany("INSERT INTO hits VALUES (?,?,?)", inserts)
+            results = [
+                self.cached(rules, now) or self.decide(rules, now) for rules in requests
+            ]
             self.db.execute("COMMIT")
+            return results
         except BaseException:
             if self.db.in_transaction:
                 self.db.execute("ROLLBACK")
+            self.blocked.clear()
             raise
+
+    def decide(self, rules, now):
+        inserts = []
+        for tag, scope, category, limits in rules:
+            row = self.db.execute(
+                "SELECT seq,at FROM hits WHERE tag=? ORDER BY seq DESC LIMIT 1",
+                (tag,),
+            ).fetchone()
+            seq = 1 if not row else row[0] + 1
+            if row:
+                now = max(now, row[1])
+            # The Nth most recent event determines the precise next opening.
+            # Direct primary-key probes avoid scanning an address's entire week.
+            block = None
+            for period, n in limits.items():
+                if seq <= n:
+                    continue
+                prior = self.db.execute(
+                    "SELECT at FROM hits WHERE tag=? AND seq=?", (tag, seq - n)
+                ).fetchone()
+                if prior:
+                    expiry = prior[0] + WINDOW[period]
+                    if expiry > now and (not block or expiry > block[0]):
+                        block = (expiry, scope, category, period)
+            if block:
+                self.blocked[tag] = block
+                if len(self.blocked) > 8192:
+                    self.blocked.popitem(last=False)
+                return block
+            inserts.append((tag, seq, now))
+        self.db.executemany("INSERT INTO hits VALUES (?,?,?)", inserts)
         return None

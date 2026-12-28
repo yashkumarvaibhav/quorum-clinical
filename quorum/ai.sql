@@ -46,6 +46,9 @@ BEGIN
  UPDATE quorum_private.drafts SET data='{}',used=true,pending=false,revision=revision+1
  WHERE hospital=h AND expires<=at_time AND NOT used;
  UPDATE quorum_private.ai_activity SET body=NULL WHERE hospital=h AND expires<=at_time AND body IS NOT NULL;
+ IF session_user::text LIKE 'quorum_demo_public_%' THEN
+    DELETE FROM quorum_private.visitors WHERE joined<=at_time-interval '7 days';
+ END IF;
  UPDATE quorum_private.ai_policy SET cleaned=at_time WHERE hospital=h;
 END $$;
 

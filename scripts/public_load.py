@@ -12,7 +12,7 @@ import httpx
 from quorum.access import reader_url, reuse_public_connections
 from quorum.api import application
 from quorum.exhibit import SITE, prepare
-from quorum.limits import network
+from quorum.limits import CONFIG, network
 from quorum.plan import BRIEF
 from quorum.store import connect
 
@@ -158,12 +158,22 @@ async def exercise():
         # Seed a blocked peer without driving concurrent traffic at a network host.
         peer = network("198.51.100.8")
         extra.headers["X-Quorum-Peer"] = "198.51.100.8"
-        for _ in range(500):
-            assert not app.state.limits.admit(peer)
+        # Fill the hourly allowance. A 10-second burst block can correctly
+        # expire mid-test on a busy machine. Never freeze the application clock.
+        total = CONFIG["ip"]["requests"]["hour"]
+        tag = app.state.limits.tag("ip", "requests", peer)
+        now = time.time()
+        app.state.limits.db.execute("BEGIN")
+        app.state.limits.db.executemany(
+            "INSERT INTO hits VALUES(?,?,?)",
+            ((tag, i + 1, now - 1800 + i * 1800 / total) for i in range(total)),
+        )
+        app.state.limits.db.execute("COMMIT")
 
         async def noisy():
             for i in range(500):
-                assert (await extra.get("/")).status_code == 429
+                denied = await extra.get("/")
+                assert denied.status_code == 429 and denied.json()["window"] == "hour"
                 if i % 5 == 0:
                     (
                         await extra.get(

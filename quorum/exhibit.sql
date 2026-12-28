@@ -8,6 +8,8 @@ CREATE TABLE IF NOT EXISTS quorum_private.visitors (
     person uuid PRIMARY KEY REFERENCES quorum_private.accounts,
     browser bytea NOT NULL
 );
+ALTER TABLE quorum_private.visitors ADD COLUMN IF NOT EXISTS joined timestamptz NOT NULL DEFAULT now();
+CREATE INDEX IF NOT EXISTS visitor_retention ON quorum_private.visitors(joined);
 DROP FUNCTION IF EXISTS quorum_private.network_full(uuid,date);
 ALTER TABLE quorum_private.visitors DROP COLUMN IF EXISTS network;
 CREATE TABLE IF NOT EXISTS quorum_private.public_limits (

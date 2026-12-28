@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import base64
+import gzip
 import hashlib
 import json
 import os
@@ -391,13 +392,20 @@ def application(site, url, port, demo=False, *, public_host=None, invented=False
         attributes = "data-demo data-invented" if invented else "data-demo"
         html = html.replace('<html lang="en">', f'<html lang="en" {attributes}>')
 
+    # No visitor data or tokens in these static responses. Compress once,
+    # outside the event loop, rather than once per visitor in a burst.
+    compressed = gzip.compress(html.encode(), compresslevel=6, mtime=0)
+
     @app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
     @app.get("/app", include_in_schema=False)
-    async def product():
+    async def product(request: Request):
+        encoded = "gzip" in request.headers.get("accept-encoding", "")
         return HTMLResponse(
-            html,
+            compressed if encoded else html,
             headers={
-                "Content-Security-Policy": f"default-src 'self'; script-src 'self' 'sha256-{digest}'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'"
+                "Vary": "Accept-Encoding",
+                **({"Content-Encoding": "gzip"} if encoded else {}),
+                "Content-Security-Policy": f"default-src 'self'; script-src 'self' 'sha256-{digest}'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
             },
         )
 

@@ -70,7 +70,7 @@ def protect_public(app, host):
             )
             request.state.traffic = (peer, visitor)
             try:
-                block = limits.admit(peer, kind, visitor)
+                block = await limits.reserve(peer, kind, visitor)
             except sqlite3.Error:
                 return JSONResponse(
                     {"detail": "Service busy. Please retry shortly."},
