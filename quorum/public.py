@@ -20,7 +20,7 @@ import uvicorn
 from fastapi import Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
-from .access import reader_url
+from .access import reader_url, reuse_public_connections
 from .ai import cleanup
 from .api import application
 from .exhibit import QUESTIONS, SITE, backup, prepare
@@ -177,7 +177,9 @@ async def serve(host):
     import anyio
 
     anyio.to_thread.current_default_thread_limiter().total_tokens = 14
-    app = application(SITE, reader_url(), 0, True, public_host=host)
+    url = reader_url()
+    reuse_public_connections(url)
+    app = application(SITE, url, 0, True, public_host=host)
     cleanup(app.state.connection)
     done = Event()
 

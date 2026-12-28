@@ -2,6 +2,7 @@
 
 import os
 from contextlib import asynccontextmanager, contextmanager
+from threading import local
 
 import psycopg
 from psycopg import sql
@@ -180,13 +181,43 @@ async def handoff(url, site, mode):
         yield db
 
 
+# Only the public single-hospital server enables reuse. Its bounded worker
+# threads each own at most one connection. Sessions are function arguments,
+# every request starts a fresh transaction, and SET LOCAL ends at commit.
+_workers = local()
+_public_url = None
+
+
+def reuse_public_connections(url):
+    global _public_url
+    _public_url = url
+
+
+@contextmanager
+def _connection(url, site, mode, probe):
+    user = login(site, mode)
+    if probe or mode != "public" or url != _public_url:
+        with psycopg.connect(url, user=user, connect_timeout=2 if probe else 4) as db:
+            yield db
+        return
+    db = getattr(_workers, "db", None)
+    if db is None or db.closed or _workers.target != (url, user):
+        db = psycopg.connect(url, user=user, connect_timeout=4, autocommit=True)
+        _workers.target = (url, user)
+        _workers.db = db
+    try:
+        with db.transaction():
+            yield db
+    except BaseException:
+        db.close()
+        raise
+
+
 @contextmanager
 def reader(url, site, mode="reader", *, probe=False):
     if mode == "auth":
         url = os.getenv("QUORUM_AUTH_DATABASE_URL") or url
-    with psycopg.connect(
-        url, user=login(site, mode), connect_timeout=2 if probe else 4
-    ) as db:
+    with _connection(url, site, mode, probe) as db:
         db.execute(SETUP)
         if probe:
             db.execute("SET LOCAL statement_timeout='1s'")
