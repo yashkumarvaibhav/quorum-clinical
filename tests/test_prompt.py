@@ -81,6 +81,16 @@ def test_retry_redaction(terminal, monkeypatch, capsys, caplog):
     assert not prompt.accepted("bad\nheader") and not prompt.accepted("☃")
 
 
+@pytest.mark.parametrize("status", [200, 403, 401])
+def test_metadata_scope_is_optional(terminal, monkeypatch, status):
+    terminal.return_value = secrets.token_urlsafe()
+    error = {"message": "Missing scopes: api.model.read"}
+    response = httpx.Response(status, json={"error": error})
+    monkeypatch.setattr(httpx, "stream", Mock(return_value=nullcontext(response)))
+    assert prompt.reviewer_key() == terminal.return_value
+    assert terminal.call_count == 1
+
+
 @pytest.mark.parametrize("skip", [True, False])
 def test_prompt_to_reviewer(terminal, monkeypatch, tmp_path, skip, capsys, caplog):
     for name in (
@@ -99,7 +109,7 @@ def test_prompt_to_reviewer(terminal, monkeypatch, tmp_path, skip, capsys, caplo
     monkeypatch.setattr(cli, "open_browser", lambda _: None)
     canary = secrets.token_urlsafe()
     terminal.side_effect = [""] if skip else ["invalid", canary]
-    check = Mock(side_effect=[nullcontext(httpx.Response(code)) for code in (302, 200)])
+    check = Mock(side_effect=[nullcontext(httpx.Response(code)) for code in (302, 403)])
     monkeypatch.setattr(httpx, "stream", check)
     sent = []
 

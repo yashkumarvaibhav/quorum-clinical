@@ -15,7 +15,7 @@ PROMPT = "OpenAI API key for plain-language questions (Enter to skip): "
 
 
 def accepted(key):
-    if not key.isascii() or not key.isprintable() or " " in key:
+    if not key or not key.isascii() or not key.isprintable() or " " in key:
         return False
     # Check access to this model without a completion or any hospital data.
     try:
@@ -27,7 +27,17 @@ def accepted(key):
             trust_env=False,
             follow_redirects=False,
         ) as response:
-            return response.status_code == 200
+            # Model metadata and chat completions have separate permissions.
+            # A scope denial is inconclusive. Defer to the first real request
+            # without spending tokens on a probe or printing provider text.
+            if response.status_code == 401:
+                response.read()
+                error = response.json()["error"]
+                return error.get("code") == "insufficient_permissions" or (
+                    "missing scopes:" in error["message"].lower()
+                    and "model.read" in error["message"].lower()
+                )
+            return response.status_code in (200, 403)
     except Exception:  # noqa: BLE001 - Provider errors may contain the submitted credential.
         return False
 
