@@ -174,6 +174,10 @@ def test_reconcile_activity_during_replacement(tmp_path, monkeypatch):
             assert (await visitor.post("/questions", json=b)).json()[
                 "status"
             ] == "refused"
+        async with client(app()) as manager:
+            await role(manager, "manager")
+            check = (await manager.get("/manager/loads/2")).json()["dateCheck"]
+            assert check["original"] == check["shifted"] == 40
         with connect() as db:
             assert db.execute(
                 "SELECT count(*) FROM quorum_private.loads"

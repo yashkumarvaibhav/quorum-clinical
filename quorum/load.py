@@ -9,7 +9,7 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 from .access import grant_reader
-from .check import check_source, reference
+from .check import DateCheck, check_source, reference
 from .clean import SOURCES, events, parents
 from .diagnostic import Reporter, progress, reporter
 from .plan import BRIEF, Plan
@@ -75,6 +75,20 @@ def seed(db, site, expected):
     return result["status"] == "released"
 
 
+def bind_date_check(db, site):
+    """Use the final load decision, including after public history reconciliation."""
+    db.execute(
+        """
+        UPDATE quorum_private.loads SET shift_decision =
+            currval(pg_get_serial_sequence('quorum_private.decisions','seq'))
+        WHERE hospital=%s AND batch=(
+            SELECT max(batch) FROM quorum_private.loads WHERE hospital=%s
+        ) AND date_check IS NOT NULL
+    """,
+        (site, site),
+    )
+
+
 def encode(values):
     # Only static vocabulary, checked numbers, UUIDs and calendar fields reach here.
     # The only decimal column is measurement. PostgreSQL prints it in fixed
@@ -115,13 +129,14 @@ def stage(db, folder, site, key, shift, expected):
                 digest.update(buffer)
                 expected.write(buffer)
                 copy.write(bytes(buffer))
+    dates = DateCheck(shift)
     expected.seek(0)
     for source in sorted(SOURCES):
         progress(f"Checking source positions in {source}.csv")
-        check_source(folder, source, expected, people)
+        check_source(folder, source, expected, people, dates)
     if expected.read(1):
         raise ValueError("source length mismatch")
-    return counts, people, digest.digest()
+    return counts, people, digest.digest(), dates.summary()
 
 
 def verify(db, site, expected):
@@ -166,7 +181,7 @@ def run(folder, site, shift):
     key = secret()
     with connect() as db, TemporaryFile() as expected:
         initialize(db, site, key)
-        counts, people, digest = stage(db, folder, site, key, shift, expected)
+        counts, people, digest, dates = stage(db, folder, site, key, shift, expected)
         report = db.execute("""
             SELECT source,disposition,rule,reason,count(*)
             FROM pg_temp.stage GROUP BY 1,2,3,4 ORDER BY 1,2,3
@@ -212,6 +227,15 @@ def run(folder, site, shift):
             "SELECT quorum_private.receipt(%s,%s,%s)",
             (site, saved == digest, Jsonb(checks(db, key))),
         )
+        db.execute(
+            """
+            UPDATE quorum_private.loads SET date_check=%s, original_count=%s
+            WHERE hospital=%s AND batch=(
+                SELECT max(batch) FROM quorum_private.loads WHERE hospital=%s
+            )
+        """,
+            (Jsonb(dates), independent, site, site),
+        )
         progress("Indexing verified events and checking both count paths")
         db.execute("SELECT quorum_private.project(%s)", (site,))
         db.execute(
@@ -225,6 +249,7 @@ def run(folder, site, shift):
         # for the final comparison with the up-to-date hospital release ledger.
         db.execute("SELECT pg_advisory_xact_lock(4,hashtext(%s::text))", (site,))
         report.released = seed(db, site, expected_members)
+        bind_date_check(db, site)
         report.literal_difference = audit.literal != audit.matches
         if saved != digest and not os.getenv("DATABASE_URL"):
             # A newly written snapshot otherwise causes one heap fetch per

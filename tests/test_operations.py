@@ -68,6 +68,24 @@ def test_reports_and_replacement(hospital):
     admin.call(path, status=403)
     assert len(manager.call(path)) == 1
     report = manager.call(path + "/1")
+    with connect() as db:
+        ages = db.execute(
+            """
+            SELECT count(age) FROM quorum_private.records
+            WHERE hospital=%s AND source<>'patients'
+        """,
+            (site,),
+        ).fetchone()[0]
+    assert report["dateCheck"] == {
+        "enabled": True,
+        "files": 4,
+        "patients": 54,
+        "agesChecked": ages,
+        "agesChanged": 0,
+        "original": 40,
+        "shifted": 40,
+    }
+    assert report["dateCheck"]["agesChecked"] > 54
     assert report["panels"] == 12 and report["originalGap"] > report["proposedGap"]
     assert "FictionCanary" not in str(report) and "InventedPerson" not in str(report)
     assert [(x["rule"], x["outcome"]) for x in report["checks"]] == [
@@ -105,7 +123,10 @@ def test_reports_and_replacement(hospital):
     save(folder, data)
     load.load(folder, site)
     assert manager.call(path + "/1") == dict(report, current=False)
-    assert manager.call(path + "/2")["panels"] == 0
+    second = manager.call(path + "/2")
+    assert second["panels"] == 0
+    assert second["dateCheck"]["files"] == 3
+    assert second["dateCheck"]["original"] is second["dateCheck"]["shifted"] is None
     for num in [1, 2]:
         manager.call(
             "/manager/review", {"report": num, "revision": 0, "approved": True}, 409
@@ -219,3 +240,25 @@ def test_approval_rollback_and_snapshot_scope(hospital):
     manager.call("/manager/review", dict(body, revision=1, approved=False), 409)
     admin.call("/admin/block", {"email": "quality@example.test", "blocked": True})
     manager.call("/manager/review", dict(body, report=3), 401)
+
+
+def test_date_receipt_replay_and_withheld_answer(hospital):
+    from tests.generate import generate as near_population
+
+    site, _, manager, _, folder = hospital
+    path = "/manager/loads/"
+    first = manager.call(path + "1")["dateCheck"]
+    with connect() as db:
+        db.execute(
+            "UPDATE quorum_private.loads SET date_check=NULL WHERE hospital=%s", (site,)
+        )
+    load.load(folder, site)
+    assert manager.call(path + "1")["dateCheck"] is None
+    assert manager.call(path + "2")["dateCheck"] == first
+    load.load(folder, site, False)
+    off = manager.call(path + "3")["dateCheck"]
+    assert not off["enabled"] and off["patients"] == 0
+    near_population(folder, 12)
+    load.load(folder, site)
+    held = manager.call(path + "4")["dateCheck"]
+    assert held["patients"] == 16 and held["original"] is held["shifted"] is None

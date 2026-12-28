@@ -16,7 +16,7 @@ from .access import GRANTS, login
 from .invented import SIZE, generate, groups
 from .landing import threshold
 from .limits import CONFIG
-from .load import load
+from .load import bind_date_check, load
 from .plan import BRIEF, Plan
 from .store import connect, fingerprint, home, migrate, secret
 
@@ -202,6 +202,7 @@ def prepare(folder=None, *, reset=False):
                 "SELECT quorum_private.decide(%s,%s,'load')",
                 (SITE, Jsonb(Plan.parse(BRIEF).payload())),
             )
+            bind_date_check(db, SITE)
         publish(db, invented)
     if fresh:
         marker.write_text(stamp)
@@ -316,3 +317,4 @@ def sync_activity(live, staged):
     ).fetchone()[0]
     if verified["status"] == "unavailable":
         raise ValueError("unverified replacement")
+    bind_date_check(staged, SITE)

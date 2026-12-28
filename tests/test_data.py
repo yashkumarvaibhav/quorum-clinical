@@ -171,6 +171,27 @@ def test_swapped_before_copy(sample, monkeypatch):
         load.load(folder, site)
 
 
+@pytest.mark.parametrize("field", [4, 5, 6])
+def test_date_check_rejects_bad_projection(sample, monkeypatch, field):
+    from datetime import timedelta
+
+    folder, site, _ = sample
+    original = load.events
+
+    def corrupt(*args):
+        for i, record in original(*args):
+            if args[1] == "conditions" and i == 1:
+                values = list(record)
+                values[field] = 99 if field == 6 else values[4] + timedelta(days=1)
+                record = tuple(values)
+            yield i, record
+
+    monkeypatch.setattr(load, "events", corrupt)
+    with pytest.raises(ValueError, match="date shift|date coverage|age verification"):
+        load.load(folder, site)
+    assert not snapshot(site)
+
+
 def test_birthday_and_rules(sample, monkeypatch):
     import csv
     from datetime import timedelta

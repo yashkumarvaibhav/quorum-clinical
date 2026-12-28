@@ -11,6 +11,10 @@ CREATE TABLE IF NOT EXISTS quorum_private.loads (
     PRIMARY KEY(hospital,batch),
     FOREIGN KEY(hospital,report) REFERENCES quorum_private.loads(hospital,batch)
 );
+ALTER TABLE quorum_private.loads ADD COLUMN IF NOT EXISTS date_check jsonb;
+ALTER TABLE quorum_private.loads ADD COLUMN IF NOT EXISTS original_count bigint;
+ALTER TABLE quorum_private.loads ADD COLUMN IF NOT EXISTS shift_decision bigint;
+
 CREATE TABLE IF NOT EXISTS quorum_private.rule_groups (
     hospital uuid, report bigint, group_no bigint,
     source text NOT NULL, disposition text NOT NULL, rule text NOT NULL, reason text NOT NULL,
@@ -163,6 +167,9 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 DECLARE a quorum_private.accounts := quorum_private.authorize(token,'manager');
 BEGIN
     RETURN (SELECT jsonb_build_object('report',l.report,'checks',l.checks,
+        'dateCheck',l.date_check || jsonb_build_object(
+            'original',CASE WHEN r.id IS NOT NULL THEN l.original_count END,
+            'shifted',cardinality(r.members)),
         'matched',l.matched,'outsideLifespan',l.outside_lifespan,
         'current',c.report=l.report,'panels',coalesce(s.panels,0),
         'originalGap',s.original_gap,'proposedGap',s.proposed_gap,
@@ -177,6 +184,11 @@ BEGIN
             JOIN quorum_private.accounts u ON u.hospital=r.hospital AND u.id=r.actor
             WHERE r.hospital=a.hospital AND r.report=l.report),'[]'))
     FROM quorum_private.loads l JOIN quorum_private.current_review c USING(hospital)
+    -- Only expose the pair for this exact load's approved research answer.
+    LEFT JOIN quorum_private.decisions d ON d.hospital=l.hospital AND d.seq=l.shift_decision
+        AND d.report=l.report AND d.source='load' AND d.reason='released'
+    LEFT JOIN quorum_private.releases r ON r.hospital=l.hospital AND r.id=d.release_id
+        AND cardinality(r.members)=l.original_count
     LEFT JOIN quorum_private.panel_stats s ON s.hospital=l.hospital AND s.report=l.report
     WHERE l.hospital=a.hospital AND l.batch=num);
 END $$;

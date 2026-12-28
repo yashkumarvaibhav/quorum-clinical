@@ -138,7 +138,64 @@ def reference(folder):
     return len(matches)
 
 
-def check_source(folder, source, expected, people):
+class DateCheck:
+    """Check retained dates against the file before byte-for-byte database verification."""
+
+    def __init__(self, enabled):
+        self.enabled = enabled
+        self.shifted = set()
+        self.files = set()
+        self.ages_checked = 0
+        self.ages_changed = 0
+
+    def compare(self, source, row, fields, person):
+        patient, birth, death, offset = person
+        if source == "patients":
+            # Conflicting or invalid parent fields may have been withheld.
+            day = written(row[1]) if birth else None
+            end = written(row[2]) if death else None
+        else:
+            day = written(row[0])
+            end = written(row[1]) if source != "observations" and row[1] else None
+            if end and day and end < day:
+                end = None
+        for original, stored in ((day, fields[7]), (end, fields[8])):
+            if original is None and stored == rb"\N":
+                continue
+            if original is None or stored == rb"\N":
+                raise ValueError("date coverage mismatch")
+            delta = date.fromisoformat(stored.decode()) - original
+            if delta != offset or bool(delta) != self.enabled:
+                raise ValueError("date shift mismatch")
+            self.files.add(source)
+            if delta:
+                self.shifted.add(patient)
+
+        age = None
+        if day and birth and day >= birth:
+            age = (
+                day.year
+                - birth.year
+                - ((day.month, day.day) < (birth.month, birth.day))
+            )
+            if source != "patients":
+                self.ages_checked += 1
+        if age != (None if fields[9] == rb"\N" else int(fields[9])):
+            self.ages_changed += 1
+
+    def summary(self):
+        if self.ages_changed:
+            raise ValueError("age verification failed")
+        return {
+            "enabled": self.enabled,
+            "patients": len(self.shifted),
+            "files": len(self.files),
+            "agesChecked": self.ages_checked,
+            "agesChanged": self.ages_changed,
+        }
+
+
+def check_source(folder, source, expected, people, dates):
     """Independently bind projected measurements to the original CSV positions."""
     from .measure import convert
 
@@ -170,6 +227,8 @@ def check_source(folder, source, expected, people):
                         "source person mismatch, check linkage",
                     )
                 )
+            if fields[6] != rb"\N":
+                dates.compare(source, row, fields, people[row[key]])
             if source == "observations" and fields[12] != rb"\N":
                 target = fields[13].decode()
                 source_unit = row[6].strip()
