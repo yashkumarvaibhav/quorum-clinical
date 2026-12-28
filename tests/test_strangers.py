@@ -210,3 +210,90 @@ def test_written_limits_and_sensitive_lab_names():
     assert not suggest("women with ADHD, asthma and gout in Reading")
     assert not suggest("people with ADHD and asthma and gout")
     assert not suggest("blood iron while taking simvastatin")
+
+
+def test_inexact_gloss_stays_in_evidence_and_flags_need_a_choice():
+    q = "NuvaRing (etonogestrel/ethinyl estradiol)"
+    assert render(q).text == "NuvaRing"
+    assert "aspirin" in render("NuvaRing (etonogestrel/aspirin)").text
+    for text in ("elevated bilirubin", "high white blood cell count test"):
+        option = definitions("patients with " + text)
+        assert "record only" in option["prompt"]
+        (q,) = option["choices"]
+        assert screen(q) and definitions(q) is None
+    assert not definitions("patients with low iron saturation below 15%")
+
+
+def test_recognizing_initials_does_not_authorize_them():
+    from quorum.suggestions import suggest
+
+    q = "How many patients had RA after a first MI?"
+    assert not screen(q)
+    assert any(
+        "rheumatoid arthritis" in option.lower()
+        and "first myocardial infarction" in option.lower()
+        for option in suggest(q)["choices"]
+    )
+    for template in (
+        "{} has gout",
+        "Count people like {}",
+        "People with diabetes in {}",
+        "Please tell {} this count",
+        "Count people named {} with a fever",
+    ):
+        for word in ("RA", "MI", "Zentivo", "Allegra", "Reading", "Camila"):
+            line = template.format(word)
+            for request in (line, "patients with asthma\n" + line):
+                with pytest.raises(ValueError):
+                    planner.payload(planner.SERVICES[0], {"question": request})
+
+
+def test_catalog_only_questions_retain_only_approved_vocabulary():
+    from quorum.suggestions import suggest
+
+    for text in (
+        "men with an irregular heartbeat",
+        "women with torn ACL and a sprained wrist",
+        "people with a mass of left ventricular measurements",
+        "people with a fever above 38.5",
+        "women with a 20 mg tablet of simvastatin",
+        "people with unknown fetal complications",
+        "patients with a PR antigen lab result by immunostaining",
+    ):
+        options = suggest(text)
+        if options:
+            for q in options["choices"]:
+                assert screen(q)
+                planner.payload(planner.SERVICES[0], {"question": q})
+
+
+def test_parentheses_and_qualifiers_must_belong_to_the_same_test():
+    q = "women with low glucose (< 80 mg/dL) and a fluoxetine prescription"
+    options = definitions(q)["choices"]
+    assert len(options) == 2
+    for choice in options:
+        assert not definitions(choice) and not planner.needs_cutoff(render(choice).text)
+        assert "(< 80 mg/dL)" in choice and "fluoxetine" in choice
+    assert planner.needs_cutoff(
+        "women with low iron saturation and glucose (< 80 mg/dL)"
+    )
+    assert planner.needs_cutoff("women with low iron saturation (> 80%)")
+
+
+def test_search_cannot_lose_age_exclusions_or_family_relationships():
+    from quorum.suggestions import suggest
+
+    for q in (
+        "children with torn ACL",
+        "pediatric patients diagnosed with asthma",
+        "guys whose partners had a miscarriage",
+        "people whose family had a stroke",
+        "women with a burn who did not have a heart attack",
+        "men with positive urine tests for glucose",
+        "people with a fever above 39 twice",
+    ):
+        assert not suggest(q)
+    assert (
+        "first degree burn"
+        in suggest("people with first-degree burn injuries")["choices"][0]
+    )

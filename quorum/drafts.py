@@ -101,18 +101,23 @@ def install_drafts(app):
         if not problem and planner.COMPLEX.search(question):
             return {**FALLBACK, "reason": "unsupported"}
         options = definitions(question)
-        # Local search can propose a fresh, fully specified question. It
-        # cannot create a draft, populate an answer, or license a word.
-        if (
-            not inside
-            and (not options or not options["choices"] or " + " in question)
+        # Complete local corrections and disambiguation in the same tap.
+        # A search hit can only propose a fresh submission, never a draft.
+        unfamiliar = not inside and not problem and unknown(question)
+        proposed = alternative(question) if unfamiliar else None
+        if proposed and (combined := definitions(proposed[0])):
+            options = combined
+        if not inside and (
+            (not options or not options["choices"])
             and (
                 problem
-                or unknown(question)
+                or (unfamiliar and not proposed)
                 or options
-                or " together with " in question.lower()
+                or " together" in question.lower()
+                or " right after " in question.lower()
+                or " right before " in question.lower()
             )
-            and not (not problem and alternative(question))
+            or (options and " + " in question)
         ):
             options = suggest(question) or options
         if options and (not problem or options["choices"]):
@@ -123,8 +128,7 @@ def install_drafts(app):
                 steps=[],
                 **options,
             )
-        if not inside and not problem and unknown(question):
-            proposed = alternative(question)
+        if unfamiliar:
             spans = list(unknown_spans(question))
             if proposed:
                 corrected, omitted = proposed

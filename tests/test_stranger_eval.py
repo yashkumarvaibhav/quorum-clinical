@@ -66,3 +66,27 @@ def test_released_question_sets_match_precommitted_hashes():
             assert canonical(record["expected"])
             assert record["question"] not in seen
             seen.add(record["question"])
+
+
+def test_observed_plans_reproduce_the_reported_outcomes():
+    import json
+    from pathlib import Path
+
+    from scripts.planner_eval import canonical
+
+    folder = Path(__file__).with_name("strangers")
+    expected = {
+        (path.stem[3:], i): json.loads(line)["expected"]
+        for path in folder.glob("set*.jsonl")
+        for i, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+    }
+    for line in (folder / "observed.jsonl").read_text(encoding="utf-8").splitlines():
+        row = json.loads(line)
+        key = expected.pop((row["round"], row["number"]))
+        if "plan" not in row:
+            assert row["outcome"] == "stop"
+        elif canonical(row["plan"]) != canonical(key):
+            assert row["outcome"] == "wrong"
+        else:
+            assert row["outcome"] == ("tap" if row.get("tap") else "direct")
+    assert not expected

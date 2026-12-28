@@ -86,7 +86,6 @@ hydrocodone with acetaminophen|857005 856987 856980
 hydrocodone acetaminophen|857005 856987 856980
 acetaminophen with hydrocodone|857005 856987 856980
 blood creatinine|38483-4 2160-0
-blood creatinine test|38483-4 2160-0
 blood calcium|49765-1 17861-6
 blood sodium|2947-0 2951-2
 blood potassium|6298-4 2823-3

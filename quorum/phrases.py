@@ -341,7 +341,7 @@ for spelling, selector in SPELLINGS.items():
     # in parentheses must still pass through ordinary screening.
     if selector[0] == "product":
         formula = DRUGS[selector[1]]
-        for separator in ("+", " + "):
+        for separator in ("+", " + ", "/", " / "):
             gloss = spelling + " (" + formula.replace("+", separator) + ")"
             FORMS[gloss] = SPOKEN[selector]
 for name in NAMES:

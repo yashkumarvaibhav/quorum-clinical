@@ -1,0 +1,100 @@
+{"question": "Count people diagnosed with recurring UTIs.", "expected": {"all": [{"diagnosis": "197927001"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Number of people whose serum globulin is ≤ 10 g/dL?", "expected": {"all": [{"lab": "10834-0", "op": "<=", "value": "10", "unit": "g/dL"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "How many patients have secondary malignant neoplasm of the colon?", "expected": {"all": [{"diagnosis": "94260004"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Count the male patients taking norethynodrel medication.", "expected": {"all": [{"drug": "norethynodrel"}], "sex": "M"}, "writer": "openai/gpt-oss-120b"}
+{"question": "How many men received the Microalbumin‑Creatinine Ratio lab following their first tubal pregnancy?", "expected": {"all": [{"lab": "14959-1", "when": "after"}], "sex": "M", "anchor": {"diagnosis": "79586000"}}, "writer": "openai/gpt-oss-120b"}
+{"question": "How many patients have been given cefuroxime?", "expected": {"all": [{"drug": "cefuroxime"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Count female patients taking the 7.5 mg hydrocodone/acetaminophen combo.", "expected": {"all": [{"product": "857005"}], "sex": "F"}, "writer": "openai/gpt-oss-120b"}
+{"question": "Number of individuals with primary fibromyalgia who are on captopril?", "expected": {"all": [{"diagnosis": "95417003"}, {"drug": "captopril"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "How many patients have a diagnosis of chronic kidney disease stage 2?", "expected": {"all": [{"diagnosis": "431856006"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Count male patients on the fluticasone propionate + salmeterol inhaler.", "expected": {"all": [{"product": "896209"}], "sex": "M"}, "writer": "openai/gpt-oss-120b"}
+{"question": "Number of people with a respiratory rate ≤ 10 per minute?", "expected": {"all": [{"lab": "9279-1", "op": "<=", "value": "10", "unit": "/min"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "How many patients are diagnosed with localized primary osteoarthritis of the hand?", "expected": {"all": [{"diagnosis": "201834006"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Count the folks whose FEV1/FVC is ≥ 45 %.", "expected": {"all": [{"lab": "19926-5", "op": ">=", "value": "45", "unit": "%"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Number of people with contact dermatitis?", "expected": {"all": [{"diagnosis": "40275004"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "How many men are prescribed pregabalin 100 mg capsules?", "expected": {"all": [{"product": "483438"}], "sex": "M"}, "writer": "openai/gpt-oss-120b"}
+{"question": "How many patients have emphysema in their lungs?", "expected": {"all": [{"diagnosis": "87433001"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many got prescribed amlodipine 2.5mg pills?", "expected": {"all": [{"product": "308136"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many people had a platelet mean volume blood test by automated count after their first diagnosis of obesity with BMI 30+?", "expected": {"all": [{"lab": "32623-1", "when": "after"}], "anchor": {"diagnosis": "162864005"}}, "writer": "muse-ember-1.1"}
+{"question": "Patients diagnosed with high blood sugar - how many?", "expected": {"all": [{"diagnosis": "80394007"}]}, "writer": "muse-ember-1.1"}
+{"question": "People diagnosed with MI - how many?", "expected": {"all": [{"diagnosis": "22298006"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many people were diagnosed with cystitis?", "expected": {"all": [{"diagnosis": "38822007"}]}, "writer": "muse-ember-1.1"}
+{"question": "Patients prescribed donepezil 10 mg tablet and diagnosed with coronary heart disease - how many?", "expected": {"all": [{"product": "997223"}, {"diagnosis": "53741008"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many female patients have a record of ketones [Presence] in urine by test strip?", "expected": {"all": [{"lab": "2514-8"}], "sex": "F"}, "writer": "muse-ember-1.1"}
+{"question": "How many people used the verapamil 40 mg product?", "expected": {"all": [{"product": "897718"}]}, "writer": "muse-ember-1.1"}
+{"question": "Patients diagnosed with hip osteoarthritis - how many?", "expected": {"all": [{"diagnosis": "239872002"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many used the Jolivette norethindrone C pack?", "expected": {"all": [{"product": "757594"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many people took donepezil 23 mg tablets?", "expected": {"all": [{"product": "1100184"}]}, "writer": "muse-ember-1.1"}
+{"question": "Men who got a hs troponin I blood lab — how many?", "expected": {"all": [{"lab": "89579-7"}], "sex": "M"}, "writer": "muse-ember-1.1"}
+{"question": "Women prescribed that calcium vitamin D3 vitamin K chewable — count please", "expected": {"all": [{"product": "1362805"}], "sex": "F"}, "writer": "muse-ember-1.1"}
+{"question": "How many people were prescribed morphine?", "expected": {"all": [{"drug": "morphine"}]}, "writer": "muse-ember-1.1"}
+{"question": "People who came down with a streptococcal sore throat — how many?", "expected": {"all": [{"diagnosis": "43878008"}]}, "writer": "muse-ember-1.1"}
+{"question": "Idiopathic atrophic hypothyroidism cases — number please", "expected": {"all": [{"diagnosis": "83664006"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many people had an automated erythrocyte distribution width ratio over 80%?", "expected": {"all": [{"lab": "788-0", "op": ">", "value": "80", "unit": "%"}]}, "writer": "muse-ember-1.1"}
+{"question": "After first being diagnosed with pneumonia, who had iron under 45 ug/dL?", "expected": {"all": [{"lab": "2498-4", "op": "<", "value": "45", "unit": "ug/dL", "when": "after"}], "anchor": {"diagnosis": "233604007"}}, "writer": "muse-ember-1.1"}
+{"question": "Patients on that specific Levora combination pack — count?", "expected": {"all": [{"product": "748879"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many men had a clinical cancer stage group recorded?", "expected": {"all": [{"lab": "21908-9"}], "sex": "M"}, "writer": "muse-ember-1.1"}
+{"question": "Anyone receiving cisplatin chemo — how many patients?", "expected": {"all": [{"drug": "cisplatin"}]}, "writer": "muse-ember-1.1"}
+{"question": "Patients with creatinine mass/volume under 25 mg/dL in serum/plasma — how many?", "expected": {"all": [{"lab": "2160-0", "op": "<", "value": "25", "unit": "mg/dL"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many people had a site of distant metastasis in breast tumor recorded?", "expected": {"all": [{"lab": "44667-4"}]}, "writer": "muse-ember-1.1"}
+{"question": "Count anyone with a serum/plasma total CO2 measurement on record", "expected": {"all": [{"lab": "2028-9"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many got naproxen in the 500 mg tablet form?", "expected": {"all": [{"product": "198014"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many people were prescribed norelgestromin?", "expected": {"all": [{"drug": "norelgestromin"}]}, "writer": "muse-ember-1.1"}
+{"question": "Count anyone diagnosed with a sinus infection", "expected": {"all": [{"diagnosis": "36971009"}]}, "writer": "muse-ember-1.1"}
+{"question": "Heart rate checked — how many patients?", "expected": {"all": [{"lab": "8867-4"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many people were prescribed phenazopyridine 100 mg tablets?", "expected": {"all": [{"product": "1094107"}]}, "writer": "muse-ember-1.1"}
+{"question": "Count patients who got a prescription containing tacrine", "expected": {"all": [{"drug": "tacrine"}]}, "writer": "muse-ember-1.1"}
+{"question": "Men with a pathological fracture due to osteoporosis — how many people?", "expected": {"all": [{"diagnosis": "443165006"}], "sex": "M"}, "writer": "muse-ember-1.1"}
+{"question": "How many women had hyperlipidemia?", "expected": {"all": [{"diagnosis": "55822004"}], "sex": "F"}, "writer": "muse-ember-1.1"}
+{"question": "Count patients with second-degree burns", "expected": {"all": [{"diagnosis": "403191005"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many got the 75 mcg levothyroxine tablet form?", "expected": {"all": [{"product": "966222"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many people had a polyp of the colon?", "expected": {"all": [{"diagnosis": "68496003"}]}, "writer": "muse-ember-1.1"}
+{"question": "Count patients with early onset familial Alzheimer's who have a pain severity 0 to 10 verbal score reported", "expected": {"all": [{"lab": "72514-3"}, {"diagnosis": "230265002"}]}, "writer": "muse-ember-1.1"}
+{"question": "Show me how many folks had NT-proBNP testing and a blighted ovum diagnosis", "expected": {"all": [{"lab": "33762-6"}, {"diagnosis": "35999006"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many people took naproxen and have hyperglycemia?", "expected": {"all": [{"drug": "naproxen"}, {"diagnosis": "80394007"}]}, "writer": "muse-ember-1.1"}
+{"question": "Count of patients who got rocuronium", "expected": {"all": [{"drug": "rocuronium"}]}, "writer": "muse-ember-1.1"}
+{"question": "Number of folks who broke their hip with a closed fracture", "expected": {"all": [{"diagnosis": "359817006"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many people had a urine test strip checking for hemoglobin presence?", "expected": {"all": [{"lab": "5794-3"}]}, "writer": "muse-ember-1.1"}
+{"question": "Count of female patients with a malignant neoplasm of the breast", "expected": {"all": [{"diagnosis": "254837009"}], "sex": "F"}, "writer": "muse-ember-1.1"}
+{"question": "Number of folks who've had a stroke", "expected": {"all": [{"diagnosis": "230690007"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many people were prescribed Ortho Tri-Cyclen (norgestimate + ethinyl estradiol)?", "expected": {"all": [{"product": "749785"}]}, "writer": "muse-ember-1.1"}
+{"question": "Count patients with a concussion but no loss of consciousness who had an epinephrine auto injector prescribed", "expected": {"all": [{"product": "1870230"}, {"diagnosis": "62106007"}]}, "writer": "muse-ember-1.1"}
+{"question": "Show me how many folks got Humulin insulin mixture", "expected": {"all": [{"product": "106892"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many people took cholecalciferol?", "expected": {"all": [{"drug": "cholecalciferol"}]}, "writer": "muse-ember-1.1"}
+{"question": "Count of patients who got a DXA T-score bone density scan", "expected": {"all": [{"lab": "38265-5"}]}, "writer": "muse-ember-1.1"}
+{"question": "People diagnosed with a numb face — how many?", "expected": {"all": [{"diagnosis": "309557009"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many people were prescribed clonazepam 0.25 mg tablets?", "expected": {"all": [{"product": "204892"}]}, "writer": "muse-ember-1.1"}
+{"question": "Count patients on digoxin 0.125 mg tablets who miscarried in the first trimester", "expected": {"all": [{"product": "197604"}, {"diagnosis": "19169002"}]}, "writer": "muse-ember-1.1"}
+{"question": "Regular human insulin prescriptions — how many people?", "expected": {"all": [{"drug": "regular human insulin"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many people have an anterior cruciate ligament injury and perennial allergic rhinitis with seasonal variation?", "expected": {"all": [{"diagnosis": "444470001"}, {"diagnosis": "232353008"}]}, "writer": "muse-ember-1.1"}
+{"question": "Count female patients on fluoxetine 20 mg capsule", "expected": {"all": [{"product": "310385"}], "sex": "F"}, "writer": "muse-ember-1.1"}
+{"question": "Carvedilol plus warfarin — how many people?", "expected": {"all": [{"drug": "carvedilol"}, {"drug": "warfarin"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many people have osteoporosis?", "expected": {"all": [{"diagnosis": "64859006"}]}, "writer": "muse-ember-1.1"}
+{"question": "Count of carbon dioxide blood test records", "expected": {"all": [{"lab": "20565-8"}]}, "writer": "muse-ember-1.1"}
+{"question": "Ondansetron injections — how many people?", "expected": {"all": [{"product": "1740467"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many people had a urine leukocyte esterase test strip test for presence?", "expected": {"all": [{"lab": "5799-2"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many folks have been diagnosed with high blood pressure?", "expected": {"all": [{"diagnosis": "59621000"}]}, "writer": "muse-ember-1.1"}
+{"question": "Patients with test-strip urine glucose under 100 mg/dL — how many?", "expected": {"all": [{"lab": "5792-7", "op": "<", "value": "100", "unit": "mg/dL"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many women have chronic intractable migraine without aura and numbness of face?", "expected": {"all": [{"diagnosis": "124171000119105"}, {"diagnosis": "309557009"}], "sex": "F"}, "writer": "muse-ember-1.1"}
+{"question": "How many folks are on the Seasonique levonorgestrel+ethinyl estradiol product?", "expected": {"all": [{"product": "749762"}]}, "writer": "muse-ember-1.1"}
+{"question": "Count of men diagnosed with stage 1 NSCLC who are on drospirenone?", "expected": {"all": [{"diagnosis": "424132000"}, {"drug": "drospirenone"}], "sex": "M"}, "writer": "muse-ember-1.1"}
+{"question": "How many people have a prescription containing hydrocodone?", "expected": {"all": [{"drug": "hydrocodone"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many folks are using the naproxen sodium 220 mg tablet product?", "expected": {"all": [{"product": "849574"}]}, "writer": "muse-ember-1.1"}
+{"question": "Count of patients on nitroglycerin spray who have anemia?", "expected": {"all": [{"product": "705129"}, {"diagnosis": "271737000"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many women have a Size.maximum dimension in Tumor lab record?", "expected": {"all": [{"lab": "33728-7"}], "sex": "F"}, "writer": "muse-ember-1.1"}
+{"question": "How many male folks are diagnosed with prediabetes?", "expected": {"all": [{"diagnosis": "15777000"}], "sex": "M"}, "writer": "muse-ember-1.1"}
+{"question": "Count of patients using memantine oral solution who have a silent brain micro-hemorrhage?", "expected": {"all": [{"product": "996740"}, {"diagnosis": "723857007"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many people take fexofenadine 30 mg tablet (fexofenadine)?", "expected": {"all": [{"product": "997488"}]}, "writer": "muse-ember-1.1"}
+{"question": "Men who got galantamine — how many?", "expected": {"all": [{"drug": "galantamine"}], "sex": "M"}, "writer": "muse-ember-1.1"}
+{"question": "People with a face laceration — how many?", "expected": {"all": [{"diagnosis": "370247008"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many people got the leuprolide syringe product?", "expected": {"all": [{"product": "752899"}]}, "writer": "muse-ember-1.1"}
+{"question": "Patients diagnosed with acute allergic reaction after their first acute cholecystitis diagnosis — how many?", "expected": {"all": [{"diagnosis": "241929008", "when": "after"}], "anchor": {"diagnosis": "65275009"}}, "writer": "muse-ember-1.1"}
+{"question": "How many men were on both amlodipine and doxylamine?", "expected": {"all": [{"drug": "amlodipine"}, {"drug": "doxylamine"}], "sex": "M"}, "writer": "muse-ember-1.1"}
+{"question": "How many people had a QOLS test?", "expected": {"all": [{"lab": "QOLS"}]}, "writer": "muse-ember-1.1"}
+{"question": "Patients on norethindrone who were diagnosed with traumatic brain damage — how many?", "expected": {"all": [{"drug": "norethindrone"}, {"diagnosis": "275272006"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many men got serum shrimp IgE antibody testing?", "expected": {"all": [{"lab": "6246-3"}], "sex": "M"}, "writer": "muse-ember-1.1"}
+{"question": "How many people were prescribed clonazepam?", "expected": {"all": [{"drug": "clonazepam"}]}, "writer": "muse-ember-1.1"}
+{"question": "Female patients diagnosed with arm monoparesis after their first dextromethorphan drug — how many?", "expected": {"all": [{"diagnosis": "249944006", "when": "after"}], "sex": "F", "anchor": {"drug": "dextromethorphan"}}, "writer": "muse-ember-1.1"}
+{"question": "How many folks had a sprain of the ankle?", "expected": {"all": [{"diagnosis": "44465007"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many people were prescribed levonorgestrel?", "expected": {"all": [{"drug": "levonorgestrel"}]}, "writer": "muse-ember-1.1"}
+{"question": "Count of folks taking the hydrocodone-acetaminophen combo pills?", "expected": {"all": [{"product": "856980"}]}, "writer": "muse-ember-1.1"}

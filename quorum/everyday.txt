@@ -330,7 +330,7 @@ lab|18262-6|LDL|bad cholesterol|LDL cholesterol
 lab|2085-9|HDL|good cholesterol|HDL cholesterol
 lab|6299-2|blood urea nitrogen|whole blood BUN|whole blood urea nitrogen
 lab|6690-2|automated white blood cell count|automated WBC|WBC by automated count|white blood cell count by automated method|white cell count by automated method|leukocyte count|WBC count
-lab|38483-4|whole blood creatinine|blood creatinine|blood creatinine test
+lab|38483-4|whole blood creatinine|blood creatinine
 lab|49765-1|whole blood calcium|blood calcium
 lab|789-8|automated red blood cell count|automated RBC|RBC by automated count|erythrocyte count
 lab|2947-0|whole blood sodium|blood sodium

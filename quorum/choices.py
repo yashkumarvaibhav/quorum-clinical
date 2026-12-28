@@ -95,6 +95,36 @@ def catalog_choice(question, reply=False):
     }
 
 
+# The catalog has specific observation records labelled elevated. A
+# measurement with an unspecified threshold is not interchangeable.
+FLAGGED = re.compile(
+    r"\b(?:(?:high|elevated) (?:total )?(?P<before>bilirubin|white blood cell count|wbc)(?: test)?|"
+    r"(?:total )?(?P<after>bilirubin|white blood cell count|wbc) (?:is |was )?(?:high|elevated))\b",
+    re.IGNORECASE,
+)
+
+
+def flagged_choice(question):
+    flag = FLAGGED.search(question)
+    if not flag or re.search(r"\d|[<>=]", question):
+        return None
+    term = (
+        "42719-5"
+        if (flag["before"] or flag["after"]).lower() == "bilirubin"
+        else "26464-8"
+    )
+    label = LABEL[term]
+    if label in question.lower():
+        return None
+    candidate = question[: flag.start()] + label + question[flag.end() :]
+    if screen(candidate):
+        return {
+            "prompt": "Use the test record labelled elevated? This checks for a record only. To compare values, specify the cutoff and unit instead.",
+            "choices": [candidate],
+        }
+    return None
+
+
 POPULATION_AGE = re.compile(
     r"(?:(?:how many|count|number of) )?(women|men|patients|people|individuals|males|females) "
     r"(?:(?:aged?|who are) )?((?:over|under|older than|younger than|at least|at most) [1-9]\d?) "
@@ -125,6 +155,22 @@ def age_choice(question):
 
 
 def definitions(question, reply=False):
+    # A qualitative glucose result with a supplied value still needs a
+    # choice of specimen when neither blood nor serum is specified.
+    glucose = re.search(
+        r"\b(?:low|elevated|high) (glucose)\b(?=\s*[,(:]?\s*(?:[<>]|above|below|under|over))",
+        question,
+        re.IGNORECASE,
+    )
+    if not reply and glucose:
+        options = [
+            question[: glucose.start(1)] + label + question[glucose.end(1) :]
+            for label in ("blood glucose", "serum glucose")
+        ]
+        if all(screen(q) for q in options):
+            return {"prompt": "Which glucose record should count?", "choices": options}
+    if not reply and (flagged := flagged_choice(question)):
+        return flagged
     if options := catalog_choice(question, reply):
         return options
     if not reply and (age := age_choice(question)):
