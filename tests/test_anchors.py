@@ -296,3 +296,29 @@ def test_at_first_can_date_the_outcome_itself():
     ]:
         state, _ = judge(q, intent(plan))
         assert state == expected
+
+
+@pytest.mark.parametrize("direction", ["before", "after"])
+def test_window_does_not_request_an_ordinal(direction):
+    q = f"Count patients with glucose above 140 mg/dL in the 7 days {direction} starting insulin."
+    event = {
+        "lab": "glucose",
+        "op": ">",
+        "value": "140",
+        "source_unit": "mg/dL",
+        "when": direction,
+        "within_days": 7,
+        "words": q,
+    }
+    plan = {
+        "anchor": {"drug": "insulin", "words": "starting insulin", "first": True},
+        "all": [event],
+    }
+    state, d = judge(q, intent(plan))
+    assert state == "ready"
+    assert d["plan"]["all"] == [
+        dict(GLUCOSE, op=">", value="140", unit="mg/dL", when=direction, within_days=7)
+    ]
+    for flag in ("first", "latest"):
+        state, d = judge(q, intent(dict(plan, all=[dict(event, **{flag: True})])))
+        assert state != "ready" and "pending_confirmation" not in d
