@@ -377,7 +377,7 @@ function Research({ route }: { route: string }) {
                   </div>
                   <div className="proof">
                     <h2>
-                      <Check size={20} /> Both counts found the same patients
+                      <Check size={20} /> The counts agree for these filters
                     </h2>
                     <div className="checks">
                       <div>
@@ -393,11 +393,12 @@ function Research({ route }: { route: string }) {
                     </div>
                     <p>
                       The first count used the searchable data. The second
-                      started again from the stored records.
+                      started again from the stored records. They matched on patient
+                      membership. Check the filters below against your question.
                     </p>
                   </div>
                   <section className="limits">
-                    <h2>What we left out</h2>
+                    <h2>How to read this count</h2>
                     {Array.from(
                       new Set(
                         [
@@ -418,15 +419,16 @@ function Research({ route }: { route: string }) {
                       <p key={s}>{s}</p>
                     ))}
                     <p>
-                      Repeat matches count once. Individual records and small
-                      groups stay private.
+                      Each patient counts once. We withhold counts below ten and
+                      check for small differences with earlier groups. Combining
+                      answers can still reveal information.
                     </p>
                   </section>
                 </>
               ) : (
                 <div className="refusal">
                   <LockKeyhole /> This answer could reveal a small group, alone
-                  or alongside another count. Try a broader question.
+                  or alongside other counts. Try a broader question.
                 </div>
               )}
               <ul className="definition">

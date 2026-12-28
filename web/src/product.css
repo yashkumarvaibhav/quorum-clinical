@@ -557,3 +557,26 @@ section[tabindex='-1']:focus {
 .workspace .composer .issue, .workspace .draft > p {
   overflow-wrap: anywhere;
 }
+
+/* Keep each comparison beside its own value at narrow widths. */
+.builder .interval {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+}
+.builder .interval > :first-child,
+.builder .interval > small {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+.builder .controls small {
+  margin: 0;
+}
+.builder .interval label input {
+  width: min(92px, 100%);
+}
+@media (max-width: 400px) {
+  .builder .interval label input {
+    width: min(74px, 100%);
+  }
+}

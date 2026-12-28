@@ -38,7 +38,7 @@ type Draft = {
   reason?: 'word' | 'screen' | 'offline' | 'name' | 'unsupported'
 }
 
-export const unsupported = 'Not possible. I can count a test above or below one cutoff, but cannot select a range or the first result after another event.'
+export const unsupported = 'Not possible with these filters. Try one test value or range, the first or latest usable day, or a minimum number of records or days.'
 export const fallback =
   'I couldn’t prepare a plan. Choose your filters below. Review them before running.'
 

@@ -30,7 +30,7 @@ export async function api<T>(path: string, body?: unknown): Promise<T> {
               : path === '/accept'
                 ? 'Check your invitation and password. Codes expire after 24 hours.'
                 : res.status === 422
-                  ? 'Check the filters, values and timing in your plan.'
+                  ? 'Check units and timing. For a range use one filter with a lower value below the upper value.'
                   : 'Service unavailable. Please try again.',
     )
   return res.json()
@@ -51,6 +51,10 @@ export type Rule = Partial<Record<Kind, string>> & {
   when?: string
   within_days?: number
   latest?: boolean
+  first?: boolean
+  distinct_days?: boolean
+  upper_op?: string
+  upper_value?: string
   exclude?: boolean
   min_count?: number
 }
@@ -168,7 +172,8 @@ export function title(r: Rule, first = false) {
   if (r.diagnosis) return first ? 'First diagnosis' : 'Diagnosis'
   if (r.lab)
     return r.latest
-      ? 'Latest test'
+      ? r.op ? 'Latest usable day' : 'Latest test'
+      : r.first ? 'First usable day'
       : first
         ? r.op
           ? 'First matching test'
@@ -190,8 +195,10 @@ function describe(r: Rule, first = false) {
     ? comparisons[r.op] +
       ' ' +
       r.value +
+      (r.upper_op ? (r.unit === '%' ? '' : ' ') + displayUnit(r.unit) +
+        ' and ' + comparisons[r.upper_op] + ' ' + r.upper_value : '') +
       (r.unit === '%' ? '' : ' ') +
-      displayUnit(r.unit)
+      displayUnit(r.unit) + (r.upper_op ? ' on one reading' : '')
     : ''
   const when = first ? '' : timing[r.when || 'any'].toLowerCase()
   return [
@@ -199,7 +206,9 @@ function describe(r: Rule, first = false) {
       ': ' +
       label(r) +
       (value ? ' ' + value : ''),
-    r.min_count && r.min_count > 1 ? 'at least ' + r.min_count + ' times' : '',
+    r.min_count && r.min_count > 1
+      ? 'at least ' + r.min_count + (r.distinct_days ? ' distinct days' : ' records')
+      : '',
     when,
     r.within_days
       ? 'within ' + r.within_days + (r.within_days === 1 ? ' day' : ' days')

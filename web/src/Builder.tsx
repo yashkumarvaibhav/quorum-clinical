@@ -206,13 +206,16 @@ function Filter({
   const unit = r.unit || units.get(r.lab || '')
   const timed = r.when && r.when !== 'any'
   const advanced =
-    r.exclude || r.latest || r.min_count || r.within_days || (!r.lab && timed)
+    r.exclude || r.min_count || r.within_days || (!r.lab && timed)
   const dateChoice = relative && (
     <select
       aria-label={label(r) + ' timing'}
       value={r.when || 'any'}
       onChange={(e) =>
-        update({ ...r, when: e.target.value, within_days: undefined })
+        update({
+          ...r, when: e.target.value, within_days: undefined,
+          distinct_days: e.target.value === 'same' ? undefined : r.distinct_days,
+        })
       }
     >
       {options(timing)}
@@ -240,14 +243,17 @@ function Filter({
       {r.lab && unit && !(first && r.latest) && (
         <div className="rule-row">
           <span>Test value</span>
-          <div className="controls">
+          <div className={r.upper_op ? 'controls interval' : 'controls'}>
             <select
               aria-label="Comparison"
-              value={r.op || ''}
+              value={r.upper_op ? 'between' : r.op || ''}
               onChange={(e) =>
                 update({
                   ...r,
-                  op: e.target.value || undefined,
+                  op: e.target.value === 'between' ? '>=' : e.target.value || undefined,
+                  upper_op: e.target.value === 'between' ? '<=' : undefined,
+                  upper_value: e.target.value === 'between' ? r.upper_value || '' : undefined,
+                  first: e.target.value ? r.first : undefined,
                   value: e.target.value ? r.value || '' : undefined,
                   unit: e.target.value ? unit : undefined,
                 })
@@ -255,7 +261,15 @@ function Filter({
             >
               <option value="">Any result</option>
               {options(comparisons)}
+              <option value="between">between</option>
             </select>
+            {r.upper_op && (
+              <select aria-label="Lower comparison" value={r.op}
+                onChange={(e) => update({ ...r, op: e.target.value })}>
+                <option value=">=">at or above</option>
+                <option value=">">above</option>
+              </select>
+            )}
             {r.op && (
               <label>
                 <input
@@ -269,6 +283,22 @@ function Filter({
                 {displayUnit(unit)}
               </label>
             )}
+            {r.upper_op && (
+              <>
+                <select aria-label="Upper comparison" value={r.upper_op}
+                  onChange={(e) => update({ ...r, upper_op: e.target.value })}>
+                  <option value="<=">at or below</option>
+                  <option value="<">below</option>
+                </select>
+                <label>
+                  <input aria-label={label(r) + ' upper threshold'}
+                    type="number" step="any" required value={r.upper_value}
+                    onChange={(e) => update({ ...r, upper_value: e.target.value })} />
+                  {displayUnit(unit)}
+                </label>
+                <small>Both limits apply to one reading.</small>
+              </>
+            )}
           </div>
         </div>
       )}
@@ -278,13 +308,36 @@ function Filter({
           {dateChoice}
         </div>
       )}
+      {r.lab && !first && (
+        <div className="rule-row">
+          <span>Which result</span>
+          <div className="controls">
+            <select aria-label={label(r) + ' result selection'}
+              value={r.first ? 'first' : r.latest ? 'latest' : 'any'}
+              onChange={(e) => update({
+                ...r, first: e.target.value === 'first' || undefined,
+                latest: e.target.value === 'latest' || undefined,
+                min_count: undefined, distinct_days: undefined,
+              })}>
+              <option value="any">Any matching result</option>
+              <option value="first" disabled={!r.op}>
+                {r.op ? 'First usable day' : 'First day requires a value'}
+              </option>
+              <option value="latest">{r.op ? 'Latest usable day' : 'Latest test'}</option>
+            </select>
+            {(r.first || r.latest) && r.op && (
+              <small>Every usable reading on the selected day in this window must pass.</small>
+            )}
+          </div>
+        </div>
+      )}
       {children}
       {advanced && (
         <div className="applied">
           {[
             r.exclude ? 'Never recorded' : '',
             r.min_count && r.min_count > 1
-              ? 'At least ' + r.min_count + ' records'
+              ? 'At least ' + r.min_count + (r.distinct_days ? ' distinct days' : ' records')
               : '',
             !r.lab && timed ? timing[r.when!] : '',
             r.within_days ? 'Within ' + r.within_days + ' days' : '',
@@ -307,6 +360,7 @@ function Filter({
                   update({
                     ...r,
                     exclude: e.target.value === 'never',
+                    distinct_days: undefined,
                     min_count: undefined,
                   })
                 }
@@ -337,7 +391,7 @@ function Filter({
                 days
               </label>
             )}
-            {r.lab && (
+            {r.lab && first && (
               <label>
                 <input
                   type="checkbox"
@@ -348,7 +402,7 @@ function Filter({
                       latest: e.target.checked,
                       min_count: undefined,
                       ...(first
-                        ? { op: undefined, unit: undefined, value: undefined }
+                        ? { op: undefined, unit: undefined, value: undefined, upper_op: undefined, upper_value: undefined }
                         : {}),
                     })
                   }
@@ -356,7 +410,7 @@ function Filter({
                 Latest test only
               </label>
             )}
-            {!first && !r.exclude && !r.latest && (
+            {!first && !r.exclude && !r.latest && !r.first && (
               <label>
                 At least{' '}
                 <input
@@ -368,17 +422,25 @@ function Filter({
                   onChange={(e) =>
                     update({
                       ...r,
+                      distinct_days: Number(e.target.value) > 1 ? r.distinct_days : undefined,
                       min_count: e.target.value
                         ? Number(e.target.value)
                         : undefined,
                     })
                   }
                 />{' '}
-                records
+                {r.min_count && r.min_count > 1 && r.when !== 'same' ? (
+                  <select aria-label="Count repeat matches by"
+                    value={r.distinct_days ? 'days' : 'records'}
+                    onChange={(e) => update({ ...r, distinct_days: e.target.value === 'days' || undefined })}>
+                    <option value="records">records</option>
+                    <option value="days">distinct days</option>
+                  </select>
+                ) : 'records'}
               </label>
             )}
             {makeFirst &&
-              !r.exclude &&
+              !r.exclude && !r.first &&
               !(r.min_count && r.min_count > 1) &&
               !(r.latest && r.op) && (
                 <button type="button" className="text" onClick={makeFirst}>
@@ -556,8 +618,15 @@ export function Builder({
   }
   const edited = review && p !== review.original
   const blocked = review?.partial || edited
-  const invalid =
+  const measured = (p.all || []).filter(r => r.op && !r.exclude)
+  const scopes = measured.map(r => [r.lab, r.when || 'any', r.within_days, !!r.first, !!r.latest].join('/'))
+  const problem =
     p.min_age != null && p.max_age != null && p.min_age > p.max_age
+      ? 'Minimum age must be at or below maximum age.'
+      : new Set(scopes).size < scopes.length
+        ? 'Use one “between” filter for both limits on the same reading, or choose different timing for each filter.'
+        : ''
+  const invalid = !!problem
   return (
     <>
       {review && <Question review={review} selected={selected} />}
@@ -744,7 +813,7 @@ export function Builder({
           </details>
           {(error || invalid) && (
             <p className="issue" role="alert">
-              {invalid ? 'Minimum age must be at or below maximum age.' : error}
+              {problem || error}
             </p>
           )}
           <small>

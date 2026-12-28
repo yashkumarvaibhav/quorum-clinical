@@ -13,6 +13,8 @@ import { Badge, SearchBox } from './operations/common'
 const reasons: Record<string, string> = {
   released: 'Both counts agree. The group passed the privacy checks.',
   below_minimum: 'The group falls below the minimum of ten.',
+  small_combination:
+    'Combining this group with two earlier answers or known groups could expose a small group.',
   small_difference:
     'Too close to a known group. Comparing the two could reveal information about a few patients.',
   membership_mismatch: 'The two checks found different patients.',

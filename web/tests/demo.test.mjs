@@ -93,6 +93,9 @@ test('support sample drug, diagnosis and lab questions', () => {
 test('unsupported terms, units, exclusions and ambiguous filters need review', () => {
   for (const q of [
     'Show names',
+    'first HbA1c above 6 after first metformin',
+    'first HbA1c above 6',
+    'HbA1c between 6 and 6.5',
     'non-diabetes',
     'metformin or insulin',
     'insulin without diabetes',

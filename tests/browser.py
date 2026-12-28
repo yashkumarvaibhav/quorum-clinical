@@ -31,6 +31,22 @@ async def fake_service(service, body):
                 ]
             },
         )
+    if "BMI between" in q:
+        return response(
+            "plan",
+            plan={
+                "all": [
+                    {
+                        "lab": "BMI",
+                        "op": ">=",
+                        "value": 20,
+                        "upper_op": "<=",
+                        "upper_value": 25,
+                        "words": q,
+                    }
+                ]
+            },
+        )
     if "feet" in q:
         return response(
             "plan",

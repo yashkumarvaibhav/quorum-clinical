@@ -230,6 +230,13 @@ try {
     await invited.getByRole('link',{name:'New question'}).click()
     await ask.fill('Count patients with BMI between 20 and 25')
     await reviewPlan.click()
+    await runCount.waitFor()
+    assert.equal(await invited.getByLabel('Comparison', { exact: true }).inputValue(), 'between')
+    assert.equal(await invited.getByLabel(/upper threshold/).inputValue(), '25')
+    await inspectReview('range')
+    await invited.getByRole('link',{name:'New question'}).click()
+    await ask.fill('Count patients with exactly two insulin prescriptions')
+    await reviewPlan.click()
     await invited.getByText(/Not possible/).waitFor()
     await inspectReview('unsupported')
     assert.equal(counts.length,1)
@@ -358,6 +365,11 @@ try {
       await page.getByLabel('Comparison').selectOption('>')
       await page.getByLabel('HbA1c threshold').fill('5.7')
       await page.getByLabel('HbA1c timing').selectOption('after')
+      await page.getByLabel('Comparison', { exact: true }).selectOption('between')
+      await page.getByLabel('Lower comparison').selectOption('>')
+      await page.getByLabel('HbA1c upper threshold').fill('6.5')
+      await page.getByLabel('HbA1c result selection').selectOption('first')
+      await page.getByText(/Every usable reading/).waitFor()
     } else {
       await button(/How many adults with type 2 diabetes/).click()
       await button('Review plan').click()
@@ -383,6 +395,11 @@ try {
       await page.locator('.definition').innerText(),
       /First prescription: metformin.*Age at first use: 18 or older.*Type 2 diabetes.*on a later calendar day/is,
     )
+    if (width === 360 || width === 1440) {
+      assert.match(await page.locator('.definition').innerText(), /First usable day.*above 5.7% and at or below 6.5% on one reading/is)
+      assert.match(await page.locator('.proof').innerText(), /for these filters/)
+      assert.match(await page.locator('.limits').innerText(), /Combining answers/)
+    }
     await check('released')
     await button('Edit plan').click()
     await page.getByLabel('HbA1c threshold').fill('5.8')
@@ -414,6 +431,8 @@ try {
       })
       await asthma.locator('summary').click()
       await asthma.getByLabel(/At least/).fill('2')
+      await asthma.getByLabel('Count repeat matches by').selectOption('days')
+      await asthma.getByText('At least 2 distinct days').waitFor()
       await asthma.getByText('Make this an alternative').click()
       await page
         .getByRole('heading', { name: 'At least one of these' })

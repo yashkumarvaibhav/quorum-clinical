@@ -38,6 +38,9 @@ export function interpret(question: string): Plan | null {
     .toLowerCase()
     .replace(/[?,.]+$/, '')
     .replaceAll('≥', '>=')
+  // Offline examples support only a first prescription as the anchor.
+  // Never discard an ordering word to manufacture an occurrence query.
+  if (/\bfirst\b(?! (?:metformin|insulin)\b)/.test(text)) return null
   const diabetes = /\b(?:type (?:2|ii) )?diabetes\b/.test(text)
   const drug = /\bmetformin\b/.test(text)
     ? 'metformin'
