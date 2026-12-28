@@ -334,3 +334,59 @@ def test_unfamiliar_lab_and_extremes(example):
     assert [r[1] for r in rows[:4]] == ["kept"] * 4
     assert rows[-1] == ("998877-1", "aside", None, None)
     assert "Marker" not in str(rows)
+
+
+@pytest.mark.parametrize(
+    "code,label",
+    [
+        ("860975", "Lisinopril 5 mg"),
+        ("314076", "Glucophage"),
+        ("860975", "metformin / sitagliptin"),
+        ("314077", "Humalog"),
+        ("106892", "insulin glargine"),
+        ("860975", "glucovance"),
+    ],
+)
+def test_contradictory_product(code, label):
+    assert clean.product(code, label)[:2] == ("aside", "conflict")
+
+
+def test_impossible_starts_and_conflicts(example):
+    from tests.test_engine import both
+
+    folder, site, data = example
+    meds = data["medications"]
+    meds[1].update(DESCRIPTION="Aspirin")
+    meds[2].update(CODE="314076", DESCRIPTION="Metformin")
+    # A pre-birth start must not displace a later valid first use.
+    meds.append(dict(meds[3], START="2000-01-01"))
+    for code, label in (("314077", "lisinopril"), ("99999", "unknown")):
+        meds.append(
+            dict(meds[4], CODE=code, DESCRIPTION=label, START="2024-03-03", STOP="bad")
+        )
+    data["patients"][4]["DEATHDATE"] = "2024-03-02"
+    data["conditions"][5].update(START="2000-01-01")
+    data["patients"][6]["DEATHDATE"] = "2024-04-01"
+    save(example)
+    report, count = load.load(folder, site)
+    assert count == 8
+    assert report.literal_difference
+    assert (
+        sum(
+            n
+            for src, _, rule, _, n in report
+            if src == "medications" and rule == "chronology"
+        )
+        == 3
+    )
+    for rule in [
+        {"drug": "lisinopril"},
+        {"product": "314076"},
+        {"product": "314077"},
+        {"product": "99999"},
+        {"drug": "aspirin"},
+    ]:
+        both(site, {"all": [rule]}, [])
+    from quorum.plan import BRIEF
+
+    both(site, BRIEF, [0, 3, 6, 7, 8, 9, 10, 11])

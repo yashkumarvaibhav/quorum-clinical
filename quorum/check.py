@@ -5,6 +5,7 @@ import re
 from datetime import date
 from decimal import Decimal, localcontext
 
+from .clean import conflicts
 from .diagnostic import InputIssue, location
 from .measure import numeric
 
@@ -28,15 +29,38 @@ def written(value):
 
 
 def file_cohorts(folder):
-    # No catalog membership, disposition, stop-date validation or joins to SQL.
-    diagnosed = {r[2] for r in rows(folder, "conditions") if r[4].strip() == "44054006"}
-    first = {}
+    # Preserve the literal question separately from validated eligibility.
+    births, deaths = {}, {}
+    for r in rows(folder, "patients"):
+        if r[0].strip():
+            births.setdefault(r[0], set()).add(written(r[1]))
+            deaths.setdefault(r[0], set()).add(written(r[2]))
+    born = {
+        k: next(iter(ds)) for k, ds in births.items() if len(ds) == 1 and None not in ds
+    }
+    died = {
+        k: next(iter(ds))
+        for k, ds in deaths.items()
+        if len(ds) == 1 and None not in ds and k in born and next(iter(ds)) >= born[k]
+    }
+
+    def plausible(key, day):
+        return not day or born[key] <= day <= died.get(key, date.max)
+
+    diagnosed, valid = set(), set()
+    for r in rows(folder, "conditions"):
+        if r[4].strip() == "44054006" and r[2] in born:
+            diagnosed.add(r[2])
+            if plausible(r[2], written(r[0])):
+                valid.add(r[2])
+    first, clean = {}, {}
     for r in rows(folder, "medications"):
         key = r[2]
         if key not in diagnosed:
             continue
-        names = set(re.findall(r"\w+", r[6].casefold()))
-        if r[5].strip() not in {
+        names = set(re.findall(r"\w+", r[6].lower()))
+        code = r[5].strip()
+        if code not in {
             "860975",
             "861004",
             "861007",
@@ -50,40 +74,35 @@ def file_cohorts(folder):
         start = written(r[0])
         if start:
             first[key] = min(start, first.get(key, date.max))
-    births = {}
-    deaths = {}
-    for r in rows(folder, "patients"):
-        if r[0] in first and r[0].strip():
-            births.setdefault(r[0], set()).add(written(r[1]))
-            deaths.setdefault(r[0], set()).add(written(r[2]))
-    eligible = {}
-    for key, dates in births.items():
-        born = next(iter(dates))
-        start = first[key]
-        if (
-            len(dates) == 1
-            and born
-            and (start.year, start.month, start.day)
-            >= (born.year + 18, born.month, born.day)
-        ):
-            eligible[key] = start
+            if key in valid and plausible(key, start) and not conflicts(code, r[6]):
+                clean[key] = min(start, clean.get(key, date.max))
+
+    def adult(starts):
+        return {
+            k: d
+            for k, d in starts.items()
+            if (d.year, d.month, d.day)
+            >= (born[k].year + 18, born[k].month, born[k].day)
+        }
+
+    eligible, validated = adult(first), adult(clean)
     # Independently evaluate the written predicate, then account for
     # measurement-quality exclusions. A held result cannot cancel another high.
     literal = set()
     matches = set()
     for r in rows(folder, "observations"):
-        if r[3].strip() != "4548-4" or r[1] not in eligible:
+        if r[3].strip() != "4548-4" or r[1] not in eligible and r[1] not in validated:
             continue
         day = written(r[0])
         key = r[1]
-        if not day or day <= eligible[key]:
+        if not day:
             continue
         n = numeric(r[5])
         if n is None:
             continue
         unit = r[6].strip()
         # Literal research predicate. No STOP, TYPE, death, range or catalog filter.
-        if unit == "%" and n > Decimal("5.7"):
+        if day > eligible.get(key, date.max) and unit == "%" and n > Decimal("5.7"):
             literal.add(key)
         if unit == "mmol/mol":
             # Compare IFCC directly with the inverse NGSP limits.
@@ -92,11 +111,11 @@ def file_cohorts(folder):
                 high = Decimal("3.548") < n * Decimal("0.09148") <= Decimal("22.848")
         else:
             high = unit == "%" and Decimal("5.7") < n <= 25
-        death = next(iter(deaths[key])) if len(deaths[key]) == 1 else None
         if (
             high
             and r[7].strip().casefold() in ("numeric", "")
-            and not (death and next(iter(births[key])) <= death < day)
+            and day > validated.get(key, date.max)
+            and plausible(key, day)
         ):
             matches.add(key)
     return literal, matches

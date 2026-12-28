@@ -96,7 +96,7 @@ def read(folder, source):
 def calendar(text):
     # The brief needs the written day only. Never apply a timezone conversion.
     day = text.strip().split("T", 1)[0].split(" ", 1)[0]
-    if len(day) != 10 or day[4] != "-" or day[7] != "-":
+    if len(day) != 10 or day[4] != "-" or day[7] != "-" or not day[5:7].isdigit():
         return None
     try:
         return date.fromisoformat(day)
@@ -326,15 +326,47 @@ INSULINS = {
 }
 
 
+@lru_cache(maxsize=1)
+def label_vocabulary():
+    # Reuse only the reviewed public names. A group name is compatible
+    # with any of its members, a named combination requires every member.
+    from .catalog import BRANDS, GROUPS, INGREDIENTS
+
+    terms = {name: [{name}] for name in INGREDIENTS}
+    terms.update({name: [set(group)] for name, group in GROUPS.items()})
+    for code, brand in BRANDS.items():
+        terms[brand.lower()] = [{x} for x in DRUGS[code].split("+")]
+    for name in ("glumetza", "fortamet", "riomet"):
+        terms[name] = [{"metformin"}]
+    terms["glucovance"] = [{"metformin"}, {"glyburide"}]
+    pattern = "|".join(map(re.escape, sorted(terms, key=len, reverse=True)))
+    return re.compile(r"\b(?:" + pattern + r")\b"), terms
+
+
+@lru_cache(maxsize=2048)
+def conflicts(code, label):
+    if code not in DRUGS:
+        return False
+    ingredients = set(DRUGS[code].split("+"))
+    pattern, terms = label_vocabulary()
+    return any(
+        group.isdisjoint(ingredients)
+        for name in pattern.findall(" ".join(label.lower().split()))
+        for group in terms[name]
+    )
+
+
 @lru_cache(maxsize=2048)
 def product(code, label):
     label = label.lower()
     known = DRUGS.get(code)
+    if conflicts(code, label):
+        return ("aside", "conflict", "product and named ingredients disagree", code)
     if code in REVIEW_PRODUCTS and not METFORMIN.search(label):
         return ("kept", "brand", "sourced product mapping", code, known)
-    if known in {"metformin", "glyburide+metformin"} or METFORMIN.search(label):
+    if not known and METFORMIN.search(label):
         partners = set(re.findall(r"[a-z]+", label)) & PARTNERS
-        if "glucovance" in label or known == "glyburide+metformin":
+        if re.search(r"\bglucovance\b", label):
             partners.add("glyburide")
         ingredients = "+".join([*sorted(partners), "metformin"])
         return ("kept", "generic", "metformin ingredient evidence", code, ingredients)
@@ -461,7 +493,15 @@ def events(folder, source, people, site, key):
                     "missing or invalid product code, checking ingredient evidence",
                 )
             result = product(code if CODE.fullmatch(code) else None, row[6])
-        if not observation and result[0] == "kept":
+        # Apply this before the STOP warning and before a code-only product
+        # can become eligible. Neither can rescue an impossible start.
+        if (
+            not observation
+            and day
+            and ((birth and day < birth) or (death and day > death))
+        ):
+            result = ("aside", "chronology", "start outside lifespan", *result[3:4])
+        elif not observation and result[0] == "kept":
             if not day:
                 result = (
                     "kept",
@@ -471,13 +511,6 @@ def events(folder, source, people, site, key):
                 )
             elif broken_stop:
                 result = ("kept", "stop", "invalid end omitted", *result[3:])
-            elif (birth and day < birth) or (death and day > death):
-                result = (
-                    "kept",
-                    "lifespan",
-                    "verify lifespan, written day retained",
-                    *result[3:],
-                )
         if result[0] == "aside":
             column = {
                 "unit": "UNITS",
@@ -486,7 +519,8 @@ def events(folder, source, people, site, key):
                 "drug": "CODE/DESCRIPTION",
                 "code": "CODE",
                 "vocabulary": "TYPE/CODE",
-                "chronology": "DATE",
+                "chronology": "DATE" if observation else "START",
+                "conflict": "CODE/DESCRIPTION",
                 "date": "DATE",
             }.get(result[1], "VALUE")
             report.warn(source, line, column, "check " + result[2])
