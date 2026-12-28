@@ -34,3 +34,11 @@ On 54 new hard questions with the same model, the project owner measured **15/54
 The old planner had to search for terms before returning a plan. A second parser tried to interpret the whole question again and sent clear requests back for revision. Now the model translates the question once, using plain names and the researcher's own words for each filter. The server resolves reviewed names, fills canonical units, checks the typed plan and looks for missing or invented details. A failed check gives the model a specific correction and, for a failed lookup, similar catalog names. Two repairs are the limit. Ambiguity goes to the researcher. If checks still fail, the form marks the plan incomplete and keeps whatever filters could be checked.
 
 An exact quotation can still support the wrong interpretation. For example, the right two medicines can appear in the wrong time order. The researcher can select a filter to inspect its source words and edit the plan. Only **Run count** initiates the two counts and the release checks. See the [implementation report](reports/planner-draft.md).
+
+## Who can send a research question
+
+Normal hospitals start off. Server credentials provide capacity. A separate officer decision selects the active registered connection. Only the local demo has a preapproved external route. The administrator registers services and the server operator supplies the internal base and keys. Changing a connection cannot inherit its previous approval. No fallback or automatic provider retry is allowed.
+
+Use the full question inside a trusted hospital connection. The server must validate evidence and require a separate count action on either route. External planning keeps the positive vocabulary check and offers explicit rewrites. A name and a permitted ordinary word can share spelling. The screen cannot certify anonymity. A hospital requiring zero question-dependent external traffic must choose no AI or an isolated hospital service. Symbolic requests remain deferred.
+
+Receipt contents and draft text expire independently. Expiration cannot erase another system's copy or withdraw a released answer. Keep the cost records, protected release memberships, identity continuity and canonical decisions separate from the short-lived text. See [AI controls](reports/ai-control.md).
