@@ -519,6 +519,22 @@ def check_event(
         repeat = next((m for n, m in quantities(source, spans) if repeated(n, m)), None)
         if not repeat:
             raise ValueError("check the minimum number of records")
+        # The model can quote "two" and an unrelated term separately.
+        # Locate the quantified event in the original sentence instead.
+        mentions = list(MENTION.finditer(source))
+        following = next((m for m in mentions if m.start() >= repeat.end()), None)
+        previous = next(
+            (m for m in reversed(mentions) if m.end() <= repeat.start()), None
+        )
+        if following and re.fullmatch(
+            r"\s+(?:or more )?(?:(?:prescriptions|tests|readings|cases|episodes|records|diagnoses) (?:of |for )?)?",
+            source[repeat.end() : following.start()],
+        ):
+            owner = following
+        else:
+            owner = previous
+        if owner and NAMES[owner[0]] != row["term"]:
+            raise ValueError("check repetition for " + row["name"])
         used.append(repeat.start())
     if event.within_days:
         for m in INTERVAL.finditer(source):
@@ -1113,8 +1129,32 @@ def relationships(text, plan, events, labels, matches):
     # A quotation can contain the right words attached to the wrong event.
     # Check nearby, unambiguous operators independently of the model's spans.
     links = [text[a.end() : b.start()].strip() for a, b in itertools.pairwise(matches)]
-    if "or" in links and "and" in links:
-        yield "check alternatives and required groups separately"
+    if (
+        len(matches) == 2
+        and re.search(r"\b(?:then|followed by)\b", links[0])
+        and not (
+            plan.get("anchor")
+            and labels[0]["term"] == NAMES[matches[0][0]]
+            and any(ev.get("when") == "after" for ev in events)
+        )
+    ):
+        yield "check timing direction and starting event"
+    if any(re.fullmatch(r"or(?: with)?", link) for link in links):
+        # An OR only supports the adjacent choices. A third required
+        # diagnosis must never get folded into the alternatives.
+        members = {
+            NAMES[match[0]]
+            for i, link in enumerate(links)
+            if re.fullmatch(r"or(?: with)?", link)
+            for match in matches[i : i + 2]
+        }
+        alternatives = plan.get("any", [])
+        if "and" in links or any(
+            next(e[k] for k in KINDS if k in e) not in members for e in alternatives
+        ):
+            yield "check alternatives and required groups separately"
+        if any(e.get("min_count", 1) > 1 for e in alternatives):
+            yield "check repetition across alternatives"
     if re.search(r"\b(?:then|followed by|since)\b", masked) and not any(
         ev.get("when") for ev in events
     ):
@@ -1127,13 +1167,6 @@ def relationships(text, plan, events, labels, matches):
     for m in matches:
         term = NAMES[m[0]]
         after = text[m.end() :]
-        if re.match(
-            r"\s+(?:at least )?(?:twice|thrice|(?:\d+|two|three|four|five) times)\b",
-            after,
-        ) and not any(
-            row["term"] == term and ev.get("min_count", 1) > 1 for ev, row in pairs
-        ):
-            yield "check repetition for " + m[0]
         if re.match(
             r"\s+(?:(?:diagnosed|diagnosis) )?(?:at age )?(?:under|over) \d+\b", after
         ) and (

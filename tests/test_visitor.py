@@ -269,3 +269,47 @@ def test_choice_retains_unrelated_criteria_and_never_drops_unknowns():
         "obese people in Reading",
     ):
         assert definitions(q) is None
+
+
+def test_more_scope_errors_and_detached_words():
+    for q in (
+        "count people with quick and gout",
+        "patients with diabetes, quick and asthma",
+        "gout + quick",
+        "asthma - quick - gout",
+        "gout, please quick",
+    ):
+        test_names_and_places_stay_local(q)
+    g, a = dx("gout"), dx("asthma")
+    for connector in ("then", "followed by"):
+        wrong_plan(
+            f"gout {connector} asthma", {"anchor": g, "all": [dict(a, when="before")]}
+        )
+    wrong_plan(
+        "at least twice gout and asthma",
+        {"all": [g, dict(a, min_count=2, words=["twice", "asthma"])]},
+    )
+    wrong_plan(
+        "at least two metformin prescriptions and asthma",
+        {
+            "all": [
+                {"drug": "metformin", "words": "metformin"},
+                dict(a, min_count=2, words=["two", "asthma"]),
+            ]
+        },
+    )
+    wrong_plan(
+        "gout in non-female patients", {"all": [g], "sex": "F", "sex_words": "female"}
+    )
+
+
+def test_compound_lists_and_demographic_exceptions():
+    a, g, s = dx("asthma"), dx("gout"), dx("stroke")
+    for q in ("asthma among everyone but women", "asthma in all but women"):
+        wrong_plan(q, {"all": [a], "sex": "F", "sex_words": "women"})
+    for q in (
+        "asthma or gout with stroke",
+        "stroke and asthma or with gout",
+        "stroke or gout, and asthma",
+    ):
+        wrong_plan(q, {"any": [a, g, s]})

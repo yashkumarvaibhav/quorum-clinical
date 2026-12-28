@@ -164,6 +164,23 @@ def isolated_person(line):
             return True
         if suspicious(match[1], INTRO):
             return True
+    # A single token inserted between two criteria can be a name even
+    # if it is a function word in another language. Check the role on
+    # both sides and include asides separated by chat punctuation.
+    for slot in re.finditer(
+        r"(?:^|[,;:!?+&]|(?<!\w)/(?!min\b)| - |\b(?:with|and|or|people|patients?) )\s*([a-z]+)"
+        r"(?=\s+(?:and|or|on|has|have|who|with|too|also|prescribed|takes|uses|was)\b|\s*[:-])",
+        line,
+        re.IGNORECASE,
+    ):
+        if suspicious(
+            slot[1],
+            INTRO
+            + "|"
+            + ENDINGS
+            + "|one|two|three|four|five|six|seven|eight|nine|ten|both|also|then|not|never|ever|just|started|treated|put",
+        ):
+            return True
     for aside in re.finditer(r"\(\s*([a-z]+)\s*\)", line, re.IGNORECASE):
         if suspicious(aside[1], ANSWERS):
             return True
@@ -176,7 +193,7 @@ def isolated_person(line):
         if clinical and clinical.end() > slot.end(1):
             continue
         if re.match(
-            r"\s+(?:with|has|had|takes|on|is|only|who|and)\b",
+            r"\s+(?:with|has|had|takes|taking|on|is|only|who|and)\b",
             line[slot.end() :],
             re.IGNORECASE,
         ) and suspicious(slot[1], ANSWERS):
@@ -184,7 +201,7 @@ def isolated_person(line):
         if suspicious(slot[1], MODIFIERS):
             return True
     tail = re.search(
-        r"(?:[,;:!?-]|(?<!\d)\.|\b(?:for|about|like|besides|including|except(?: for)?|excluding|ask|in|and|or|with|on(?! (?:record|file)\b))\s+)\s*([a-z]+)[.?!]*$",
+        r"(?:[,;:!?+&-]|(?<!\w)/(?!min\b)|(?<!\d)\.|\b(?:for|about|like|besides|including|except(?: for)?|excluding|ask|please|thanks|pls|thx|in|and|or|with|on(?! (?:record|file)\b))\s+)\s*([a-z]+)[.?!]*$",
         line,
         re.IGNORECASE,
     )

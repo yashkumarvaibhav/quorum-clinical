@@ -473,7 +473,7 @@ def ambiguity(data):
     text = data["question"].lower()
     masked = logic(text)
     if re.search(
-        r"\b(?:except(?: for)?|exclud(?:e|es|ing)|without|not|no|other than|besides|neither) "
+        r"\b(?:except(?: for)?|exclud(?:e|es|ing)|without|not|no|non|but|other than|besides|neither)[ -]"
         r"(?:(?:all|the|any|those|people|patients|who|are|is|were|recorded|as) )*"
         r"(?:wom[ae]n|m[ae]n|females?|males?|ladies|girls?|boys?)\b|"
         r"\b(?:wom[ae]n|m[ae]n|females?|males?|ladies) (?:are )?(?:excluded|not included)\b",
