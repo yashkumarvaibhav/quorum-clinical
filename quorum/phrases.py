@@ -7,7 +7,7 @@ pass the closed outbound vocabulary and the independent personal-data screen.
 import re
 from dataclasses import dataclass
 
-from .catalog import SPELLINGS, SPOKEN
+from .catalog import DRUGS, SPELLINGS, SPOKEN
 from .evidence import BY_ID, NAMES
 
 AGE_DIAGNOSES = {name for name, code in NAMES.items() if ("diagnosis", code) in BY_ID}
@@ -336,6 +336,14 @@ for line in _TERMS.strip().splitlines():
 for spelling, selector in SPELLINGS.items():
     if spelling not in NAMES:
         FORMS[spelling] = SPOKEN[selector]
+    # An exact product gloss repeats the reviewed ingredients. Keep its
+    # full source span. A partial list, a different drug or an instruction
+    # in parentheses must still pass through ordinary screening.
+    if selector[0] == "product":
+        formula = DRUGS[selector[1]]
+        for separator in ("+", " + "):
+            gloss = spelling + " (" + formula.replace("+", separator) + ")"
+            FORMS[gloss] = SPOKEN[selector]
 for name in NAMES:
     if " " in name:
         FORMS.setdefault(name, name)

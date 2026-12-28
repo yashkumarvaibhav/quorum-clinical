@@ -1,0 +1,581 @@
+"""Local search only. An index hit never permits text to leave the server."""
+
+import re
+from collections import defaultdict
+from functools import cache
+from itertools import product
+from math import log
+from pathlib import Path
+
+from .catalog import ALTERNATIVES, BRANDS, DRUGS, SPELLINGS, SPOKEN, UNITS
+from .evidence import BY_ID, MENTION, NAMES
+from .phrases import render
+from .quantities import UNIT
+from .screening import NAME, PERSONAL, normalize, screen
+
+# No string from the search index is used in a proposed question. Only
+# catalog labels, closed grammatical choices and verified quantities are used.
+CONTEXT = """
+a administered after all already also among an and any anyone anyones appears are as
+associated at attributable available be been before being both but by can carrying case
+cases caused chart charted charting charts check checked checking checks coded collected
+come comes confirmed containing could count counted data database dataset described
+diagnosed diagnoses diagnosis did different dispensed distinct do docs documentation
+documented done drug drugs due each entries entry ever everybody everyone evidence
+female females file finding findings first flagged folks following for found from gave
+generic get gets getting give given got gotten guys had happen happened has have having
+history how identified in include included includes including indicate indicated
+indicates indicating individual individuals info initial intake into involving is known
+lab labeled labelled laboratory labs ladies later level levels linked list listed male
+males many marked me measured measurement measurements medicated medication medications
+medicine meds men need needed noted number occurrence of on once ones or our
+participants patient patients people performed person persons please plus population
+prescribed prescription prescriptions presence presented prior product products pts
+reading readings received receiving record recorded records regimen registered related
+report reported reports respondent result results rx said sample samples saw saying says
+see seems seen services show showed showing shown shows someone specimen specimens
+spelled stats study subjects suffer suffered suffering suffers take taken takes taking
+tally tell test tested testing tests that the their then there thereof these they those
+to together told took total treated tried undergoing underwent unique us use used user
+users using value values via was we were what whats where who whoever whom whose with
+women wondering would written you
+"""
+FILLER = set(CONTEXT.split())
+# Inflection, not edit distance. This normalization is only for retrieval.
+INFLECT = {
+    "suspicion": "suspected",
+    "suspect": "suspected",
+    "oddly": "abnormal",
+    "walking": "gait",
+    "walk": "gait",
+    "walks": "gait",
+    "walked": "gait",
+    "smoke": "smoking",
+    "smoked": "smoking",
+    "smokes": "smoking",
+    "cigarette": "tobacco",
+    "cigarettes": "tobacco",
+    "broke": "fracture",
+    "break": "fracture",
+    "broken": "fracture",
+    "fractured": "fracture",
+    "breaks": "fracture",
+    "fractures": "fracture",
+    "tore": "tear",
+    "torn": "tear",
+    "ripped": "tear",
+    "tears": "tear",
+    "injured": "injury",
+    "injuries": "injury",
+    "alcoholics": "alcoholism",
+    "alcoholic": "alcoholism",
+    "sprained": "sprain",
+    "overdosed": "overdose",
+    "overdosing": "overdose",
+    "overdoses": "overdose",
+    "pills": "tablet",
+    "pill": "tablet",
+    "tabs": "tablet",
+    "tab": "tablet",
+    "injected": "injection",
+    "jab": "injection",
+    "shots": "shot",
+    "shot": "injection",
+    "sprains": "sprain",
+    "ruptured": "rupture",
+    "bleeding": "bleed",
+    "bleeds": "bleed",
+    "cancers": "cancer",
+    "tumours": "tumor",
+    "tumour": "tumor",
+    "combo": "combination",
+    "combined": "combination",
+    "accidental": "accident",
+    "swollen": "swelling",
+    "swelled": "swelling",
+}
+TOKEN = re.compile(r"[a-z]+[0-9]*|[0-9]+(?:\.\d+)?")
+
+
+def features(text):
+    for word in TOKEN.findall(text.lower()):
+        if word in FILLER:
+            continue
+        if word in INFLECT:
+            yield INFLECT[word]
+        elif (
+            len(word) > 4
+            and word.endswith("s")
+            and not word.endswith(("is", "us", "ss", "es"))
+        ):
+            yield word[:-1]
+        else:
+            yield word
+
+
+@cache
+def index():
+    """Token postings retain the individual synonym sets and their specificity."""
+    docs = defaultdict(set)
+    postings = defaultdict(set)
+    trusted = defaultdict(set)
+
+    def add(item, text, public=True):
+        words = frozenset(features(text))
+        if words:
+            docs[item].add(words)
+            if public:
+                trusted[item].update(words)
+            for w in words:
+                postings[w].add(item)
+
+    for item, row in BY_ID.items():
+        if item[0] == "product" and item not in SPOKEN:
+            continue
+        add(item, row["name"])
+        if item[0] == "product":
+            add(item, DRUGS[item[1]])
+            if "+" in DRUGS[item[1]]:
+                add(item, "combination " + row["name"])
+            add(item, BRANDS.get(item[1], ""))
+    for spelling, item in SPELLINGS.items():
+        add(item, spelling)
+    for spelling, terms in ALTERNATIVES.items():
+        for term in terms:
+            for item in BY_ID:
+                if item[1] == term:
+                    add(item, spelling)
+    for line in (
+        Path(__file__)
+        .with_name("search_terms.txt")
+        .read_text(encoding="utf-8")
+        .splitlines()
+    ):
+        kind, term, *variants = line.split("|")
+        if (kind, term) not in BY_ID:
+            raise ValueError("Unknown search target")
+        for variant in variants:
+            add((kind, term), variant, False)
+    # Distinguish a shooting from an injection, and everyday descriptions
+    # from narrower diagnoses. These still require explicit selection.
+    add(("diagnosis", "262574004"), "gunshot", False)
+    add(("diagnosis", "62106007"), "nonblackout concussion", False)
+    add(("lab", "10230-1"), "ef left ventricle", False)
+    add(("lab", "32207-3"), "platelet distribution width analyzer", False)
+    add(("lab", "57905-2"), "stool immunology", False)
+    add(("diagnosis", "127295002"), "brain injury accident", False)
+    weights = {w: log(1 + len(docs) / len(items)) for w, items in postings.items()}
+    return docs, postings, trusted, weights
+
+
+def ranked(text, measurement=False):
+    docs, postings, trusted, weights = index()
+    words = set(features(text))
+    numbers = {w for w in words if w[0].isdigit()}
+    known = {w for w in words - numbers if w in postings}
+    residual = words - numbers - known
+    # A descriptive modifier may be outside the index. A name alone,
+    # an unknown conjunct or a number can never supply a match.
+    if not known or len(residual) > min(2, len(known)):
+        return []
+    if residual and any(
+        re.search(
+            r"\b" + re.escape(w) + r" (?:and|or|has|had|takes|uses|was|who|with|on)\b",
+            text,
+        )
+        or re.search(
+            r"\b(?:and|or|except|from|for|like|excluding|with|including|near|in|at) "
+            + re.escape(w)
+            + r"\s*[.?!]*$",
+            text,
+        )
+        for w in residual
+    ):
+        return []
+    # Preserve distinguishing terms (for example the ingredient, not
+    # merely a matching tablet strength). Never use a diagnosis alone as
+    # evidence for its treatment.
+    specific = {
+        w
+        for w in known
+        if len(postings[w]) <= 8 and any(w in trusted[t] for t in postings[w])
+    }
+    clinical = any(k in {"lab", "diagnosis"} for w in known for k, _ in postings[w])
+    rx = bool(
+        re.search(
+            r"\b(?:prescribed|medications?|medicines?|meds?|drug|taking|took|pill|tablets?|injections?|shots?|capsules?|rx|mg|pack)\b",
+            text,
+        )
+    )
+    possible = set()
+    for w in known:
+        possible.update(postings.get(w, ()))
+
+    def weight(tokens):
+        return sum(weights.get(w, 3) for w in sorted(tokens))
+
+    scores = []
+    total = weight(words)
+    for item in possible:
+        kind = item[0]
+        if measurement and kind != "lab":
+            continue
+        if residual and not known & trusted[item]:
+            continue
+        if "combination" in words and kind == "product" and "+" not in DRUGS[item[1]]:
+            continue
+        if not numbers <= trusted[item] or any(
+            item not in postings[w] for w in specific
+        ):
+            continue
+        if (
+            kind in {"drug", "product"}
+            and clinical
+            and not rx
+            and not (words - numbers) & trusted[item]
+        ):
+            continue
+        best = 0
+        for tokens in docs[item]:
+            common = words & tokens
+            if not common - numbers:
+                continue
+            matched = weight(common)
+            score = 2 * matched / (total + weight(tokens))
+            score += 0.1 * weight(words & trusted[item]) / total
+            best = max(best, score)
+        if best >= 0.42:
+            scores.append((best, item))
+    if not scores:
+        return []
+    best = max(score for score, _ in scores)
+    return sorted(
+        (s for s in scores if s[0] >= 0.68 * best), key=lambda x: (-x[0], x[1])
+    )[:6]
+
+
+PROTECTED = re.compile(
+    r"\b(?:address|called|named|living|located|near|residents?|email|phone|your|my|his|her|mr|ms|mrs|dr|hey|hello|hi|dear|"
+    r"never|not|excluding|without|exclude|except|neither|nor|no|negative|positive|"
+    r"average|mean|median|percentages?|proportion|died|death|deaths|deathrate|"
+    r"between|exactly|last|latest|earliest|times|twice|thrice|once|daily|every|within|during|since|days?|weeks?|years?(?![- ]round)|months?|"
+    r"stopped|changed|recent|currently|current|active|regularly|repeated|multiple|consecutive|only|"
+    r"young|old|older|younger|children|kids?|boys?|girls?|adults?|teenagers?|seniors?|elderly|pregnant women)\b|n't\b|@|#",
+    re.IGNORECASE,
+)
+COMPARISON = re.compile(
+    r"(?<!\w)(>=|<=|>|<|above|over|greater than|more than|at least|at most|less than|below|under|higher than|lower than)\s*"
+    r"(\d{1,4}(?:\.\d{1,4})?)(?![\d.])",
+    re.IGNORECASE,
+)
+LINK = re.compile(
+    r"\b(after|following|before|prior to|(?:and )?(?:then|later)|and|plus|or|with|who|prescribed|taking|on)\b"
+)
+
+SUBJECT = {"M": "men", "F": "women", None: "patients"}
+
+
+def predicate(item, limit):
+    kind = item[0]
+    label = SPOKEN.get(item, BY_ID[item]["name"])
+    if kind == "lab":
+        if limit and limit[-1].isdigit() and item[1] in UNITS:
+            limit += " " + ("°C" if UNITS[item[1]] == "Cel" else UNITS[item[1]])
+        return f"had {label}" + (f" {limit}" if limit else " on file")
+    if kind == "diagnosis":
+        return "had a diagnosis of " + label
+    return "were prescribed " + label
+
+
+def options(text, limit, subject):
+    """Combine at most two named events. Keep a cutoff in its own clause."""
+
+    def matches(part):
+        return ranked(part, "~" in part)
+
+    def event(item, part):
+        return predicate(item, limit if "~" in part else "")
+
+    def add(score, phrase, *items):
+        question = f"How many {subject} {phrase}?"
+        if question not in choices or choices[question][0] < score:
+            choices[question] = (score, items)
+
+    choices = {}
+    text = text.replace("insurance or care plan", "insurance care plan")
+    # Preserve the direction, treating a first-time event as a reference.
+    text = re.sub(r"\bfirst[- ]time\b", "first", text)
+    text = re.sub(
+        r"\b(after|before|following) (?:starting|beginning|initiating)\b",
+        r"\1 first",
+        text,
+    )
+    text = re.sub(r"\bshow(?:s|ed|ing)? up\b", "presence", text)
+    text = text.replace("intrauterine device", "device")
+    text = re.sub(r"\b(\d+)[ -]day (?=pack\b)", r"\1 ", text)
+    text = re.sub(r"\b(?:blood |serum )?serum or plasma\b", "serum", text)
+    for link in LINK.finditer(text):
+        before, after = text[: link.start()], text[link.end() :]
+        if not any(features(before)) or not any(features(after)):
+            continue
+        left, right = matches(before), matches(after)
+        if not left or not right:
+            continue
+        # A specimen or method can belong to one test, e.g. "in
+        # serum" or "on a urine strip", not a second diagnosis.
+        if link[0] == "on" and re.search(r"\b(?:test|strip|sample|specimen)\b", after):
+            continue
+        if link[0] not in (
+            "after",
+            "before",
+            "following",
+            "prior to",
+            "later",
+            "and later",
+            "then",
+            "and then",
+        ) and re.search(r"\b(?:after|before|following|later|then|prior to)\b", text):
+            continue
+        for (a, x), (b, y) in product(left[:4], right[:4]):
+            if x == y:
+                continue
+            cue = link[0]
+            if cue in (
+                "after",
+                "following",
+                "before",
+                "prior to",
+                "then",
+                "later",
+                "and then",
+                "and later",
+            ):
+                if cue.endswith(("later", "then")):
+                    x, y, before_event, anchor = y, x, after, before
+                else:
+                    before_event, anchor = before, after
+                if "~" in anchor:
+                    continue
+                direction = "before" if cue in {"before", "prior to"} else "after"
+                phrase = f"{event(x, before_event)} {direction} their first {SPOKEN.get(y, BY_ID[y]['name'])}"
+            else:
+                join = "or" if cue == "or" else "and"
+                phrase = f"{event(x, before)} {join} {event(y, after)}"
+            add((a + b) / 2, phrase, x, y)
+    if not re.search(
+        r"\b(?:after|following|before|prior to|later|then|first|initial)\b", text
+    ):
+        for score, item in matches(text):
+            if (
+                choices
+                and re.search(r"\b(?:and|or|plus)\b", text)
+                and not (item[0] == "product" and "+" in DRUGS[item[1]])
+            ):
+                continue
+            add(score, event(item, text), item)
+    return sorted(choices.items(), key=lambda row: -row[1][0])
+
+
+# Only numbers attached to an explicit comparison are eligible. A brand,
+# isolated number, or age cannot authorize an arbitrary numeric token.
+SMALL = [
+    "zero",
+    "one",
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+    "ten",
+    "eleven",
+    "twelve",
+    "thirteen",
+    "fourteen",
+    "fifteen",
+    "sixteen",
+    "seventeen",
+    "eighteen",
+    "nineteen",
+]
+TENS = ["twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
+SPOKEN_NUMBERS = {word: str(i) for i, word in enumerate(SMALL)}
+for n, tens in enumerate(TENS, 2):
+    SPOKEN_NUMBERS[tens] = str(10 * n)
+    for m, ones in enumerate(SMALL[1:10], 1):
+        SPOKEN_NUMBERS[tens + " " + ones] = str(10 * n + m)
+SPOKEN_NUMBER = re.compile(
+    r"\b(?:" + "|".join(sorted(SPOKEN_NUMBERS, key=len, reverse=True)) + r")\b",
+    re.IGNORECASE,
+)
+SPOKEN_UNITS = {
+    "grams per deciliter": "g/dL",
+    "milligrams per deciliter": "mg/dL",
+    "micrograms per deciliter": "ug/dL",
+    "millimoles per liter": "mmol/L",
+    "percent": "%",
+    "degrees celsius": "°C",
+    "degrees fahrenheit": "°F",
+}
+SPOKEN_UNIT = re.compile(r"\b(?:" + "|".join(SPOKEN_UNITS) + r")\b", re.IGNORECASE)
+
+
+def spoken_limit(question):
+    question = re.sub(r"[μµ]g/(?=dL|L)", "ug/", question)
+    question = SPOKEN_UNIT.sub(lambda m: SPOKEN_UNITS[m[0].lower()], question)
+    question = SPOKEN_NUMBER.sub(lambda m: SPOKEN_NUMBERS[m[0].lower()], question)
+
+    def flip(m):
+        direction = {
+            "less": "at most",
+            "below": "at most",
+            "lower": "at most",
+            "more": "at least",
+            "higher": "at least",
+            "above": "at least",
+        }
+        return direction[m[2].lower()] + " " + m[1]
+
+    return re.sub(
+        r"\b(?:of |at |was |is )?(\d+(?:\.\d+)?(?: *(?:"
+        + UNIT.pattern
+        + r"))?) or (less|below|lower|more|higher|above)\b",
+        flip,
+        question,
+    )
+
+
+def suggest(question):
+    """Return explicit, fully screened alternatives. Never infer a ready plan."""
+    question = spoken_limit(question)
+    # Only a complete condition can absorb a negation. Do not drop an
+    # independent exclusion on a second condition.
+    question = re.sub(
+        r"\bconcussion (?:but|and) (?:never lost consciousness|did not pass out)\b",
+        "concussion with no blackout",
+        question,
+        flags=re.IGNORECASE,
+    )
+    question = re.sub(
+        r"\bconcussion (?:with no blackout|without (?:loss of consciousness|passing out|blackout))\b",
+        "nonblackout concussion",
+        question,
+        flags=re.IGNORECASE,
+    )
+    protected = re.sub(
+        r"\b(?:smok(?:e|es|ed|ing) (?:cigarettes? |tobacco )?(?:every day|daily)|daily (?:cigarette |tobacco )?smoking)\b",
+        "tobacco smoker",
+        question,
+        flags=re.IGNORECASE,
+    )
+    if (
+        len(question) > 500
+        or not question.replace("°", "").isascii()
+        or NAME.search(question)
+        or PROTECTED.search(
+            re.sub(r"\b(\d+)[ -]day (?=pack\b)", r"\1 ", protected, flags=re.IGNORECASE)
+        )
+    ):
+        return None
+    if PERSONAL.search(
+        re.sub(
+            r"\binitial (?=\w)|\bhouse (?=dust mite\b)",
+            "",
+            question,
+            flags=re.IGNORECASE,
+        )
+    ):
+        return None
+    text = re.sub(r"\b(?:were|was|got|been) shot\b", "gunshot", question.lower())
+    text = re.sub(r"\b(?:being )?treated for cancer\b", "cancer treatment status", text)
+    text = re.sub(
+        r"\bsmok(?:e|es|ed|ing) (?:cigarettes? |tobacco )?(?:every day|daily)\b",
+        "daily tobacco smoking",
+        text,
+    )
+    if (
+        re.search(
+            r"\b(?:unknown|while|new|increased|decreased|above average|currently|except|ongoing|medication change|stopped|stopping|concurrently|same time|simultaneously|nearby|started taking|positive for)\b",
+            text,
+        )
+        or "~" in text
+    ):
+        return None
+    if re.search(
+        r"\b(?:index|bmi|age[d]?|weigh(?:s|ed|t)?|height|pressure|level) (?:is |of )?\d",
+        text,
+    ):
+        return None
+    if re.search(r"\b(?:in|from|near|at) (?:reading|normal|maine|leiden)\b", text):
+        return None
+    if (
+        len(
+            re.findall(r"\b(?:and|or|plus)\b", text.replace("serum or plasma", "serum"))
+        )
+        > 1
+    ):
+        return None
+    if len(list(LINK.finditer(text))) > 10:
+        return None
+    female = bool(re.search(r"\b(?:women|females?|ladies)\b", text))
+    male = bool(re.search(r"\b(?:men|males?|guys)\b", text))
+    if female and male:
+        return None
+    subject = SUBJECT["F" if female else "M" if male else None]
+    limits = list(COMPARISON.finditer(question))
+    limit = ""
+    if len(limits) > 1:
+        return None
+    if limits:
+        m = limits[0]
+        prefix = question[: m.start()].lower()
+        if not any(features(prefix)) or re.search(
+            r"\b(?:age|aged|men|women|patients|people) $", prefix
+        ):
+            return None
+        suffix = question[m.end() :].lstrip()
+        unit = UNIT.match(suffix)
+        if unit:
+            suffix = suffix[unit.end() :]
+        limit = normalize(f"{m[1].lower()} {m[2]} {unit[0] if unit else ''}")
+        if not unit and re.match(
+            r"^(?!and\b|or\b|after\b|before\b|in\b|with\b|on\b|of\b)[a-zA-Z]", suffix
+        ):
+            return None
+        text = prefix + " ~ " + suffix.lower()
+    if re.search(r"[<>=]|\b(?:over|above|below|under|than|at least|at most)\b", text):
+        return None
+    if (
+        not limit
+        and re.search(r"\b(?:high|low|elevated|abnormal|normal)\b", text)
+        and not re.search(r"\b(?:(?:high|low)[- ]density|high[- ]sensitivity)\b", text)
+    ):
+        return None
+    if len(re.findall(r"\b(?:and|or|before|following|after)\b", text)) > 2:
+        return None
+    choices = []
+    for q, (_, items) in options(text, limit, subject):
+        if "nonblackout" in text and ("diagnosis", "62106007") not in items:
+            continue
+        if not screen(q) or q == question:
+            continue
+        rendered = render(q).text
+        found = [NAMES[m[0].lower()] for m in MENTION.finditer(rendered)]
+        if found != [item[1] for item in items]:
+            continue
+        choices.append(q)
+        if limit and limit[-1].isdigit() and q.endswith(" °C?"):
+            choices.append(q[:-2] + "F?")
+        if len(choices) >= 5:
+            break
+    if choices:
+        prompt = "Possible catalog matches only. Choose a replacement only if it states every filter you meant. Otherwise revise your question. Nothing was sent."
+        if "together" in text:
+            prompt = "Concurrent use cannot be checked. Count prescriptions at any time instead?"
+        return {
+            "prompt": prompt,
+            "choices": choices,
+        }
+    return None

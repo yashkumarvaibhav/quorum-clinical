@@ -39,3 +39,30 @@ def test_stop_before_second_tap():
 
     assert asyncio.run(exercise())["outcome"] == "stop"
     assert len(seen) == 2
+
+
+def test_released_question_sets_match_precommitted_hashes():
+    import json
+    from hashlib import sha256
+    from pathlib import Path
+
+    from scripts.planner_eval import canonical
+
+    folder = Path(__file__).with_name("strangers")
+    manifest = {
+        name: digest
+        for digest, name in (
+            line.split() for line in (folder / "sha256.txt").read_text().splitlines()
+        )
+    }
+    seen = set()
+    for path in sorted(folder.glob("set*.jsonl")):
+        text = path.read_text(encoding="utf-8")
+        assert sha256(text.encode()).hexdigest() == manifest[path.name]
+        assert len(text.splitlines()) == 100
+        for line in text.splitlines():
+            record = json.loads(line)
+            assert record["writer"] in {"openai/gpt-oss-120b", "muse-ember-1.1"}
+            assert canonical(record["expected"])
+            assert record["question"] not in seen
+            seen.add(record["question"])

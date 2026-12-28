@@ -85,3 +85,10 @@ ER PR test|10480-2 417181009
 hydrocodone with acetaminophen|857005 856987 856980
 hydrocodone acetaminophen|857005 856987 856980
 acetaminophen with hydrocodone|857005 856987 856980
+blood creatinine|38483-4 2160-0
+blood creatinine test|38483-4 2160-0
+blood calcium|49765-1 17861-6
+blood sodium|2947-0 2951-2
+blood potassium|6298-4 2823-3
+blood chloride|2069-3 2075-0
+blood CO2|20565-8 2028-9

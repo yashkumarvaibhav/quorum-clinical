@@ -95,3 +95,118 @@ def test_later_cannot_be_weakened_or_reversed():
     b = {"diagnosis": "stroke", "words": "stroke"}
     held(q, {"all": [a, b]})
     held(q, {"anchor": b, "all": [dict(a, when="after", words=q)]})
+
+
+@pytest.mark.parametrize(
+    ("phrase", "term"),
+    [
+        ("were shot", "262574004"),
+        ("tore their ACL", "444470001"),
+        ("broke their ankle", "16114001"),
+        ("are alcoholics", "7200002"),
+        ("had an irregular heartbeat", "49436004"),
+        ("have ADHD", "192127007"),
+        ("have nerve damage", "368581000119106"),
+        ("had their appendix burst", "47693006"),
+        ("had a brain injury from an accident", "275272006"),
+        ("had an oxygen level recorded", "2708-6"),
+        ("had an atropine shot", "1190795"),
+        ("overdosed", "55680006"),
+    ],
+)
+def test_search_terms_are_local_only(phrase, term):
+    from quorum.evidence import MENTION, NAMES
+    from quorum.suggestions import suggest
+
+    q = f"How many women {phrase}?"
+    assert not screen(q)
+    with pytest.raises(ValueError):
+        planner.payload(planner.SERVICES[0], {"question": q})
+    options = suggest(q)
+    assert options
+    found = []
+    for opt in options["choices"]:
+        assert opt.startswith("How many women ") and screen(opt)
+        assert not definitions(opt)
+        (m,) = MENTION.finditer(render(opt).text)
+        found.append(NAMES[m[0].lower()])
+    assert term in found
+
+
+@pytest.mark.parametrize(
+    "q",
+    [
+        "people with asthma and zentivo",
+        "people with asthma near Zeren",
+        "How many people with ADHD named Joe",
+        "How many people in Reading have their address on file?",
+        "How many were shot twice?",
+        "How many women over 65 had a torn ACL?",
+        "How many men have never overdosed?",
+        "which people with phone 555 123 4567 had an ACL tear?",
+        "How many had a fever above 39 and iron saturation below 15%?",
+        "How many people changed their pills?",
+        "How many people with a temperature over 90 furlongs?",
+        "Count patients using 640 mg diazepam tablets",
+        "How many people had low iron content?",
+    ],
+)
+def test_no_rewrite_for_unsafe_or_unsupported_context(q):
+    from quorum.suggestions import suggest
+
+    assert suggest(q) is None
+
+
+def test_fever_unit_and_formulation_are_visible_before_selection():
+    from quorum.suggestions import suggest
+
+    assert suggest("patients with a fever above 39")["choices"] == [
+        "How many patients had body temperature above 39 °C?",
+        "How many patients had body temperature above 39 °F?",
+    ]
+    assert suggest("people prescribed 25 mg tablets of hydrochlorothiazide")[
+        "choices"
+    ] == ["How many patients were prescribed hydrochlorothiazide 25 mg tablet?"]
+    options = suggest("women who had a stroke and later broke their hip")
+    assert (
+        options["choices"][0]
+        == "How many women had a diagnosis of closed hip fracture after their first stroke?"
+    )
+
+
+def test_parentheses_are_explanatory_only_for_the_exact_ingredients():
+    q = "How many women had an epinephrine auto injector (epinephrine)?"
+    rendered = render(q)
+    assert rendered.text == "How many women had an epinephrine auto injector?"
+    assert rendered.source(22, 47) == [22, len(q) - 1]
+    for formula in [
+        "levonorgestrel+ethinyl estradiol",
+        "levonorgestrel + ethinyl estradiol",
+    ]:
+        assert render(f"Seasonique ({formula})").text == "Seasonique"
+    assert "levonorgestrel" in render("Seasonique (levonorgestrel)").text
+    for word in ("Zentivo", "Jordan", "Camila", "Reading"):
+        assert not screen(f"patients prescribed Seasonique ({word})")
+
+
+def test_blood_is_not_an_implicit_specimen_choice():
+    for name in ("creatinine", "potassium", "sodium", "chloride", "calcium"):
+        q = f"patients with blood {name} below 10"
+        choices = definitions(q)["choices"]
+        assert len(choices) == 2
+        assert all("below 10" in opt and not definitions(opt) for opt in choices)
+        assert "whole blood" in choices[0] and "serum" in choices[1]
+
+
+def test_written_limits_and_sensitive_lab_names():
+    from quorum.suggestions import suggest
+
+    options = suggest(
+        "Count patients with globulin in serum at ten grams per deciliter or less."
+    )
+    assert (
+        options["choices"][0] == "How many patients had serum globulin at most 10 g/dL?"
+    )
+    assert not suggest("women with ADHD, asthma and gout in Reading")
+    assert not suggest("people with ADHD and asthma and gout")
+    assert not suggest("blood iron while taking simvastatin")

@@ -94,3 +94,4 @@
 | Desktop reviewer, Windows access lists and SCRAM, Unix socket fallback, three-system HTTP and Chrome checks | store.py, windows.py, access.py, api.py, exhibit.py, ci.yml | test_store.py, tests/launch.py, tests/browser.py, test_handover_requires_lock_support | [Desktop checks](reports/desktop.md) |
 | Independent one-tap scoring and held-out plans | scripts/stranger_eval.py | test_stranger_eval.py, tests/strangers | [Visitor trials](reports/strangers.md) |
 | Age reference choice, attached cutoff, illness phrases and later events | choices.py, planner.py, screening.py, phrases.py, evidence.py | test_strangers.py | [Visitor trials](reports/strangers.md) |
+| Local catalog suggestions without outbound vocabulary expansion, explicit resubmission | suggestions.py, search_terms.txt, drafts.py | test_strangers.py, test_local_search_never_dispatches_input_or_appends_it_to_reply | [Visitor trials](reports/strangers.md) |

@@ -680,3 +680,38 @@ def test_one_tap_catalog_choices_and_no_match(user, fake):
         {"diagnosis": "90560007"},
     ]
     assert len(sent) == 1
+
+
+def test_local_search_never_dispatches_input_or_appends_it_to_reply(user, fake):
+    queue, sent = fake
+    for q in (
+        "Count patients with ADHD named Test Example",
+        "How many women had an ACL tear and zentivo?",
+        "How many patients were shot twice?",
+        "How many patients had a fever above 39 and below 41?",
+    ):
+        d = start(user, q)
+        assert not d.get("id") and not d.get("choices") and not d.get("correction")
+    draft = start(user, "How many women tore their ACL?")
+    assert draft["state"] == "needs_answer" and not draft.get("id") and not sent
+    (choice,) = draft["choices"]
+    queue.append(
+        response(
+            "plan",
+            plan={
+                "sex": "F",
+                "sex_words": "women",
+                "all": [{"diagnosis": "ACL injury", "words": "ACL injury"}],
+            },
+        )
+    )
+    ready = step(user, start(user, choice))
+    assert ready["plan"] == {"all": [{"diagnosis": "444470001"}], "sex": "F"}
+    assert len(sent) == 1
+    assert (
+        "tore"
+        not in json.loads(sent[0][1]["messages"][1]["content"])["question"].lower()
+    )
+    waiting = step(user, start(user))
+    assert not step(user, waiting, "Zentivo tore their ACL").get("choices")
+    assert len(sent) == 1

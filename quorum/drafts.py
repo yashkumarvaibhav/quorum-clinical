@@ -17,6 +17,7 @@ from .language import alternative, suggestion, unknown, unknown_spans
 from .limits import refusal
 from .screening import REPHRASE, normalize, risk
 from .store import DRAFT_FORMAT
+from .suggestions import suggest
 
 
 class Start(Body):
@@ -99,7 +100,22 @@ def install_drafts(app):
         problem = None if inside else risk(question)
         if not problem and planner.COMPLEX.search(question):
             return {**FALLBACK, "reason": "unsupported"}
-        if (options := definitions(question)) and (not problem or options["choices"]):
+        options = definitions(question)
+        # Local search can propose a fresh, fully specified question. It
+        # cannot create a draft, populate an answer, or license a word.
+        if (
+            not inside
+            and (not options or not options["choices"] or " + " in question)
+            and (
+                problem
+                or unknown(question)
+                or options
+                or " together with " in question.lower()
+            )
+            and not (not problem and alternative(question))
+        ):
+            options = suggest(question) or options
+        if options and (not problem or options["choices"]):
             return dict(
                 state="needs_answer",
                 reason="word",
