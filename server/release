@@ -1,0 +1,190 @@
+#!/usr/bin/env bash
+# Immutable application directories and an atomic Caddy configuration pointer.
+set -euo pipefail
+umask 022
+cd "$(dirname "$0")/.."
+action=${1:-}
+local_test=false
+state=/var/lib/quorum-public
+prefix=quorum-public
+port=443
+mapping=443:443
+http=80:80
+plain=80
+if [[ ${1:-} = --local ]]; then
+    # Local integration exercises never request a certificate or bind publicly.
+    local_test=true
+    shift
+    action=${1:-}
+    prefix=quorum-local-${UID}
+    state="$PWD/.quorum/server-test"
+    port=44483
+    plain=44080
+    http=127.0.0.1:44080:80
+    mapping=127.0.0.1:$port:443
+else
+    [[ $EUID = 0 ]] || { echo 'Use server/quorum.'; exit 2; }
+fi
+[[ $action = install || $action = update ]] || exit 2
+if [[ $action = install ]]; then
+    host=${2:-}
+    [[ $host =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ && ${#host} -le 253 ]] || {
+        echo 'Enter the lowercase DNS name without scheme, port or path.'; exit 2;
+    }
+    if $local_test; then [[ $host = tour.test ]]; fi
+fi
+if ! $local_test; then
+    if ! command -v docker >/dev/null || ! command -v curl >/dev/null; then
+        apt-get update
+        DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends docker.io ca-certificates curl
+    fi
+    systemctl enable --now docker
+fi
+mkdir -p "$state"
+chmod 700 "$state"
+exec 9>"$state/lock"
+flock -n 9 || { echo 'Another release is in progress.'; exit 1; }
+mkdir -p "$state"/{config,releases,sockets,certificates}
+current="$state/config/Caddyfile"
+proxy=$prefix-https
+old=
+if [[ -L $current ]]; then
+    [[ $action = update ]] || { echo 'Already installed. Use update.'; exit 1; }
+    old=$(readlink "$current")
+    [[ $old =~ ^r[0-9]+-[0-9]+$ ]]
+    host=$(cat "$state/domain")
+    [[ $host =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ ]]
+    docker exec "$prefix-$old" python -m quorum.public probe
+else
+    [[ $action = install ]] || { echo 'Install the hospital first.'; exit 1; }
+    printf '%s\n' "$host" >"$state/domain"
+    if ! $local_test; then
+        read -rsp 'Server OpenAI key (hidden): ' key
+        printf '\n'
+        [[ -n $key && $key != *[[:space:]]* ]] || { echo 'A key is required.'; exit 1; }
+        install -d -m 0700 -o 10001 -g 10001 "$state/secret"
+        (umask 077; printf '%s' "$key" >"$state/secret/openai")
+        unset key
+        chown 10001:10001 "$state/secret/openai"
+        chmod 0400 "$state/secret/openai"
+    fi
+fi
+slot="r$(date +%s)-$RANDOM"
+app="$prefix-$slot"
+image="$prefix:$slot"
+caddy=caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+echo "Preparing candidate $slot"
+if $local_test; then
+    docker build -q -f server/Dockerfile -t "$image" .
+else
+    # Only the committed runtime and its locked dependencies enter the build.
+    git archive HEAD server/Dockerfile .dockerignore quorum pyproject.toml uv.lock |
+        docker build -q -f server/Dockerfile -t "$image" -
+fi
+docker image inspect "$caddy" >/dev/null 2>&1 || docker pull "$caddy"
+config="$state/config/$slot"
+sed -e "s/DOMAIN/$host/g" -e "s/SLOT/$slot/g" server/Caddyfile >"$config"
+if $local_test; then
+    sed -i '/^    tls {$/,/^    }$/c\    tls internal' "$config"
+fi
+# No data, environment files or secrets are copied into the image.
+helper() {
+    docker run --rm --network none --user 0:0 --entrypoint sh \
+        -v "$state:/work" "$image" -ec "$1" -- "$slot" "$old"
+}
+helper 'cd /work; mkdir "releases/$1" "sockets/$1"; chown 10001:10001 "releases/$1" "sockets/$1" certificates'
+network=bridge
+if $local_test; then
+    network=none
+    helper 'cd /work; mkdir -p secret; printf simulation >secret/openai; chown -R 10001:10001 secret; chmod 700 secret; chmod 400 secret/openai'
+fi
+touch "$state/traffic.lock"
+chmod 644 "$state/traffic.lock"
+if [[ -n $old ]]; then
+    # Drain writes and model reservations. An exit or rollback releases the lock.
+    exec 8<"$state/traffic.lock"
+    flock -x -w 45 8
+    echo 'Taking a consistent private PostgreSQL backup'
+    helper 'cd /work; if test -e "releases/$2/next"; then mv "releases/$2/next" "releases/$1/incomplete"; fi'
+    docker exec "$prefix-$old" python -m quorum.public backup
+    helper 'cd /work; mv "releases/$2/next" "releases/$1/home"'
+fi
+started=false
+proxy_started=false
+switched=false
+rollback() {
+    trap - EXIT INT TERM
+    echo 'Release failed. Keeping the previous installation.' >&2
+    if $switched; then
+        docker exec "$proxy" caddy reload --config /etc/quorum/Caddyfile --adapter caddyfile || {
+            echo 'Automatic proxy recovery failed. Check both containers.' >&2; exit 1;
+        }
+    fi
+    if [[ -z $old && -L $current && $(readlink "$current") = "$slot" ]]; then rm "$current"; fi
+    if $proxy_started; then docker rm -f "$proxy" >/dev/null; fi
+    if $started; then docker rm -f "$app" >/dev/null; fi
+    exit 1
+}
+trap rollback EXIT
+trap 'exit 1' INT TERM
+common=(--restart unless-stopped --read-only --security-opt no-new-privileges --cap-drop ALL
+        --log-opt max-size=5m --log-opt max-file=2 --pids-limit 160 --user 10001:10001)
+docker run -d --name "$app" "${common[@]}" --network "$network" --memory=640m --memory-swap=640m \
+    --tmpfs /tmp:rw,nosuid,nodev,size=64m,mode=0700,uid=10001,gid=10001 --shm-size=64m \
+    -v "$state/releases/$slot:/state" -v "$state/sockets/$slot:/run/quorum" \
+    -v "$state/traffic.lock:/run/traffic.lock:ro" -v "$state/secret:/run/secrets:ro" \
+    -e QUORUM_DOMAIN="$host" -e XDG_RUNTIME_DIR=/tmp \
+    --health-cmd='python -m quorum.public probe' --health-interval=30s --health-timeout=10s \
+    "$image" serve >/dev/null
+started=true
+ready=false
+for ((i=0;i<60;i++)); do
+    if docker exec "$app" python -m quorum.public probe 2>/dev/null; then ready=true; break; fi
+    [[ $(docker inspect --format "{{.RestartCount}}" "$app") -lt 2 ]] || break
+    sleep 1
+done
+$ready || { echo 'Candidate did not start.'; docker logs --tail 4 "$app"; exit 1; }
+docker exec "$app" python -m quorum.public check
+if [[ -n $old ]]; then
+    docker exec "$proxy" caddy validate --config "/etc/quorum/$slot" --adapter caddyfile
+    switched=true
+    docker exec "$proxy" caddy reload --config "/etc/quorum/$slot" --adapter caddyfile
+else
+    # The proxy always starts from the committed pointer after a reboot.
+    ln -s "$slot" "$current"
+    docker run -d --name "$proxy" "${common[@]}" --cap-add NET_BIND_SERVICE --memory=128m --memory-swap=128m \
+        -p "$mapping" -p "$http" --tmpfs /config:rw,uid=10001,gid=10001,size=8m \
+        --tmpfs /tmp:rw,mode=1777,size=8m -v "$state/certificates:/data" \
+        -v "$state/sockets:/sockets:ro" -v "$state/config:/etc/quorum:ro" \
+        "$caddy" caddy run --config /etc/quorum/Caddyfile --adapter caddyfile >/dev/null
+    proxy_started=true
+fi
+echo 'Checking HTTP redirect, HTTPS and release identity'
+tls=()
+ok=false
+attempts=45
+if [[ -n $old ]]; then attempts=4; fi
+for ((i=0;i<attempts;i++)); do
+    if $local_test; then
+        docker cp "$proxy:/data/caddy/pki/authorities/local/root.crt" "$state/test-ca.crt" 2>/dev/null || { sleep 1; continue; }
+        tls=(--cacert "$state/test-ca.crt")
+    fi
+    if curl --noproxy '*' -fsS --max-time 4 "${tls[@]}" --connect-to "$host:443:127.0.0.1:$port" \
+        "https://$host/config" -D "$state/headers" -o "$state/config-check" 2>/dev/null &&
+        grep -iq "^x-quorum-release: $slot[[:space:]]*$" "$state/headers" &&
+        grep -q '"invented":true' "$state/config-check" &&
+        [[ $(curl --noproxy '*' -sS --max-time 3 --connect-to "$host:80:127.0.0.1:$plain" "http://$host/app" -o /dev/null -w '%{http_code} %{redirect_url}') = "308 https://$host/app" ]]; then ok=true; break; fi
+    sleep 2
+done
+$ok || { echo 'HTTPS check failed. Verify DNS and TCP 80 and 443.'; exit 1; }
+if [[ -n $old ]]; then
+    ln -s "$slot" "$state/config/next-$slot"
+    # Commit only after the external path and the socket still agree.
+    docker exec "$app" python -m quorum.public probe
+    mv -Tf "$state/config/next-$slot" "$current"
+fi
+trap - EXIT INT TERM
+if [[ -n $old ]]; then
+    docker stop -t 30 "$prefix-$old" >/dev/null || echo 'Check previous container.'
+fi
+echo "Ready at https://$host ($slot)"

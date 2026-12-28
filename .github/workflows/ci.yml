@@ -49,3 +49,30 @@ jobs:
       - name: Check packaged files match the source
         run: test -z "$(git status --porcelain -- quorum/static)"
       - run: uv run --locked python -m tests.browser
+  public-fixture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: uv sync --locked
+      - run: npm ci
+        working-directory: web
+      - name: Check local public release scripts
+        run: |
+          bash -n server/quorum
+          bash -n server/release
+          uv run --locked ruff check scripts/public*.py
+          uv run --locked ruff format --check scripts/public*.py
+      - name: Install isolated hospital and exercise TLS, roles, counts and recovery
+        run: |
+          bash server/release --local install tour.test
+          uv run --locked python -m scripts.public_burst
+          uv run --locked python -m scripts.public_questions
+          node web/tests/public.mjs
+          uv run --locked python -m scripts.public_release

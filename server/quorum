@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# From a trusted clone on a dedicated Ubuntu server.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+publish() {
+    [[ $(git branch --show-current) = main ]] || { echo 'Use a clone on main.'; exit 1; }
+    [[ -z $(git status --porcelain -- server quorum .dockerignore pyproject.toml uv.lock) ]] || {
+        echo 'Review local changes before publishing.'; exit 1;
+    }
+    case "${1:-}" in
+        install) [[ $# = 2 ]] || { echo 'Usage: server/quorum install host.example.org'; exit 2; } ;;
+        update)
+            [[ $# = 1 ]] || exit 2
+            git pull --ff-only origin main
+            [[ $(git rev-parse HEAD) = "$(git rev-parse FETCH_HEAD)" ]] || {
+                echo 'Local main differs from origin. Review the clone.'; exit 1;
+            }
+            ;;
+        *) echo 'Use install with a domain or update.'; exit 2 ;;
+    esac
+    exec sudo bash server/release "$@"
+}
+publish "$@"

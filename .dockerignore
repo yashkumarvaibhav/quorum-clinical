@@ -1,0 +1,13 @@
+**
+!pyproject.toml
+!uv.lock
+!quorum/
+!quorum/*.py
+!quorum/*.json
+!quorum/*.sql
+!quorum/showcase/
+!quorum/showcase/*.html
+!quorum/showcase/*.js
+!quorum/showcase/*.css
+!quorum/static/
+!quorum/static/**
