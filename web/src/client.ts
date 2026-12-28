@@ -18,7 +18,9 @@ export async function api<T>(path: string, body?: unknown): Promise<T> {
   if (!res.ok)
     throw new Error(
       res.status === 429
-        ? 'Sign-in failed. Further attempts are slowed. Check your password and try again.'
+        ? path === '/login' || path === '/accept'
+          ? 'Sign-in failed. Further attempts are slowed. Check your password and try again.'
+          : 'Too many requests. Please wait a minute and try again.'
         : res.status === 409
           ? path.startsWith('/admin/')
             ? 'Account unavailable. Refresh the directory and try again.'

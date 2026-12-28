@@ -25,13 +25,22 @@ import {
   type Query,
   type Answer,
 } from './client'
-import { Planning, begin, unfamiliar, Steps, fallback, unsupported, type Review } from './Planning'
-import { interpret } from './demo'
+import { Planning, networkLimit, visitorLimit, dailyLimit, begin, unfamiliar, Steps, fallback, unsupported, type Review } from './Planning'
+import { interpret, standard, examples } from './demo'
 import { Builder } from './Builder'
 import { Destination, Activity, type Policy } from './Ai'
 import { useResource } from './operations/resource'
 import { Logbook } from './Logbook'
 import './product.css'
+
+const online = document.documentElement.hasAttribute('data-public')
+const samples = [
+  examples[0],
+  examples[0].replace('5.7%', '5.8%'),
+  examples[0].replace('5.7%', '9%'),
+  'What was the average HbA1c after starting metformin?',
+]
+const sampleRoutes = ['standard', 'near', 'rare', 'unsupported']
 
 type User = { role: Role; email: string }
 function message(e: unknown) {
@@ -176,7 +185,8 @@ function SignIn({ demo, done }: { demo: boolean; done: () => Promise<void> }) {
 
 function Research({ route }: { route: string }) {
   const ai=useResource<Policy>(route==='history'||route==='activity'?'':'/ai','AI destination')
-  const [text, write] = useState('')
+  const [text, write] = useState(() => online && route === 'ask' ? sessionStorage.getItem('quorum-input') || '' : '')
+  useEffect(() => { if (online) sessionStorage.removeItem('quorum-input') }, [])
   const [plan, set] = useState<Query>({})
   const [answer, show] = useState<Answer>()
   const [busy, wait] = useState(false)
@@ -188,6 +198,17 @@ function Research({ route }: { route: string }) {
   const [notice, explain] = useState('')
   const [review, ready] = useState<Review>()
   const id = /^draft\/([a-f0-9-]{36})$/.exec(route)?.[1]
+  function showExample(index: number) {
+    write(samples[index])
+    if (index === 3) {
+      warn('This service counts people. It cannot calculate an average lab value. Try a threshold or range instead.')
+      go('ask')
+    } else edit(fromExample({...standard,threshold:[5.7,5.8,9][index]}))
+  }
+  useEffect(() => {
+    const index = sampleRoutes.indexOf(route)
+    if (online && index >= 0) showExample(index)
+  }, [route])
   async function prepare(value = text) {
     if (starting) return
     const origin = location.hash
@@ -197,6 +218,10 @@ function Research({ route }: { route: string }) {
     try {
       if(!ai.data) {warn('Check the AI destination first or build a plan manually.');return}
       const draft = await begin(value,ai.data.version)
+      if (draft.reason === 'network_limit' || draft.reason === 'visitor_limit' || draft.reason === 'daily_limit') {
+        edit({},draft.reason === 'network_limit' ? networkLimit : draft.reason === 'visitor_limit' ? visitorLimit : dailyLimit)
+        return
+      }
       if(draft.reason==='changed'){ai.reload();warn('AI settings changed. Check the new destination before continuing.');return}
       if (location.hash !== origin) return
       if (draft.reason === 'unsupported') {
@@ -300,7 +325,7 @@ function Research({ route }: { route: string }) {
             <a
               href="#ask"
               aria-current={page === 'ask' ? 'page' : undefined}
-              onClick={() => write('')}
+              onClick={() => { write(''); warn(''); suggest('') }}
             >
               <Plus /> Ask
             </a>
@@ -328,6 +353,8 @@ function Research({ route }: { route: string }) {
           <Ask
             question={text}
             destination={ai.data ? <Destination policy={ai.data}/> : ai.notice}
+            suggestions={online ? samples : undefined}
+            onExample={online ? q => showExample(samples.indexOf(q)) : undefined}
             prepare={prepare}
             waitingForPolicy={!ai.data}
             privacy={privacy}
@@ -460,7 +487,7 @@ function Research({ route }: { route: string }) {
           </>
         )}
         <div className="source">
-          <Database size={15} /> Loaded synthetic records
+          <Database size={15} /> {online ? 'Invented hospital · 2,000 fictional patients' : 'Loaded synthetic records'}
         </div>
       </main>
     </div>
@@ -474,7 +501,7 @@ function Product() {
   const [route, move] = useState(location.hash.slice(1))
   async function refresh() {
     const current = await api<User>('/session')
-    await api('/workspace/' + current.role)
+    if (!online) await api('/workspace/' + current.role)
     set(current)
     if (location.hash === '#signin' || location.hash === '#signout')
       go(current.role === 'researcher' ? 'ask' : home[current.role])
@@ -482,7 +509,7 @@ function Product() {
   useEffect(() => {
     async function start() {
       try {
-        const config = await api<{ demo: boolean }>('/config')
+        const config = online ? { demo: true } : await api<{ demo: boolean }>('/config')
         try {
           await refresh()
         } catch (e) {
@@ -535,6 +562,7 @@ function Product() {
     if (user && route === 'signout' && location.hash === '#signout') {
       api('/logout', {})
         .then(() => {
+          if (online) { location.replace('/'); return }
           set(undefined)
           go('signin')
         })
@@ -570,6 +598,10 @@ function Product() {
       </main>
     )
   // The public home can paint while session validation is in flight.
+  if (online && landing) {
+    location.replace('/')
+    return null
+  }
   if (landing)
     return (
       <Landing

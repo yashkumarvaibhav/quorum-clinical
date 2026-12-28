@@ -126,6 +126,8 @@ export function Ask({
   manual,
   prepare,
   waitingForPolicy = false,
+  suggestions = [...examples, ambiguous],
+  onExample,
   privacy,
   destination,
   correction,
@@ -137,6 +139,8 @@ export function Ask({
   manual: () => void
   prepare?: () => void
   waitingForPolicy?: boolean
+  suggestions?: string[]
+  onExample?: (q: string) => void
   destination?: React.ReactNode
   privacy?: string
   correction?: string
@@ -242,11 +246,12 @@ export function Ask({
       </small>
       <div className="examples">
         <h2>Try an example</h2>
-        {[...examples, ambiguous].map((q) => (
+        {suggestions.map((q) => (
           <button
             key={q}
             onClick={() => {
               update(q)
+              if (onExample) return onExample(q)
               document.querySelector('textarea')?.focus()
             }}
           >

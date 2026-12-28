@@ -171,7 +171,9 @@ export function Operations({
       <main className="op-width" tabIndex={-1}>
         <div className="op-source">
           <Database size={15} />{' '}
-          {connected
+          {document.documentElement.hasAttribute('data-public')
+            ? role === 'officer' ? 'Invented patients · Import examples only' : 'Invented hospital · Read only'
+            : connected
             ? role === 'officer'
               ? 'Synthetic data · Hospital decisions'
               : role === 'manager'

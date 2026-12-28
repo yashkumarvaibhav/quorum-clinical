@@ -36,10 +36,13 @@ type Draft = {
   revise?: boolean
   choice_only?: boolean
   correction?: string
-  reason?: 'word' | 'screen' | 'offline' | 'name' | 'unsupported' | 'changed'
+  reason?: 'network_limit' | 'visitor_limit' | 'daily_limit' | 'word' | 'screen' | 'offline' | 'name' | 'unsupported' | 'changed'
 }
 
 export const unsupported = 'Not possible with these filters. Try one test value or range, the first or latest usable day, or a minimum number of records or days.'
+export const networkLimit = 'This network has used its AI allowance for today. Try again after midnight UTC, or keep going with the form.'
+export const visitorLimit = 'You’ve used your 30 AI questions. You can still build and run any plan using the form.'
+export const dailyLimit = 'Today’s shared AI allowance is used up. Try AI again after midnight UTC, or build a plan below.'
 export const fallback =
   'I couldn’t prepare a plan. Choose your filters below. Review them before running.'
 
@@ -114,6 +117,9 @@ export function Planning({
         }
         if (current.state === 'gave_up')
           return manual(
+            current.reason === 'network_limit' ? networkLimit :
+            current.reason === 'daily_limit' ? dailyLimit :
+            current.reason === 'visitor_limit' ? visitorLimit :
             current.steps?.includes('Planning service unavailable')
               ? 'The approved AI service did not respond successfully. No backup was used. Build a plan manually or try later.'
               : current.reason === 'unsupported'
