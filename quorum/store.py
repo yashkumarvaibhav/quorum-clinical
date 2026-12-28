@@ -54,7 +54,7 @@ def fingerprint(key, hospital, domain, raw):
     return hmac.digest(key, hospital.bytes + domain + b"\0" + raw.encode(), "sha256")
 
 
-SCHEMA_VERSION = 11
+SCHEMA_VERSION = 12
 DRAFT_FORMAT = 4
 
 

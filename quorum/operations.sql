@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS quorum_private.loads (
 ALTER TABLE quorum_private.loads ADD COLUMN IF NOT EXISTS date_check jsonb;
 ALTER TABLE quorum_private.loads ADD COLUMN IF NOT EXISTS original_count bigint;
 ALTER TABLE quorum_private.loads ADD COLUMN IF NOT EXISTS shift_decision bigint;
+ALTER TABLE quorum_private.loads ADD COLUMN IF NOT EXISTS input_digest bytea;
 
 CREATE TABLE IF NOT EXISTS quorum_private.rule_groups (
     hospital uuid, report bigint, group_no bigint,

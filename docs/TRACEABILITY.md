@@ -88,3 +88,4 @@
 | Private offline import, operator reset, retained decisions during a reload and committed release guard | server/quorum, server/release, public.py, exhibit.py | test_reconcile_activity_during_replacement, test_imported_demo_cross_browser_and_reset, scripts/public_release.py | Built |
 | Six equal cards, direct threshold comparison and source label | Landing.tsx, Story.tsx, Threshold.tsx, README.md | web/tests/product.mjs, web/tests/public.mjs | Built |
 | Visitor introductions, group wording and everyday names | phrases.py, screening.py | test_everyday.py | [Full catalog](reports/everyday.md) |
+| One-command local reviewer startup, verified input reuse and suppressed counts | cli.py, api.py, load.py, operations.sql | test_open.py, test_reload_and_cli | [Launch checks](reports/open.md) |

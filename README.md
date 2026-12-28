@@ -1,19 +1,18 @@
 # Quorum
 
-A PostgreSQL loader, browser workspace and authenticated count API for the supplied data. The synthetic records are credited to MITRE under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The loader also runs independently of the browser and API.
-
-## Try Quorum on a laptop
-
-With uv and Python 3.11, run these commands from the checkout. Give the loader a private folder with the four supplied synthetic CSV files.
-
 ```sh
-uv run quorum --data /path/to/folder
-uv run quorum-api --demo
+uv run quorum --data /path/to/folder --open
 ```
 
-Open **Researcher → Build a plan** and follow the [research question](#reviewer-demo). The supplied files give **66**. Try 5.8% after 5.7% to see why Quorum withholds the next answer. The [landing examples](docs/reports/online.md) and workspace use the same hospital.
+Install [uv](https://docs.astral.sh/uv/) first. Run the command from this checkout, replacing the path with the folder containing the four synthetic CSVs. Use a regular user account. Quorum uses Python 3.11–3.13. uv can install Python and the dependencies on the first run, including local PostgreSQL. The website is bundled.
 
-Without a loaded folder, just run the second command. Quorum labels the **invented hospital** next to the result. Its first answer is **112**. To switch on a laptop, stop the demo, run both commands above and refresh the page.
+The terminal shows the research question and answer and prints the local address. If a browser doesn’t open, follow that address. If port 8080 is busy, add `--port 0` for a free port. Keep the terminal open. Press **Ctrl+C** to stop. Running the same command again skips the import when the latest verified load still matches the files and settings. Omit `--open` for a full verification and terminal report only.
+
+**No AI key is needed for the form.** To enable plain-language questions in the demo, set `OPENAI_API_KEY` in the server process environment before starting Quorum. Keep it out of the browser and Git. See [AI settings](#ask-in-plain-language).
+
+Open **Researcher → Build a plan** and follow the [research question](#reviewer-demo). The supplied data gives **66**. Other folders give their own answers. Counts below ten stay hidden. Try 5.8% after 5.7% to see why Quorum withholds the next count. The [landing examples](docs/reports/online.md) and workspace use the same hospital.
+
+Without a folder, `uv run quorum-api --demo` opens the last loaded local hospital or a clearly labelled invented hospital if none is loaded. The supplied synthetic records are credited to MITRE under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## What we added
 

@@ -444,7 +444,7 @@ def application(
 class Server:
     """Pre-bind the socket so tests and operators can request a free port."""
 
-    def __init__(self, site, port, demo=False, *, invented=False):
+    def __init__(self, site, port, demo=False, *, invented=False, listener=None):
         url = reader_url()
         if demo and os.getenv("DATABASE_URL"):
             raise ValueError("local demo only")
@@ -462,7 +462,7 @@ class Server:
         except (psycopg.Error, OSError):
             # Serve probes only until the initial retention pass succeeds.
             incident("database")
-        self.socket = socket.create_server(("127.0.0.1", port))
+        self.socket = listener or socket.create_server(("127.0.0.1", port))
         self.server_port = self.socket.getsockname()[1]
         from .landing import examples
 

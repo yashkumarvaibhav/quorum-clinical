@@ -2,7 +2,8 @@
 
 import os
 from collections import Counter
-from hashlib import sha256
+from hashlib import file_digest, sha256
+from pathlib import Path
 from tempfile import TemporaryFile
 
 import psycopg
@@ -11,10 +12,66 @@ from psycopg.types.json import Jsonb
 from .access import grant_reader
 from .check import DateCheck, check_source, reference
 from .clean import SOURCES, events, parents
-from .diagnostic import Reporter, progress, reporter
+from .diagnostic import InputIssue, Reporter, progress, reporter
 from .plan import BRIEF, Plan
 from .probes import checks
-from .store import connect, initialize, secret
+from .store import SCHEMA_VERSION, connect, fingerprint, initialize, secret
+
+
+def input_digest(folder, shift):
+    """Bind local reuse to all four byte streams and the projection rules."""
+    digest = sha256(bytes([shift]))
+    for name in SOURCES:
+        try:
+            with (folder / (name + ".csv")).open("rb") as stream:
+                digest.update(file_digest(stream, "sha256").digest())
+        except OSError:
+            raise InputIssue(
+                f"Check that {name}.csv exists and is readable in --data"
+            ) from None
+    for name in (
+        "clean.py",
+        "measure.py",
+        "load.py",
+        "check.py",
+        "plan.py",
+        "catalog.py",
+        "drugs.json",
+        "units.json",
+        "count.sql",
+        "indexes.sql",
+        "questions.sql",
+    ):
+        digest.update(Path(__file__).with_name(name).read_bytes())
+    return digest.digest()
+
+
+def previous_answer(folder, site, shift):
+    """Only the latest verified local receipt can start the reviewer demo."""
+    digest = input_digest(folder, shift)
+    key = secret()
+    with connect() as db:
+        if not db.execute(
+            "SELECT to_regclass('quorum_private.installation')"
+        ).fetchone()[0]:
+            return None
+        if db.execute("SELECT version FROM quorum_private.installation").fetchone() != (
+            SCHEMA_VERSION,
+        ):
+            return None
+        return db.execute(
+            """
+            SELECT l.original_count, d.reason='released'
+            FROM (SELECT * FROM quorum_private.loads WHERE hospital=%s
+                  ORDER BY batch DESC LIMIT 1) l
+            JOIN quorum_private.sites s USING(hospital)
+            JOIN quorum_private.decisions d ON d.hospital=l.hospital AND d.seq=l.shift_decision
+                AND d.snapshot=s.snapshot_digest AND d.source='load'
+            WHERE l.input_digest=%s AND s.key_tag=%s AND s.count_revision=2
+                AND l.original_count IS NOT NULL
+        """,
+            (site, digest, fingerprint(key, site, b"key-check", "")),
+        ).fetchone()
 
 
 def prepare_groups(db, site):
@@ -181,6 +238,9 @@ def run(folder, site, shift):
     key = secret()
     with connect() as db, TemporaryFile() as expected:
         initialize(db, site, key)
+        local_digest = (
+            None if os.getenv("DATABASE_URL") else input_digest(folder, shift)
+        )
         counts, people, digest, dates = stage(db, folder, site, key, shift, expected)
         report = db.execute("""
             SELECT source,disposition,rule,reason,count(*)
@@ -227,14 +287,18 @@ def run(folder, site, shift):
             "SELECT quorum_private.receipt(%s,%s,%s)",
             (site, saved == digest, Jsonb(checks(db, key))),
         )
+        if local_digest is not None and input_digest(folder, shift) != local_digest:
+            raise InputIssue(
+                "The input changed during loading. Stop editing the CSVs and retry"
+            )
         db.execute(
             """
-            UPDATE quorum_private.loads SET date_check=%s, original_count=%s
+            UPDATE quorum_private.loads SET date_check=%s, original_count=%s, input_digest=%s
             WHERE hospital=%s AND batch=(
                 SELECT max(batch) FROM quorum_private.loads WHERE hospital=%s
             )
         """,
-            (Jsonb(dates), independent, site, site),
+            (Jsonb(dates), independent, local_digest, site, site),
         )
         progress("Indexing verified events and checking both count paths")
         db.execute("SELECT quorum_private.project(%s)", (site,))
