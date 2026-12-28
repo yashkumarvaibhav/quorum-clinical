@@ -1,5 +1,5 @@
 import { localTime } from '../localTime'
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import {
   ArrowRight,
   Check,
@@ -325,6 +325,13 @@ function Units({
   source: () => void
 }) {
   const [confirming, confirm] = useState(false)
+  const approvalNotice = useRef<HTMLDivElement>(null)
+  const wasApproved = useRef(approved)
+  useLayoutEffect(() => {
+    // Move focus in the approval commit, before a subsequent navigation.
+    if (approved && !wasApproved.current) approvalNotice.current?.focus()
+    wasApproved.current = approved
+  }, [approved])
   const batch = receipt
     ? { id: 'Load ' + batchId }
     : samples.find((load) => load.review)!
@@ -496,7 +503,7 @@ function Units({
               ))}
             </>
           ) : approved ? (
-            <div role="status" tabIndex={-1}>
+            <div role="status" tabIndex={-1} ref={approvalNotice}>
               <strong>
                 <ShieldCheck size={18} /> Approved by Data manager
               </strong>
@@ -564,11 +571,6 @@ function Units({
                   return
                 }
                 approve()
-                requestAnimationFrame(() =>
-                  document
-                    .querySelector<HTMLElement>('.op-action [role=status]')
-                    ?.focus(),
-                )
               }}
             >
               {approved ? 'Confirm reversal' : 'Confirm approval'}

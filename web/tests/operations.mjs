@@ -98,6 +98,7 @@ async function run(width) {
   await press(button('Approve correction'))
   await press(button('Confirm approval'))
   await page.getByText('Approved by Data manager').waitFor()
+  assert(await at('.op-action [role=status]').evaluate(el => el === document.activeElement))
   await visit('loads')
   await page.getByText('View approved correction').waitFor()
   await visit('units')
