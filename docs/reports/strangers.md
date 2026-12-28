@@ -106,7 +106,9 @@ The offline catalog replay matched 133/133 diagnoses, 100/100 ingredients, 115/1
 
 The original ACL regression reproduced the missing plan and passed unchanged after the case comparison fix. All 13 web unit tests passed. The production build left the packaged assets unchanged. The local CLI checks passed with date shifting on and off. The reviewer launch check verified readiness and a signed-in count of 12 on invented records. The 50 local HTTPS questions passed in both orders. Ruff, formatting and repository checks passed.
 
-The first local HTTPS burst returned 200 for all 60 page requests in 4.635 seconds. This missed the test’s 1.4-second limit while other suites were running. This test exercises the local fixture, not the live site.
+[CI for the handoff commit](https://github.com/yashkumarvaibhav/quorum-clinical/actions/runs/52296222218) passed all 719 Python tests on Linux, including the strengthened ACL test. Connected browser checks passed on Linux, macOS and Windows. The standalone browser, accessibility and connected browser checks also passed locally. After the complete Linux run passed, two duplicate local pytest groups were stopped. The third finished with 250 passes.
+
+The local HTTPS burst returned 200 for all 60 page requests on each attempt. The first two took 4.635 and 1.548 seconds, exceeding the 1.4-second limit. After the duplicate tests stopped, the same check passed in 1.119 seconds and the rest of the burst suite passed. The 360-pixel mobile page also missed its timing limit on the first local run and passed on retry. CI passed the burst, all three public browser widths, update, rollback and restart checks. Local history survived update, rollback and restart. These tests use isolated fixtures and do not measure the live website.
 
 ## Coverage and limits
 

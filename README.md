@@ -1,12 +1,12 @@
 <div align="center">
 
+**[Open the live site](https://quorum.yashkumarvaibhav.in)** &nbsp;·&nbsp; [Watch the demo](https://drive.google.com/file/d/1GFhHPnbjNbmKbphl09tOcyY3uB2LpNs9/view) &nbsp;·&nbsp; [Run it yourself](#run-it-yourself) &nbsp;·&nbsp; [How it works](#how-it-works) &nbsp;·&nbsp; [What we added](#what-we-added)
+
 # Quorum
 
 ### A count, never a name.
 
 Ask about patient data in plain English. Quorum counts the patients and never shows who they are.
-
-**[Open the live site](https://quorum.yashkumarvaibhav.in)** &nbsp;·&nbsp; [Watch the demo](https://drive.google.com/file/d/1GFhHPnbjNbmKbphl09tOcyY3uB2LpNs9/view) &nbsp;·&nbsp; [Run it yourself](#run-it-yourself) &nbsp;·&nbsp; [How it works](#how-it-works) &nbsp;·&nbsp; [What we added](#what-we-added)
 
 [![Checks](https://github.com/yashkumarvaibhav/quorum-clinical/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/yashkumarvaibhav/quorum-clinical/actions/workflows/ci.yml)
 ![Windows, macOS, Linux](https://img.shields.io/badge/runs_on-Windows_·_macOS_·_Linux-0047ff)
