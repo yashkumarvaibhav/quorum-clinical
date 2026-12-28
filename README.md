@@ -248,6 +248,8 @@ Researchers can use the same docs to run `GET /search?q=insulin`, `POST /questio
 
 ### Change log
 
+<p align="center"><img src="docs/pictures/changes.jpg" width="700" alt="Change log with backups, a restore and an upgrade, newest first, no gaps or edits detected"></p>
+
 Choose **Admin** or **Privacy officer**, then **Change log**. The newest changes appear first, with the time in your time zone. Select **Refresh** to check again. In a private installation, invite another privacy officer and check the log from the first officer’s account. You can see who invited whom, even if an administrator later withdraws access. Researchers and managers cannot read this page or its `GET /changes` API. The demo’s read-only change log shows server operations only. It never lists private accounts or their changes.
 
 Quorum records the first administrator, invitations and acceptance, role and access changes, AI connections and permissions, protein unit corrections and reversals, completed loads, answer-history resets, backups and restores. It distinguishes scheduled backups from manual ones. Operating-system actions identify the operator role, not the person at the keyboard. An upgrade starts the log at that point. It cannot reconstruct earlier changes. The separate **Decision log** explains count refusals.
