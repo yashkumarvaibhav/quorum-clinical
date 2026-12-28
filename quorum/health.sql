@@ -9,3 +9,9 @@ LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
  WHERE s.hospital=quorum_private.site() AND s.snapshot_digest IS NOT NULL
 $$;
 REVOKE ALL ON FUNCTION quorum_api.health() FROM PUBLIC;
+
+CREATE OR REPLACE FUNCTION quorum_api.schema_version() RETURNS integer
+LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+ SELECT version FROM quorum_private.installation
+$$;
+REVOKE ALL ON FUNCTION quorum_api.schema_version() FROM PUBLIC;

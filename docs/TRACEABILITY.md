@@ -66,3 +66,4 @@
 | Bounded manual queue, per-session permissions and per-request decisions | api.py, access.py, accounts.sql, questions.sql | test_burst_keeps_every_actor_and_denies_bad_sessions, scripts/capacity.py | Built |
 | Sign-in throttling without sleeping in a transaction | accounts.py, accounts.sql | test_accounts, test_throttled_address_holds_no_database_lock | Built |
 | Asynchronous model wait and cancellable approval handoff | drafts.py, ai.py, access.py | test_slow_dispatch_releases_worker_and_connection, test_stop_while_connecting, test_deadline_interrupts_slow_service | Built |
+| Health, liveness, database compatibility and safe incident events | health.py, health.sql, api.py, access.py | test_health_version_and_redacted_failures, test_database_unreachable_at_start | Built |

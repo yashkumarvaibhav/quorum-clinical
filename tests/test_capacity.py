@@ -212,3 +212,63 @@ def test_throttled_address_holds_no_database_lock(cluster, tmp_path):
             )["status"]
             == "signed in"
         )
+
+
+def test_health_version_and_redacted_failures(cluster, tmp_path, monkeypatch, capsys):
+    from quorum import api
+    from quorum.store import SCHEMA_VERSION
+
+    site = uuid4()
+    generate(tmp_path, 40)
+    load.load(tmp_path, site)
+    with run(site, True) as port:
+        user = visitor(port)
+        ready = user.call("/health")
+        assert (
+            ready["status"] == "ready"
+            and ready["schema"] == SCHEMA_VERSION
+            and ready["cleanup"]
+        )
+        with connect() as db:
+            db.execute("UPDATE quorum_private.installation SET version=version+1")
+        try:
+            assert user.call("/health", status=503)["schema"] == SCHEMA_VERSION + 1
+            assert "count" not in user.call("/questions", BRIEF, 503)
+        finally:
+            with connect() as db:
+                db.execute("UPDATE quorum_private.installation SET version=version-1")
+
+        def fail(*args):
+            raise RuntimeError("private-canary")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(api, "manual", fail)
+            assert "private-canary" not in str(
+                user.call("/questions?extra=path-canary", BRIEF, 500)
+            )
+        assert user.call("/questions", BRIEF)["count"] == 40
+        assert user.call("/health/live") == {"status": "alive"}
+        log = capsys.readouterr().err
+        assert "unexpected" in log and "database" in log
+        for marker in (
+            "private-canary",
+            "path-canary",
+            "metformin",
+            user.cookie.split("=")[-1],
+            "researcher",
+            str(site),
+        ):
+            assert marker not in log
+
+
+def test_database_unreachable_at_start(monkeypatch, tmp_path):
+    from quorum import api
+
+    monkeypatch.setattr(
+        api, "reader_url", lambda: f"host={tmp_path}/absent dbname=unreachable"
+    )
+    with run(uuid4(), True) as port:
+        browser = Client(port)
+        assert browser.call("/health/live") == {"status": "alive"}
+        assert browser.call("/health", status=503)["database"] == "unavailable"
+        assert "count" not in browser.call("/questions", BRIEF, 503)

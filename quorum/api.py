@@ -29,6 +29,7 @@ from .accounts import Role, authenticated, first_admin, install, session
 from .ai import cleanup, install_ai
 from .catalog import entries, search
 from .drafts import install_drafts
+from .health import incident, install_health
 from .operations import install_manager
 from .plan import Plan, parse_json
 
@@ -185,6 +186,7 @@ def application(site, url, port, demo=False):
     install_manager(app, demo)
     install_ai(app, demo)
     install_drafts(app)
+    install_health(app)
 
     @app.exception_handler(psycopg.errors.InsufficientPrivilege)
     async def denied(request, exc):
@@ -193,6 +195,7 @@ def application(site, url, port, demo=False):
     @app.exception_handler(psycopg.Error)
     @app.exception_handler(OSError)
     async def offline(request, exc):
+        request.state.failure = "database"
         return JSONResponse(UNAVAILABLE, 503)
 
     @app.get("/workspace/{role}")
@@ -262,8 +265,22 @@ def application(site, url, port, demo=False):
             )
         if invalid:
             response = JSONResponse({"status": "invalid request"}, 400)
+        elif not app.state.initialized and request.scope["path"] not in (
+            "/health",
+            "/health/live",
+        ):
+            response = JSONResponse(UNAVAILABLE, 503)
         else:
-            response = await call_next(request)
+            try:
+                response = await call_next(request)
+            except Exception:  # noqa: BLE001 - Do not forward exception text into ASGI logs.
+                request.state.failure = "unexpected"
+                response = JSONResponse(UNAVAILABLE, 500)
+        if response.status_code >= 500:
+            default = "readiness" if request.scope["path"] == "/health" else "capacity"
+            incident(getattr(request.state, "failure", default))
+        elif response.status_code == 429:
+            incident("throttle")
         response.headers.update(
             {
                 "Cache-Control": "no-store",
@@ -340,9 +357,13 @@ def application(site, url, port, demo=False):
                     {"detail": "This draft is no longer available."}, 409
                 )
             if result.get("status") == "unavailable":
+                request.state.failure = "unverified"
                 return JSONResponse(UNAVAILABLE, 503)
             return result
-        except (psycopg.Error, OSError, ValueError):
+        except TimeoutError:
+            return JSONResponse(UNAVAILABLE, 503, headers={"Retry-After": "1"})
+        except ValueError:
+            request.state.failure = "unverified"
             return JSONResponse(UNAVAILABLE, 503)
         finally:
             app.state.counts -= 1
@@ -381,17 +402,23 @@ class Server:
         if demo and os.getenv("DATABASE_URL"):
             raise ValueError("local demo only")
         connection = (url, site, "demo" if demo else "reader")
+        initialized = False
         try:
-            cleanup(connection)
-        except psycopg.errors.UndefinedFunction:
-            if os.getenv("DATABASE_URL") or os.getenv("QUORUM_API_DATABASE_URL"):
-                raise
-            # A previously loaded, embedded hospital may predate AI policies.
-            provision(site)
-            cleanup(connection)
+            try:
+                cleanup(connection)
+            except psycopg.errors.UndefinedFunction:
+                if os.getenv("DATABASE_URL") or os.getenv("QUORUM_API_DATABASE_URL"):
+                    raise
+                provision(site)
+                cleanup(connection)
+            initialized = True
+        except (psycopg.Error, OSError):
+            # Serve probes only until the initial retention pass succeeds.
+            incident("database")
         self.socket = socket.create_server(("127.0.0.1", port))
         self.server_port = self.socket.getsockname()[1]
         self.app = application(site, url, self.server_port, demo)
+        self.app.state.initialized = initialized
         self.server = uvicorn.Server(
             uvicorn.Config(
                 self.app,
@@ -411,11 +438,12 @@ class Server:
         done = Event()
 
         def sweep():
-            while not done.wait(60):
+            while not done.wait(60 if self.app.state.initialized else 3):
                 try:
                     cleanup(self.app.state.connection)
+                    self.app.state.initialized = True
                 except (psycopg.Error, OSError):
-                    pass  # stale last-success time remains visible
+                    incident("cleanup")
 
         task = Thread(target=sweep, daemon=True)
         task.start()

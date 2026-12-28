@@ -16,6 +16,7 @@ from starlette.concurrency import run_in_threadpool
 from . import planner
 from .access import handoff, reader
 from .accounts import Body, authenticated, session
+from .health import incident
 from .plan import parse_json, require
 from .screening import screen
 
@@ -275,4 +276,7 @@ class Dispatch:
             outcome = "cancelled"
             raise
         finally:
+            self.request.app.state.ai_result = outcome
+            if outcome in {"service error", "delivery uncertain"}:
+                incident("ai")
             await run_in_threadpool(call, self.request, "ai_outcome", n, outcome)

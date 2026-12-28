@@ -7,11 +7,12 @@ import psycopg
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
-from .store import connect, home, migrate
+from .store import SCHEMA_VERSION, connect, home, migrate
 
 COMMON = (
     "identity(bytea,text)",
     "health()",
+    "schema_version()",
     "logout(bytea)",
     "members(bytea)",
     "loads(bytea)",
@@ -43,7 +44,12 @@ GRANTS = {
         "change_role(bytea,text,text)",
         "review(bytea,bigint,integer,boolean)",
     ),
-    "auth": ("attempt(text)", "complete(text,bytea,bytea)", "accept(bytea,bytea)"),
+    "auth": (
+        "attempt(text)",
+        "complete(text,bytea,bytea)",
+        "accept(bytea,bytea)",
+        "schema_version()",
+    ),
     "demo": COMMON + ("demo(text,bytea)",),
 }
 
@@ -160,17 +166,28 @@ async def handoff(url, site, mode):
         cursor = await db.execute(SAFE_ROLE, role_check(site, mode))
         if not await cursor.fetchone():
             raise PermissionError("unsafe database role")
+        version = await db.execute("SELECT quorum_api.schema_version()")
+        if await version.fetchone() != (SCHEMA_VERSION,):
+            raise PermissionError("schema mismatch")
         yield db
 
 
 @contextmanager
-def reader(url, site, mode="reader"):
+def reader(url, site, mode="reader", *, probe=False):
     if mode == "auth":
         url = os.getenv("QUORUM_AUTH_DATABASE_URL") or url
-    with psycopg.connect(url, user=login(site, mode), connect_timeout=5) as db:
+    with psycopg.connect(
+        url, user=login(site, mode), connect_timeout=2 if probe else 4
+    ) as db:
         db.execute(SETUP)
+        if probe:
+            db.execute("SET LOCAL statement_timeout='1s'")
         if not db.execute(SAFE_ROLE, role_check(site, mode)).fetchone():
             raise PermissionError("unsafe database role")
+        if not probe and db.execute(
+            "SELECT quorum_api.schema_version()"
+        ).fetchone() != (SCHEMA_VERSION,):
+            raise PermissionError("schema mismatch")
         yield db
 
 
