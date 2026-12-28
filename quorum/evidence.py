@@ -346,6 +346,51 @@ def check_limit(
     event.value = str(converted)
 
 
+def check_band(event, question, spans, claims, used, hints):
+    """Bind both quoted values, comparison signs and unit to one interval."""
+    source = question.lower()
+    values = list(quantities(source, spans))
+    matches = [
+        (a, b)
+        for (_, a), (_, b) in itertools.pairwise(values)
+        if re.search(r"\bbetween\s+$", source[: a.start()])
+        and re.fullmatch(r"\s*(?:[^\s]+\s+)?and\s+", source[a.end() : b.start()])
+    ]
+    if len(matches) != 1:
+        raise ValueError("quote one range")
+    lower, upper = matches[0]
+    strict = re.search(r"\bstrictly between\s+$", source[: lower.start()])
+    if re.search(
+        r"\bor (?:above|below|higher|lower|more|less)\b|\b(?:excluding|exclusive|except|outside|not between)\b",
+        source,
+    ):
+        raise ValueError("unsupported range qualification")
+    if (event.op, event.upper_op) != ((">", "<") if strict else (">=", "<=")):
+        raise ValueError("check both range comparisons")
+    units = set()
+    for m, raw, claim in zip(
+        (lower, upper), (event.value, event.upper_value), claims, strict=True
+    ):
+        if not m[0][0].isdigit() or Decimal(raw) != Decimal(m[0]):
+            raise ValueError("range endpoints disagree")
+        unit = read_unit(question[m.end() :].split("\n", 1)[0])
+        if claim and unit != claim:
+            raise ValueError("range unit disagrees")
+        if unit:
+            units.add(unit)
+        used.append(m.start())
+    if len(units) > 1 or (not units and event.term in ("8302-2", "29463-7", "8310-5")):
+        raise ValueError("specify one common measurement unit")
+    if units:
+        unit = units.pop()
+        event.value = str(canonical(event.term, Decimal(event.value), unit))
+        event.upper_value = str(canonical(event.term, Decimal(event.upper_value), unit))
+    endpoints = "excluding" if strict else "including"
+    hints.append(
+        f"One reading from {event.value} to {event.upper_value} {event.unit}, {endpoints} both endpoints."
+    )
+
+
 def logic(text):
     """Protect clinical names like migraine without aura from logical operators."""
     return MENTION.sub(lambda m: " " * len(m[0]), text)
@@ -375,7 +420,13 @@ def check_event(
                 relevant.append(part)
         text = " ".join(relevant)
     nums = list(numbers(text))
-    if event.op:
+    if event.upper_op:
+        if "between" not in text:
+            raise ValueError("quote the range")
+        nums.remove(Decimal(event.value))
+        nums.remove(Decimal(event.upper_value))
+        check_band(event, question, spans, claimed_unit, used, hints)
+    elif event.op:
         original = Decimal(event.value)
         check_limit(
             event,
@@ -412,6 +463,21 @@ def check_event(
             ) and event.within_days in window(m[0]):
                 used.append(m.start())
                 break
+    if event.distinct_days:
+        days = re.search(
+            r"\b(\d+|[a-z]+) (?:distinct|different|separate) (?:days|dates)\b", text
+        )
+        if not days:
+            raise ValueError("quote the number of separate days")
+        minimum = int(days[1]) if days[1].isdigit() else SMALL.get(days[1], 0)
+        if re.search(r"(?:more than|over|>)\s*$", text[: days.start()]):
+            minimum += 1
+        if minimum != event.min_count or re.search(
+            r"\b(?:at most|less than|fewer than|exactly|only)\b", source
+        ):
+            raise ValueError("unsupported day count")
+    if event.first and not re.search(r"\b(?:first|earliest)\b", text):
+        raise ValueError("quote the first reading")
     if proposal:
         return
     for enabled, cue, name in (
@@ -522,6 +588,8 @@ class Checked:
                 text, spans = quotes(question, matches[0][0])
         e[kind] = row["term"]
         claimed_unit = e.pop("source_unit", None)
+        if "upper_op" in e:
+            claimed_unit = (claimed_unit, e.pop("upper_unit", None))
         if "interval" in e:
             interval = e.pop("interval")
             if (
@@ -793,6 +861,10 @@ def check_numbers(text, p, result):
             if n == 1 and (
                 re.search(r"\b(?:quick|this|that) $", text[: m.start()])
                 or (
+                    any(e.get("upper_op") for e in p.get("all", []))
+                    and MENTION.match(text, m.end() + 1)
+                )
+                or (
                     re.search(r"\bat least $", text[: m.start()])
                     and MENTION.match(text, m.end() + 1)
                 )
@@ -972,6 +1044,9 @@ def relationships(text, plan, events, labels, matches):
             if (
                 named
                 and NAMES[named[0]] != labels[0]["term"]
+                and not any(
+                    e.get("first") and e.get("lab") == NAMES[named[0]] for e in events
+                )
                 and not re.search(
                     r"[,?]|\b(?:and|or|who|had|with|when|at|before|after)\b",
                     masked[first.end() : named.start()],
@@ -997,6 +1072,7 @@ def relationships(text, plan, events, labels, matches):
             if (
                 first
                 and len(matches) == 2
+                and not rel[0].get("first")
                 and first.start() < matches[0].start()
                 and re.search(
                     r"\b(?:before|after)\b", text[matches[0].end() : matches[1].start()]

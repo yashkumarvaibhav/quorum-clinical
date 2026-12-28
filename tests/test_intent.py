@@ -221,3 +221,84 @@ def test_units_do_not_hide_private_markers():
     assert screen("Count people with glucose above 7 mmol/L")
     assert not screen("Count people with glucose above 7 mmol/L named Example")
     assert not screen("Count people with asthma including zorven quillby")
+
+
+def select_plan(question, event, anchor=None):
+    plan = {"all": [dict(event, words=question)]}
+    if anchor:
+        plan["anchor"] = dict(drug=anchor, words="first " + anchor)
+    data = {"question": question, "steps": []}
+    state = planner.interpret(
+        data, json.dumps({"action": "plan", "topic": None, "intent": intent(plan)})
+    )
+    assert "pending_confirmation" not in data
+    return data.get("plan") if state == "ready" else None
+
+
+@pytest.mark.parametrize(
+    "term,drug,op,word,value,code",
+    [
+        ("systolic", "lisinopril", "<", "under", "130", "8480-6"),
+        ("HbA1c", "metformin", ">", "above", "6", "4548-4"),
+    ],
+)
+def test_first_lab_selection(term, drug, op, word, value, code):
+    q = f"first {term} after the first {drug} {word} {value}"
+    assert screen(q)
+    event = dict(lab=term, op=op, value=value, first=True, when="after")
+    plan = select_plan(q, event, drug)
+    assert plan["anchor"] == {"drug": drug}
+    assert plan["all"] == [
+        dict(event, lab=code, unit="%" if term == "HbA1c" else "mm[Hg]")
+    ]
+    for change in [
+        {"first": False},
+        {"when": "before"},
+        {"first": False, "latest": True},
+        {"op": op + "="},
+        {"value": "99"},
+    ]:
+        assert not select_plan(q, event | change, drug)
+    assert not select_plan(
+        q.replace("first", "second", 1), dict(event, first=False), drug
+    )
+
+
+def test_bound_evidence():
+    q = "one HbA1c between 6 and 6.5"
+    assert screen(q)
+    event = dict(lab="HbA1c", op=">=", value="6", upper_op="<=", upper_value="6.5")
+    assert select_plan(q, event)["all"] == [dict(event, lab="4548-4", unit="%")]
+    for change in [
+        {"upper_value": "6.6"},
+        {"op": ">"},
+        {"upper_op": "<"},
+        {"upper_unit": "%"},
+    ]:
+        assert not select_plan(q, event | change)
+    for suffix in (" or higher", " or below", " mg/dL", " but only one result"):
+        assert not select_plan(q + suffix, event)
+    strict = q.replace("between", "strictly between")
+    assert not select_plan(strict, event)
+    assert select_plan(strict, dict(event, op=">", upper_op="<"))
+    assert not select_plan(
+        "Count patients whose first two HbA1c results were above 6",
+        dict(lab="HbA1c", op=">", value=6, min_count=2),
+    )
+    assert (
+        select_plan(
+            "height between 5 and 6 feet",
+            dict(event, lab="height", value=5, upper_value=6, upper_unit="feet"),
+        )["all"][0]["upper_value"]
+        == "182.88"
+    )
+
+
+def test_separate_day_evidence():
+    event = dict(drug="insulin", min_count=2, distinct_days=True)
+    q = "Count patients with insulin on two distinct days"
+    assert screen(q)
+    assert select_plan(q, event) == {"all": [event]}
+    assert not select_plan(q, dict(event, distinct_days=False))
+    assert not select_plan(q.replace("two", "more than two"), event)
+    assert not select_plan(q.replace("two", "at most two"), event)

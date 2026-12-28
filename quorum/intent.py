@@ -27,6 +27,9 @@ class Criterion(Closed):
     words: list[str]
     comparison: Quantity | None
     minimum_records: int | None
+    first: bool = False
+    distinct_days: bool = False
+    upper: Quantity | None = None
     latest: bool
     exclude: bool
     when: Literal["before", "after", "same", "on_or_before", "on_or_after"] | None
@@ -37,6 +40,16 @@ class Criterion(Closed):
         if self.comparison:
             q = self.comparison
             out.update(op=q.op, value=q.number, source_unit=q.unit)
+        if self.upper:
+            out.update(
+                upper_op=self.upper.op,
+                upper_value=self.upper.number,
+                upper_unit=self.upper.unit,
+            )
+        if self.first:
+            out["first"] = True
+        if self.distinct_days:
+            out["distinct_days"] = True
         if self.minimum_records is not None:
             out["min_count"] = self.minimum_records
         if self.window:
@@ -94,3 +107,11 @@ class Interpretation(Closed):
 
 
 SCHEMA = Interpretation.model_json_schema()
+
+
+# Old saved interpretations omit these fields. Strict provider output must
+# still spell out every property, including false and null.
+criterion = SCHEMA["$defs"]["Criterion"]
+criterion["required"] = list(criterion["properties"])
+for prop in criterion["properties"].values():
+    prop.pop("default", None)

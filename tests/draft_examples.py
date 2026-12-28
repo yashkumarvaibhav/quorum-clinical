@@ -103,6 +103,15 @@ def intent(plan):
                     if e.get("op")
                     else None,
                     "minimum_records": e.get("min_count"),
+                    "first": e.get("first", False),
+                    "distinct_days": e.get("distinct_days", False),
+                    "upper": {
+                        "op": e["upper_op"],
+                        "number": str(e["upper_value"]),
+                        "unit": e.get("upper_unit"),
+                    }
+                    if "upper_op" in e
+                    else None,
                     "latest": e.get("latest", False),
                     "exclude": e.get("exclude", False),
                     "when": e.get("when"),
