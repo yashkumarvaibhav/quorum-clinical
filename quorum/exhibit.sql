@@ -9,6 +9,8 @@ CREATE TABLE IF NOT EXISTS quorum_private.visitors (
     browser bytea NOT NULL
 );
 ALTER TABLE quorum_private.visitors ADD COLUMN IF NOT EXISTS network bytea;
+ALTER TABLE quorum_private.visitors ADD COLUMN IF NOT EXISTS joined timestamptz NOT NULL DEFAULT now();
+CREATE INDEX IF NOT EXISTS expire_network ON quorum_private.visitors(joined) WHERE network IS NOT NULL;
 CREATE INDEX IF NOT EXISTS network_quota ON quorum_private.visitors(network);
 CREATE INDEX IF NOT EXISTS visitor_quota ON quorum_private.visitors(browser);
 REVOKE ALL ON quorum_private.cells,quorum_private.visitors FROM PUBLIC;
@@ -37,7 +39,7 @@ BEGIN
     IF chosen='researcher' THEN
         INSERT INTO quorum_private.accounts(hospital,email,role,demo)
             VALUES(h,'Visitor '||gen_random_uuid(),chosen,true) RETURNING id INTO person;
-        INSERT INTO quorum_private.visitors VALUES(person,allowance,peer);
+        INSERT INTO quorum_private.visitors(person,browser,network) VALUES(person,allowance,peer);
     ELSE
         SELECT id INTO STRICT person FROM quorum_private.accounts
             WHERE hospital=h AND demo AND role=chosen AND NOT blocked FOR SHARE;

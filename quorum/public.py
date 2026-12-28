@@ -79,7 +79,7 @@ def protect_public(app, host):
     script = page.split("<script>")[1].split("</script>")[0]
     policy_hash = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
 
-    @app.get("/")
+    @app.api_route("/", methods=["GET", "HEAD"])
     async def home():
         return HTMLResponse(
             page,
@@ -110,12 +110,18 @@ def protect_public(app, host):
             and headers.get("sec-fetch-site", "same-origin") != "same-origin"
             or not post
             and (
-                request.method != "GET"
+                (
+                    request.method != "GET"
+                    and not (path == "/" and request.method == "HEAD")
+                )
                 or "transfer-encoding" in headers
                 or headers.get("content-length", "0") != "0"
             )
         ):
             return JSONResponse({"detail": "Request refused."}, 403)
+        # The Unix hop is cleartext. Keep framework-generated redirects on
+        # HTTPS, including a slash correction that preserves a POST body.
+        request.scope["scheme"] = "https"
         if (
             path == "/"
             or path.startswith("/assets/")

@@ -27,6 +27,7 @@ https://DOMAIN {
     }
     @assets path /assets/* /app /
     encode @assets gzip
+    header Strict-Transport-Security "max-age=86400"
     header X-Quorum-Release SLOT
     @internal path /health /health/*
     respond @internal 404

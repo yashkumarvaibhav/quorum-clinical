@@ -46,6 +46,11 @@ BEGIN
  UPDATE quorum_private.drafts SET data='{}',used=true,pending=false,revision=revision+1
  WHERE hospital=h AND expires<=at_time AND NOT used;
  UPDATE quorum_private.ai_activity SET body=NULL WHERE hospital=h AND expires<=at_time AND body IS NOT NULL;
+ IF session_user::text LIKE 'quorum_demo_public_%' THEN
+   -- Cover the entire UTC charging day, including sessions spanning midnight.
+   UPDATE quorum_private.visitors SET network=NULL
+   WHERE network IS NOT NULL AND joined < at_time - interval '48 hours';
+ END IF;
  UPDATE quorum_private.ai_policy SET cleaned=at_time WHERE hospital=h;
 END $$;
 

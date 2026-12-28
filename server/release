@@ -100,6 +100,30 @@ if $local_test; then
 fi
 touch "$state/traffic.lock"
 chmod 644 "$state/traffic.lock"
+started=false
+# A failed port bind can leave a created proxy behind. Only remove the
+# container identified by this invocation, never an unrelated port owner.
+proxy_id="$state/proxy-$slot.cid"
+switched=false
+rollback() {
+    trap - EXIT INT TERM
+    echo 'Release failed. Keeping the previous installation.' >&2
+    if $switched; then
+        docker exec "$proxy" caddy reload --config /etc/quorum/Caddyfile --adapter caddyfile || {
+            docker restart "$proxy" >/dev/null || {
+                echo 'Automatic proxy recovery failed. Check both containers.' >&2; exit 1;
+            }
+        }
+    fi
+    if [[ -z $old && -L $current && $(readlink "$current") = "$slot" ]]; then rm "$current"; fi
+    if [[ -s $proxy_id ]]; then docker rm -f "$(cat "$proxy_id")" >/dev/null; fi
+    if $started; then docker rm -f "$app" >/dev/null; fi
+    # This staging directory was created exclusively for this attempt.
+    helper 'cd /work; rm -rf "releases/$1" "sockets/$1"'
+    exit 1
+}
+trap rollback EXIT
+trap 'exit 1' INT TERM
 if [[ -n $old ]]; then
     # Drain writes and model reservations. An exit or rollback releases the lock.
     exec 8<"$state/traffic.lock"
@@ -109,24 +133,6 @@ if [[ -n $old ]]; then
     docker exec "$prefix-$old" python -m quorum.public backup
     helper 'cd /work; mv "releases/$2/next" "releases/$1/home"'
 fi
-started=false
-proxy_started=false
-switched=false
-rollback() {
-    trap - EXIT INT TERM
-    echo 'Release failed. Keeping the previous installation.' >&2
-    if $switched; then
-        docker exec "$proxy" caddy reload --config /etc/quorum/Caddyfile --adapter caddyfile || {
-            echo 'Automatic proxy recovery failed. Check both containers.' >&2; exit 1;
-        }
-    fi
-    if [[ -z $old && -L $current && $(readlink "$current") = "$slot" ]]; then rm "$current"; fi
-    if $proxy_started; then docker rm -f "$proxy" >/dev/null; fi
-    if $started; then docker rm -f "$app" >/dev/null; fi
-    exit 1
-}
-trap rollback EXIT
-trap 'exit 1' INT TERM
 common=(--restart unless-stopped --read-only --security-opt no-new-privileges --cap-drop ALL
         --log-opt max-size=5m --log-opt max-file=2 --pids-limit 160 --user 10001:10001)
 docker run -d --name "$app" "${common[@]}" --network "$network" --memory=640m --memory-swap=640m \
@@ -152,12 +158,11 @@ if [[ -n $old ]]; then
 else
     # The proxy always starts from the committed pointer after a reboot.
     ln -s "$slot" "$current"
-    docker run -d --name "$proxy" "${common[@]}" --cap-add NET_BIND_SERVICE --memory=128m --memory-swap=128m \
+    docker run -d --cidfile "$proxy_id" --name "$proxy" "${common[@]}" --cap-add NET_BIND_SERVICE --memory=128m --memory-swap=128m \
         -p "$mapping" -p "$http" --tmpfs /config:rw,uid=10001,gid=10001,size=8m \
         --tmpfs /tmp:rw,mode=1777,size=8m -v "$state/certificates:/data" \
         -v "$state/sockets:/sockets:ro" -v "$state/config:/etc/quorum:ro" \
         "$caddy" caddy run --config /etc/quorum/Caddyfile --adapter caddyfile >/dev/null
-    proxy_started=true
 fi
 echo 'Checking HTTP redirect, HTTPS and release identity'
 tls=()
@@ -185,6 +190,15 @@ if [[ -n $old ]]; then
 fi
 trap - EXIT INT TERM
 if [[ -n $old ]]; then
-    docker stop -t 30 "$prefix-$old" >/dev/null || echo 'Check previous container.'
+    # The verified copy is authoritative. Retired databases must not keep
+    # expiring prompts indefinitely. Only discard our own stopped release.
+    if docker stop -t 30 "$prefix-$old" >/dev/null; then
+        flock -u 8
+        docker rm "$prefix-$old" >/dev/null &&
+            helper 'cd /work; test -n "$2"; rm -rf "releases/$2" "sockets/$2"' ||
+            echo 'Check retired private release storage.' >&2
+    else
+        echo 'Check previous container.' >&2
+    fi
 fi
 echo "Ready at https://$host ($slot)"

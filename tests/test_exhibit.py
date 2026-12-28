@@ -340,3 +340,76 @@ def test_network_quota_survives_cookie_deletion(exhibition, monkeypatch):
             assert (await start())["state"] == "thinking"
 
     asyncio.run(run())
+
+
+def test_redirects_never_downgrade(exhibition):
+    app = application(SITE, exhibition, 0, True, public_host="tour.test")
+
+    async def run():
+        async with client(app) as c:
+            assert (await c.head("/")).status_code == 200
+            # Simulate the Unix socket hop without trusting arbitrary proxy headers.
+            for path in ("app", "demo", "drafts", "questions"):
+                method = "GET" if path == "app" else "POST"
+                response = await c.request(
+                    method,
+                    "http://tour.test/" + path + "/",
+                    json={} if method == "POST" else None,
+                )
+                assert response.status_code == 307
+                assert response.headers["location"] == "https://tour.test/" + path
+
+    asyncio.run(run())
+
+
+def test_public_network_expiry_and_followups(exhibition):
+    peer = secrets.token_bytes(32)
+    ticket = secrets.token_bytes(32)
+    with reader(exhibition, SITE, "public") as db:
+        db.execute(
+            "SELECT quorum_api.visit('researcher',%s,%s,%s)", (ticket, ticket, peer)
+        )
+        v = int(
+            db.execute(
+                "SELECT quorum_api.ai_status(%s)->>'version'", (ticket,)
+            ).fetchone()[0]
+        )
+        drafts = [
+            db.execute(
+                "SELECT quorum_api.new_draft(%s,'Count patients with asthma',%s)",
+                (ticket, v),
+            ).fetchone()[0]
+            for _ in range(2)
+        ]
+    with connect() as db:
+        db.execute(
+            "INSERT INTO quorum_private.ai_spend(draft,revision,micros) SELECT %s,i,500 FROM generate_series(1,60) i",
+            (drafts[0],),
+        )
+    try:
+        with reader(exhibition, SITE, "public") as db:
+            assert db.execute(
+                "SELECT quorum_api.allowance(%s)", (ticket,)
+            ).fetchone() == ("network_limit",)
+            assert db.execute(
+                "SELECT quorum_api.claim_draft(%s,%s,0,NULL)", (ticket, drafts[1])
+            ).fetchone() == (None,)
+            assert db.execute(
+                "SELECT quorum_api.draft(%s,%s)->'data'->>'reason'", (ticket, drafts[1])
+            ).fetchone() == ("network_limit",)
+        with connect() as db:
+            db.execute(
+                "UPDATE quorum_private.visitors SET joined=now()-interval '49 hours' WHERE network=%s",
+                (peer,),
+            )
+        with reader(exhibition, SITE, "public") as db:
+            db.execute("SELECT quorum_api.ai_clean()")
+        with connect() as db:
+            assert db.execute(
+                "SELECT count(*) FROM quorum_private.visitors WHERE network=%s", (peer,)
+            ).fetchone() == (0,)
+    finally:
+        with connect() as db:
+            db.execute(
+                "DELETE FROM quorum_private.ai_spend WHERE draft=%s", (drafts[0],)
+            )
