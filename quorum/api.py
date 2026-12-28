@@ -163,7 +163,9 @@ def application(
     )
     app.add_middleware(PublicCompression, compresslevel=6, minimum_size=256)
     app.router.route_class = ExactRoute
-    slots = asyncio.Semaphore(8)
+    # Both independent SQL paths are CPU-bound. On the two-core public
+    # host, queue on the event loop instead of contending in PostgreSQL.
+    slots = asyncio.Semaphore(2 if public else 8)
     app.state.counts = 0
     waiting = {}
 

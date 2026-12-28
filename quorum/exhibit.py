@@ -234,6 +234,10 @@ def backup():
             check=True,
             timeout=120,
         )
+    # pg_basebackup skips Unix sockets but can copy their PID locks.
+    # Only this unstarted copy is safe to clean. The source stays live.
+    for lock in (destination / "pg").glob(".s.PGSQL.*.lock"):
+        lock.unlink()
     for name in ("identity.key", "public.version"):
         shutil.copy2(source / name, destination / name)
 

@@ -351,6 +351,9 @@ def test_compact_occurrences_match_detailed_events(group):
         {"all": [dict(INS, min_count=2)]},
         {"anchor": MET, "all": [dict(GLU, when="after")]},
         {"all": [dict(GLU, upper_op="<=", upper_value="120")]},
+        {"all": [{"lab": "2339-0", "min_count": 2, "distinct_days": True}]},
+        {"anchor": MET, "all": [dict(GLU, when="after", first=True)]},
+        {"anchor": MET, "all": [dict(GLU, when="after", latest=True, within_days=90)]},
         *[
             {"all": [dict(GLU, value="150", op=op)]}
             for op in (">", ">=", "<", "<=", "=")

@@ -1,12 +1,9 @@
--- Primary path: relational division on the indexed event projection.
-CREATE OR REPLACE FUNCTION quorum_private.cohort(site uuid,p jsonb)
-RETURNS uuid[] LANGUAGE plpgsql STABLE SET jit=off SET plan_cache_mode=force_custom_plan AS $$
-DECLARE compact boolean := (SELECT h.compact FROM quorum_private.sites h WHERE hospital=site);
-BEGIN
-RETURN (WITH rules AS MATERIALIZED (
-    SELECT i, CASE WHEN compact AND i>1 AND e->>'when'='any' AND e->>'kind'='drug'
+-- Match a selector to the narrowest lossless event index.
+CREATE OR REPLACE FUNCTION quorum_private.event_kind(e jsonb,anchor boolean,compact boolean)
+RETURNS text LANGUAGE sql IMMUTABLE AS $$
+    SELECT CASE WHEN compact AND NOT anchor AND e->>'when'='any' AND e->>'kind'='drug'
                     AND (e->>'min_count')::int=1 THEN 'ever_drug'
-              WHEN i>1 AND e->>'when'='any' AND e->>'op' IS NOT NULL
+              WHEN NOT anchor AND e->>'when'='any' AND e->>'op' IS NOT NULL
                 AND e->>'term' NOT IN ('2885-2','10834-0')
              THEN CASE WHEN (e->>'first')::boolean THEN 'first_lab'
                        WHEN (e->>'latest')::boolean THEN 'last_lab'
@@ -15,7 +12,34 @@ RETURN (WITH rules AS MATERIALIZED (
                        WHEN compact AND (e->>'min_count')::int=1 AND e->>'upper_op' IS NULL
                           AND e->>'op' IN ('<','<=') THEN 'low_lab'
                        ELSE e->>'kind' END
-             ELSE e->>'kind' END kind, ARRAY(SELECT jsonb_array_elements_text(e->'terms')) terms,
+             ELSE e->>'kind' END
+$$;
+
+-- Primary path: relational division on the indexed event projection.
+CREATE OR REPLACE FUNCTION quorum_private.cohort(site uuid,p jsonb)
+RETURNS uuid[] LANGUAGE plpgsql STABLE SET jit=off SET plan_cache_mode=force_custom_plan AS $$
+DECLARE compact boolean := (SELECT h.compact FROM quorum_private.sites h WHERE hospital=site);
+    single jsonb := p->'all'->0;
+BEGIN
+-- Positive single selectors without a demographic filter need no vote table.
+-- Projection rows are already linked to a patient in this hospital.
+IF p->>'anchor' IS NULL AND p->>'sex' IS NULL AND jsonb_array_length(p->'all')=1
+  AND jsonb_array_length(p->'any')=0 AND NOT (single->>'exclude')::boolean
+  AND NOT (single->>'first')::boolean AND NOT (single->>'latest')::boolean
+  AND (single->>'min_count')::int=1 AND single->>'upper_op' IS NULL THEN
+    RETURN ARRAY(SELECT DISTINCT r.patient FROM quorum_private.events r
+        WHERE r.hospital=site AND r.kind=quorum_private.event_kind(single,false,compact)
+          AND r.term=ANY(ARRAY(SELECT jsonb_array_elements_text(single->'terms')))
+          AND (single->>'op' IS NULL OR (r.unit=single->>'unit' AND CASE single->>'op'
+            WHEN '>' THEN r.measurement>(single->>'value')::numeric
+            WHEN '>=' THEN r.measurement>=(single->>'value')::numeric
+            WHEN '=' THEN r.measurement=(single->>'value')::numeric
+            WHEN '<' THEN r.measurement<(single->>'value')::numeric
+            WHEN '<=' THEN r.measurement<=(single->>'value')::numeric END))
+        ORDER BY r.patient);
+END IF;
+RETURN (WITH rules AS MATERIALIZED (
+    SELECT i, quorum_private.event_kind(e,i=1,compact) kind, ARRAY(SELECT jsonb_array_elements_text(e->'terms')) terms,
         e->>'when' timing, (e->>'within_days')::int span, (e->>'min_count')::int minimum,
         (e->>'exclude')::boolean negative, (e->>'latest')::boolean latest,
         (e->>'first')::boolean earliest, (e->>'distinct_days')::boolean separate,
@@ -151,6 +175,7 @@ DECLARE
     threshold numeric;
     upper_bound numeric;
     upper_inclusive boolean;
+    boundary boolean;
 BEGIN
     IF a='null'::jsonb THEN
         SELECT array_agg(patient) INTO ids FROM quorum_private.records
@@ -199,9 +224,10 @@ BEGIN
             remaining := ARRAY(SELECT unnest(allowed) EXCEPT SELECT unnest(alternatives));
         END IF;
         EXIT WHEN cardinality(remaining)=0;
-        fast := e->>'kind'='lab' AND e->>'op' IS NOT NULL AND e->>'when'='any'
+        boundary := e->>'kind'='lab' AND e->>'op' IS NOT NULL
           AND ((e->>'latest')::boolean OR (e->>'first')::boolean)
           AND e->>'term' NOT IN ('2885-2','10834-0');
+        fast := boundary AND e->>'when'='any';
         -- A single untimed match does not require an anchor join or
         -- a materialized history. Read the source independently and
         -- apply both ends of a range to the same record. Reviewed
@@ -209,25 +235,53 @@ BEGIN
         IF e->>'when'='any' AND (e->>'min_count')::int=1
           AND NOT (e->>'latest')::boolean AND NOT (e->>'first')::boolean
           AND e->>'kind'='drug' THEN
-            SELECT ARRAY(SELECT DISTINCT person FROM quorum_private.history(site,e)) INTO matches;
-        ELSIF e->>'when'='any' AND (e->>'min_count')::int=1
+            IF (SELECT compact FROM quorum_private.sites WHERE hospital=site) THEN
+                SELECT ARRAY(SELECT DISTINCT patient FROM quorum_private.records
+                  WHERE hospital=site AND source='medications' AND disposition='kept'
+                    AND ingredients=ANY(ARRAY(SELECT ingredients FROM quorum_private.formulations
+                        WHERE hospital=site AND string_to_array(ingredients,'+') &&
+                            ARRAY(SELECT jsonb_array_elements_text(e->'terms'))))) INTO matches;
+            ELSE
+                SELECT ARRAY(SELECT DISTINCT person FROM quorum_private.history(site,e)) INTO matches;
+            END IF;
+        ELSIF e->>'kind'='lab' AND signs IS NULL AND e->>'when'='any'
+          AND NOT (e->>'latest')::boolean AND NOT (e->>'first')::boolean THEN
+            SELECT ARRAY(SELECT patient FROM quorum_private.records
+              WHERE hospital=site AND source='observations' AND code=e->>'term'
+                AND patient IS NOT NULL AND day IS NOT NULL AND rule NOT IN ('chronology','protein_chronology')
+              GROUP BY patient HAVING
+                CASE WHEN (e->>'distinct_days')::boolean THEN count(DISTINCT day)
+                     ELSE count(*) END >=(e->>'min_count')::int) INTO matches;
+        ELSIF (e->>'min_count')::int=1
           AND NOT (e->>'latest')::boolean AND NOT (e->>'first')::boolean
           AND e->>'kind'='lab' AND signs IS NOT NULL
           AND e->>'term' NOT IN ('2885-2','10834-0') THEN
             threshold := (e->>'value')::numeric;
             upper_bound := (e->>'upper_value')::numeric;
             upper_inclusive := e->>'upper_op'='<=';
+            -- Join only records for people with a valid anchor. A lifetime
+            -- request has no day test and does not require that join.
             SELECT ARRAY(SELECT DISTINCT patient FROM quorum_private.records
+              LEFT JOIN unnest(ids,days) AS a(id,start_day) ON e->>'when'<>'any' AND patient=id
               WHERE hospital=site AND source='observations' AND disposition='kept'
+                AND (e->>'when'='any' OR day-start_day BETWEEN low_ AND high_)
                 AND code=e->>'term' AND unit=e->>'unit' AND measurement IS NOT NULL
-                AND sign(measurement-threshold)::int=ANY(signs)
+                AND CASE e->>'op' WHEN '>' THEN threshold<measurement WHEN '>=' THEN threshold<=measurement
+                    WHEN '<' THEN threshold>measurement WHEN '<=' THEN threshold>=measurement
+                    WHEN '=' THEN threshold=measurement END
                 AND (upper_bound IS NULL OR measurement<upper_bound
                     OR (upper_inclusive AND measurement=upper_bound))) INTO matches;
         ELSE
         WITH readings AS (
             SELECT person,reading,d FROM quorum_private.history(site,e)
             JOIN unnest(ids,days) AS anchors(id,anchor_date) ON person=id
-            WHERE NOT fast AND (e->>'when'='any' OR d-anchor_date BETWEEN low_ AND high_)
+            WHERE NOT boundary AND (e->>'when'='any' OR d-anchor_date BETWEEN low_ AND high_)
+            UNION ALL
+            SELECT patient,measurement,day FROM unnest(ids,days) AS a(id,start_day)
+            JOIN quorum_private.records ON patient=id
+            WHERE boundary AND NOT fast AND hospital=site AND source='observations'
+              AND code=e->>'term' AND disposition='kept' AND measurement IS NOT NULL
+              AND unit=e->>'unit' AND day-start_day BETWEEN low_ AND high_
             UNION ALL
             -- For a global boundary, group the original measurements by
             -- date. An interval must contain both extremes to cover a day.

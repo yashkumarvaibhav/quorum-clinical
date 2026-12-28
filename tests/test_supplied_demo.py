@@ -138,6 +138,7 @@ def test_reconcile_activity_during_replacement(tmp_path, monkeypatch):
     assert not prepare(source)
     first = examples(SITE, True)
     backup()
+    assert not list((tmp_path / "next/pg").glob(".s.PGSQL.*.lock"))
     (tmp_path / "next").rename(tmp_path / "staged")
     a, b = ({"all": [{"diagnosis": code}]} for code in ("195967001", "230690007"))
 
