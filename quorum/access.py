@@ -54,7 +54,24 @@ GRANTS = {
 }
 
 
+# Only installed in a separate generated hospital, with no AI or write grants.
+GRANTS["public"] = (
+    "identity(bytea,text)",
+    "logout(bytea)",
+    "schema_version()",
+    "health()",
+    "members(bytea)",
+    "visit(text,bytea)",
+    "loads(bytea)",
+    "report(bytea,bigint)",
+    "exhibit_count(bytea,text)",
+    "exhibit_review(bytea)",
+)
+
+
 def login(site, mode="reader"):
+    if mode == "public":
+        return f"quorum_demo_public_{site.hex}"
     return f"quorum_{mode}_{site.hex}"
 
 
@@ -89,6 +106,8 @@ def grant_reader(db, site):
             (site, SERVICES[0].url, SERVICES[0].model),
         )
     for mode, grants in GRANTS.items():
+        if mode == "public":
+            continue
         # Demo login exists only in the local synthetic installation.
         if mode == "demo" and os.getenv("DATABASE_URL"):
             continue

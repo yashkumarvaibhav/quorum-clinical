@@ -71,3 +71,4 @@
 | Read-only or missing grants, late three-group refusal after 5,000 distinct earlier groups | health.py, questions.sql | test_readiness_needs_writable_database_and_count_grant, test_late_triple_in_long_history | Built |
 | Immediate keyboard navigation after simulated unit approval | Manager.tsx | web/tests/operations.mjs checks approval focus and next navigation | Built |
 | Burst, interruption, outage, sign-in and simulated AI timings | scripts/capacity.py, tests/test_capacity.py, tests/test_ai.py | [Two rounds and operator procedures](reports/capacity.md) | Measured locally |
+| Standalone 2,000-person fictional hospital, frozen demonstrations and restricted database role | invented.py, exhibit.py, exhibit.sql, access.py | tests/test_exhibit.py | Built |
