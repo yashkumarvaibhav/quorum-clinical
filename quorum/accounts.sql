@@ -185,6 +185,33 @@ BEGIN
     RETURN quorum_private.decide(a.hospital,p,'api',NULL,a.id) || '{"count_revision":2}'::jsonb;
 END $$;
 
+-- A batch contains exactly one typed manual plan in one realm. Lock every
+-- authorized account and session through commit. Bad cookies and other roles
+-- receive no decision, even alongside a valid researcher.
+CREATE OR REPLACE FUNCTION quorum_api.ask_batch(tokens bytea[],p jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE h uuid:=quorum_private.site(); t bytea; a quorum_private.accounts;
+    actors uuid[]:='{}'; allowed boolean[]:='{}'; answer jsonb;
+BEGIN
+    IF cardinality(tokens) NOT BETWEEN 1 AND 96 THEN RAISE insufficient_privilege; END IF;
+    PERFORM pg_advisory_xact_lock_shared(4,hashtext(h::text));
+    FOREACH t IN ARRAY tokens LOOP
+        BEGIN
+            a:=quorum_private.authorize(t,'researcher');
+            actors:=array_append(actors,a.id);
+            allowed:=array_append(allowed,true);
+        EXCEPTION WHEN insufficient_privilege THEN
+            allowed:=array_append(allowed,false);
+        END;
+    END LOOP;
+    IF cardinality(actors)>0 AND EXISTS(
+        SELECT FROM quorum_private.sites WHERE hospital=h AND count_revision=2
+    ) THEN
+        answer:=quorum_private.decide_group(h,p,'api',NULL,actors) || '{"count_revision":2}'::jsonb;
+    END IF;
+    RETURN jsonb_build_object('allowed',allowed,'answer',answer);
+END $$;
+
 -- Return structured selectors only. Never expose a refusal's size, delta,
 -- internal reference, membership, snapshot, source row or submitted free text.
 -- Resolve an earlier visible answer here, before pagination. Keep the same

@@ -94,8 +94,12 @@ ALTER TABLE quorum_private.releases ADD COLUMN IF NOT EXISTS mask bit(1280)
     GENERATED ALWAYS AS (quorum_private.parity(members)) STORED;
 ALTER TABLE quorum_private.background ADD COLUMN IF NOT EXISTS mask bit(1280)
     GENERATED ALWAYS AS (quorum_private.parity(members)) STORED;
-CREATE INDEX IF NOT EXISTS release_sizes ON quorum_private.releases(hospital,cardinality(members));
-CREATE INDEX IF NOT EXISTS known_sizes ON quorum_private.background(hospital,cardinality(members));
+ALTER TABLE quorum_private.releases ADD COLUMN IF NOT EXISTS population int
+    GENERATED ALWAYS AS (cardinality(members)) STORED;
+ALTER TABLE quorum_private.background ADD COLUMN IF NOT EXISTS population int
+    GENERATED ALWAYS AS (cardinality(members)) STORED;
+CREATE INDEX IF NOT EXISTS release_population ON quorum_private.releases(hospital,population);
+CREATE INDEX IF NOT EXISTS known_population ON quorum_private.background(hospital,population);
 
 -- For A+B-C, a nonzero contribution may have magnitude two. An odd
 -- contribution is necessarily nonzero regardless of the sign placement.
@@ -107,15 +111,15 @@ WITH candidate AS MATERIALIZED (
     SELECT quorum_private.parity(ids) mask, cardinality(ids) n
 ), earlier AS MATERIALIZED (
     SELECT row_number() OVER () seq, g.members, g.mask, g.mask # c.mask target,
-        cardinality(g.members) n, bit_count(g.mask) ones, bit_count(g.mask # c.mask) needed,
+        g.population n, bit_count(g.mask) ones, bit_count(g.mask # c.mask) needed,
         -- At least one earlier group must touch the candidate or ten
         -- contributions survive. Probe directly only on short arrays.
-        CASE WHEN c.n BETWEEN 10 AND 40 AND cardinality(g.members)<=80
+        CASE WHEN c.n BETWEEN 10 AND 40 AND g.population<=80
             THEN g.members && ids ELSE true END touches
     FROM (
-        SELECT members,mask FROM quorum_private.releases WHERE hospital=site
+        SELECT members,mask,population FROM quorum_private.releases WHERE hospital=site
         UNION ALL
-        SELECT members,mask FROM quorum_private.background WHERE hospital=site
+        SELECT members,mask,population FROM quorum_private.background WHERE hospital=site
     ) g CROSS JOIN candidate c
     WHERE g.mask<>c.mask OR g.members<>ids
 ), possible AS MATERIALIZED (
@@ -159,7 +163,7 @@ $$;
 -- Hold the shared publication lock for both reads. Serialize only the decision.
 DROP FUNCTION IF EXISTS quorum_api.ask(jsonb);
 DROP FUNCTION IF EXISTS quorum_private.decide(uuid,jsonb,text,uuid[]);
-CREATE OR REPLACE FUNCTION quorum_private.decide(site uuid,p jsonb,origin text,expected uuid[] DEFAULT NULL,requester uuid DEFAULT NULL)
+CREATE OR REPLACE FUNCTION quorum_private.decide_group(site uuid,p jsonb,origin text,expected uuid[],requesters uuid[])
 RETURNS jsonb LANGUAGE plpgsql AS $$
 DECLARE
     ids uuid[] := quorum_private.cohort(site,p);
@@ -182,10 +186,10 @@ BEGIN
         signature := quorum_private.parity(ids);
         FOR previous IN
             SELECT id,members,description FROM (
-                SELECT id,members,mask,NULL::text description FROM quorum_private.releases WHERE hospital=site
+                SELECT id,members,mask,population,NULL::text description FROM quorum_private.releases WHERE hospital=site
                 UNION ALL
-                SELECT NULL,members,mask,description FROM quorum_private.background WHERE hospital=site
-            ) candidates WHERE cardinality(members) BETWEEN n-9 AND n+9
+                SELECT NULL,members,mask,population,description FROM quorum_private.background WHERE hospital=site
+            ) candidates WHERE population BETWEEN n-9 AND n+9
               AND bit_count(mask # signature)<10 ORDER BY id,description='All patients' DESC NULLS LAST,description
         LOOP
             IF previous.members=ids THEN
@@ -215,7 +219,8 @@ BEGIN
     END IF;
     INSERT INTO quorum_private.decisions(hospital,snapshot,source,plan,reason,release_id,difference,actor,known_group,report,revision)
       SELECT site,snapshot_digest,origin,p,outcome,reference_id,changed,requester,known,c.report,c.revision
-      FROM quorum_private.sites LEFT JOIN quorum_private.current_review c USING(hospital) WHERE hospital=site;
+      FROM quorum_private.sites LEFT JOIN quorum_private.current_review c USING(hospital)
+      CROSS JOIN unnest(requesters) requester WHERE hospital=site;
     IF outcome='membership_mismatch' THEN RETURN '{"status":"unavailable"}'; END IF;
     IF outcome<>'released' THEN RETURN '{"status":"refused","reason":"Privacy rules prevent release."}'; END IF;
     RETURN jsonb_build_object('status','released','count',n,'recount',cardinality(verified),'verified',true,
@@ -227,6 +232,11 @@ BEGIN
         ),
         'limitations',quorum_private.coverage(site,p));
 END $$;
+
+CREATE OR REPLACE FUNCTION quorum_private.decide(site uuid,p jsonb,origin text,expected uuid[] DEFAULT NULL,requester uuid DEFAULT NULL)
+RETURNS jsonb LANGUAGE sql AS $$
+    SELECT quorum_private.decide_group(site,p,origin,expected,ARRAY[requester])
+$$;
 
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA quorum_private FROM PUBLIC;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA quorum_api FROM PUBLIC;

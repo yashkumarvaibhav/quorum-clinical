@@ -147,3 +147,35 @@ def test_signed_support_oracle(cluster, tmp_path):
                 (site, sorted(candidate)),
             ).fetchone() == (expected,)
         assert results == {False, True}
+
+
+def test_burst_keeps_every_actor_and_denies_bad_sessions(cluster, tmp_path):
+    from threading import Barrier
+
+    generate(tmp_path, 40)
+    site, other = uuid4(), uuid4()
+    for hospital in (site, other):
+        load.load(tmp_path, hospital)
+    with run(site, True) as port, run(other, True) as second:
+        users = [visitor(port) for _ in range(60)]
+        users[0].call("/demo", {"role": "officer"})
+        users[1].cookie = visitor(second).cookie
+        previous = users[2].cookie
+        users[2].call("/logout", {})
+        users[2].cookie = previous
+        gate = Barrier(len(users))
+
+        def submit(i):
+            gate.wait(timeout=10)
+            result = users[i].call(
+                "/questions", BRIEF, 403 if i == 0 else 401 if i <= 2 else 200
+            )
+            assert result.get("count") == (None if i <= 2 else 40)
+
+        with ThreadPoolExecutor(60) as pool:
+            list(pool.map(submit, range(len(users))))
+        with connect() as db:
+            assert db.execute(
+                "SELECT count(*) FROM quorum_private.decisions WHERE hospital=%s AND source='api' AND actor IS NOT NULL",
+                (site,),
+            ).fetchone() == (57,)

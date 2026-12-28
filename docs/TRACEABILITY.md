@@ -63,3 +63,4 @@
 | Destination details, local times, retention and approval of corrected wording | Ai.tsx, Workspace.tsx, Planning.tsx, localTime.ts, Logbook.tsx, Manager.tsx, Officer.tsx | tests/browser.py, product.mjs, operations.mjs | [Phone and desktop checks](reports/casual-language.md) |
 | Online replacement, schema upgrades, first-load key race | store.py, load.py, accounts.sql, operations.sql, health.sql | test_first_key, test_during_replacement, test_no_downgrade | Built |
 | Exact historical comparisons after parity filtering | questions.sql | test_signed_support_oracle, test_three_way_subtraction, test_old_population_survives_replacement | Built |
+| Bounded manual queue, per-session permissions and per-request decisions | api.py, access.py, accounts.sql, questions.sql | test_burst_keeps_every_actor_and_denies_bad_sessions, scripts/capacity.py | Built |

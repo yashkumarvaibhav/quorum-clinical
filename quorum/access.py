@@ -18,6 +18,7 @@ COMMON = (
     "report(bytea,bigint)",
     "positions(bytea,bigint,bigint,integer)",
     "ask(bytea,jsonb)",
+    "ask_batch(bytea[],jsonb)",
     "logbook(bytea,boolean,bigint)",
     "new_draft(bytea,text,bigint)",
     "ai_status(bytea)",
@@ -170,3 +171,16 @@ def ask(url, site, plan, token, mode, draft=None):
         if answer.pop("count_revision", None) != 2:
             raise ValueError("reload the hospital for current counting rules")
     return answer
+
+
+def manual(connection, plan, tokens):
+    with reader(*connection) as db:
+        batch = db.execute(
+            "SELECT quorum_api.ask_batch(%s,%s)", (tokens, Jsonb(plan.payload()))
+        ).fetchone()[0]
+        allowed, answer = batch["allowed"], batch["answer"]
+        if len(allowed) != len(tokens) or (
+            any(allowed) and (not answer or answer.pop("count_revision", None) != 2)
+        ):
+            raise ValueError("unverified batch")
+        return [answer if ok is True else None for ok in allowed]

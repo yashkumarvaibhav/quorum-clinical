@@ -1,6 +1,7 @@
 """Loopback FastAPI service. No operator connection or live labels in HTTP."""
 
 import argparse
+import asyncio
 import json
 import os
 import socket
@@ -8,7 +9,6 @@ import sys
 import webbrowser
 from decimal import InvalidOperation
 from importlib.resources import files
-from threading import BoundedSemaphore
 from typing import Literal
 from uuid import UUID
 
@@ -21,9 +21,10 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.routing import APIRoute
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.gzip import GZipMiddleware
 
-from .access import ask, provision, reader, reader_url
+from .access import ask, manual, provision, reader, reader_url
 from .accounts import Role, authenticated, first_admin, install, session
 from .ai import cleanup, install_ai
 from .catalog import entries, search
@@ -151,7 +152,35 @@ def application(site, url, port, demo=False):
     )
     app.add_middleware(PublicCompression, compresslevel=6, minimum_size=256)
     app.router.route_class = ExactRoute
-    slots = BoundedSemaphore(8)
+    slots = asyncio.Semaphore(8)
+    app.state.counts = 0
+    waiting = {}
+
+    async def execute(fn, *args):
+        await asyncio.wait_for(slots.acquire(), timeout=5)
+        try:
+            return await run_in_threadpool(fn, *args)
+        finally:
+            slots.release()
+
+    async def collect(key, plan):
+        # Close the batch before execution. Never reuse a completed result,
+        # even for the same question or the same session.
+        try:
+            await asyncio.sleep(0.035)
+        finally:
+            tokens, _ = waiting.pop(key)
+        return await execute(manual, app.state.connection, plan, tokens)
+
+    async def submit(plan, token):
+        key = plan.model_dump_json()
+        if key not in waiting:
+            waiting[key] = ([], asyncio.create_task(collect(key, plan)))
+        tokens, task = waiting[key]
+        index = len(tokens)
+        tokens.append(token)
+        return (await asyncio.shield(task))[index]
+
     install(app, url, site, demo)
     install_manager(app, demo)
     install_ai(app, demo)
@@ -284,15 +313,28 @@ def application(site, url, port, demo=False):
         response_model=Released | Refused,
         responses={503: {"description": "No verified count"}},
     )
-    def questions(plan: Plan, request: Request, draft: UUID | None = None):
+    async def questions(plan: Plan, request: Request, draft: UUID | None = None):
         """Count patients. Require every all clause plus at least one any clause when supplied."""
-        authenticated(request, "researcher")
-        if not slots.acquire(blocking=False):
-            return JSONResponse(UNAVAILABLE, 503)
-        try:
-            result = ask(
+        token = session(request)
+        if app.state.counts >= 96:
+            return JSONResponse(UNAVAILABLE, 503, headers={"Retry-After": "1"})
+
+        def decide():
+            authenticated(request, "researcher")
+            return ask(
                 url, site, plan, session(request), app.state.connection[2], draft
             )
+
+        # Wait on the event loop, never in a worker or database transaction.
+        app.state.counts += 1
+        try:
+            if draft is None:
+                result = await submit(plan, token)
+                if result is None:
+                    await run_in_threadpool(authenticated, request, "researcher")
+                    return JSONResponse({"detail": "Access denied."}, 403)
+            else:
+                result = await execute(decide)
             if result is None:
                 return JSONResponse(
                     {"detail": "This draft is no longer available."}, 409
@@ -303,7 +345,7 @@ def application(site, url, port, demo=False):
         except (psycopg.Error, OSError, ValueError):
             return JSONResponse(UNAVAILABLE, 503)
         finally:
-            slots.release()
+            app.state.counts -= 1
 
     static = files("quorum") / "static"
     app.mount("/assets", StaticFiles(directory=static / "assets"), name="assets")
