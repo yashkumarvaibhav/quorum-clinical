@@ -45,8 +45,7 @@ export function RoleScreen({ role }: { role: Role }) {
           <details>
             <summary>Review the rule</summary>
             <p>
-              Keep tests with missing or unfamiliar units out of comparisons
-              until the source confirms the scale.
+              If a unit is missing or unknown, check it before comparing results.
             </p>
           </details>
         </>
@@ -55,7 +54,7 @@ export function RoleScreen({ role }: { role: Role }) {
         <>
           <h3>Decision log</h3>
           <p>
-            Two requests for the same group of adults after starting metformin.
+            Two questions about adults who started metformin. Only the test limit changed.
           </p>
           <dl>
             <div>
@@ -72,8 +71,7 @@ export function RoleScreen({ role }: { role: Role }) {
           <details>
             <summary>Review the rule</summary>
             <p>
-              Check new groups against earlier answers. A small change in
-              membership can make subtraction revealing.
+              When two groups differ by one person, subtracting the counts could reveal that person’s result.
             </p>
           </details>
         </>

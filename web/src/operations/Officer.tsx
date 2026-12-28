@@ -34,7 +34,7 @@ export function Officer() {
       <div className="op-heading">
         <div>
           <h1>Decision log</h1>
-          <p>Newest first · Your local time</p>
+          <p>Latest decisions first, in your time zone</p>
         </div>
         <small className="op-safe">
           <ShieldCheck size={18} /> Refused counts stay hidden

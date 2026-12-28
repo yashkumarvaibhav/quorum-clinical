@@ -58,13 +58,14 @@ export function Destination({ policy }: { policy: Policy }) {
             <strong>{r.model}</strong> · {r.endpoint}
             <p>
               {!r.available
-                ? 'Unavailable. No backup will be used.'
+                ? 'This service is offline. You can still build a plan by hand.'
                 : r.service === 'inside'
-                  ? 'Your question and replies go to this hospital connection.'
-                  : 'Screened questions and earlier replies may be sent together.'}
+                  ? 'Your hospital’s AI can receive your full question and replies, including unfamiliar words. Leave out personal details.'
+                  : 'Only checked words from your question and replies can go to this AI. Quorum never sends patient records.'}
             </p>
-            Draft text up to {duration(policy.draft_hours)}. Request text up to{' '}
-            {duration(policy.sent_hours)} here.
+            <p>
+              Your draft expires within {duration(policy.draft_hours)}. Quorum’s copy of what it sends to AI expires within {duration(policy.sent_hours)}.
+            </p>
           </div>
         </details>
       ) : <strong>AI is off</strong>}
@@ -97,12 +98,12 @@ export function AiSettings({ admin = false }: { admin?: boolean }) {
       )
       say(
         admin
-          ? 'Connections updated. The officer decides what may be used.'
-          : 'Hospital settings saved. Older drafts must be restarted.',
+          ? 'Saved. The privacy officer chooses which AI the hospital can use.'
+          : 'Saved. Start any open questions again.',
       )
     } catch {
       say(
-        'Could not confirm this change. Check the current settings and try again.',
+        'We couldn’t confirm the change. Check your settings before trying again.',
       )
     } finally {
       wait(false)
@@ -152,7 +153,7 @@ function Settings({
         {data.active ? <Server /> : <Power />}
         <div>
           <small>
-            Current decision · {data.demo ? 'Read-only demo' : 'This hospital'}
+            Current AI · {data.demo ? 'Read-only demo' : 'This hospital'}
           </small>
           <h2>
             {data.active
@@ -178,15 +179,14 @@ function Settings({
       </div>
       {data.demo && (
         <p>
-          Only the listed demo service is approved. A missing key leaves the
-          manual builder available. Demo visitors cannot change settings.
+          Only this AI service is allowed in the demo. Visitors can’t change it.
         </p>
       )}
       {!data.demo && (
         <p>
           {admin
-            ? 'Register a connection for officer review. Changing the active connection switches AI off. Keys stay on the server.'
-            : 'Only one connection can be active. No other service will take over if it fails. Turning AI off cancels unsent questions. Sent text cannot be recalled.'}
+            ? 'Add an AI service for the privacy officer to approve. Changing the service in use turns AI off. Access keys stay on the server.'
+            : 'Choose one service or turn AI off. Quorum won’t switch services on its own. Turning AI off stops new messages. It can’t take back text already sent.'}
         </p>
       )}
       <form
@@ -215,12 +215,12 @@ function Settings({
               />
               <div>
                 <label htmlFor="none">No AI</label>
-                <p>Researchers can build and run plans manually.</p>
+                <p>Researchers can still count patients using the form.</p>
               </div>
             </div>
           )}
           {!routes.length && (
-            <p>No connections registered. An administrator can set one up.</p>
+            <p>No AI services yet. An admin can add one.</p>
           )}
           {routes.map((r) => {
             const inside = r.service === 'inside'
@@ -249,13 +249,13 @@ function Settings({
                   </label>
                   <p>
                     {r.endpoint ||
-                      'Ask the operator to set QUORUM_INTERNAL_URL on this server.'}
+                      'Ask the server administrator to add the hospital AI address (QUORUM_INTERNAL_URL).'}
                   </p>
                   <small>
                     {inside
-                      ? 'Any wording allowed. Verify that the service stays inside the hospital.'
-                      : 'Strict vocabulary for every question and reply.'}{' '}
-                    {!r.available && 'Unavailable on this server.'}
+                      ? 'This AI can receive the full question and replies. Check that it keeps them inside the hospital.'
+                      : 'Unknown words are never sent to this service.'}{' '}
+                    {!r.available && 'This server can’t use it yet.'}
                   </small>
                   {admin && existing && (
                     <p>
@@ -317,7 +317,7 @@ function Settings({
             <fieldset className="ai-time" disabled={data.demo || busy}>
               <legend>Delete text automatically</legend>
               <label>
-                Draft hours · 1 to 24
+                Keep drafts for 1 to 24 hours
                 <input
                   type="number"
                   required
@@ -328,7 +328,7 @@ function Settings({
                 />
               </label>
               <label>
-                Sent text · up to 7 days
+                Keep copies sent to AI for up to 7 days
                 <select value={sent} onChange={(e) => sentTime(e.target.value)}>
                   {Array.from({ length: 168 }, (_, i) => (
                     <option key={i} value={i + 1}>{duration(i + 1)}</option>
@@ -337,12 +337,11 @@ function Settings({
               </label>
             </fieldset>
             <p>
-              Shortening a limit also applies to existing text. Longer limits
-              apply only to new text. Providers may keep separate copies.
+              Shorter times apply to saved text too. Longer times only apply to new text. The AI provider may keep its own copy.
             </p>
             <p>
-              Last successful cleanup ·{' '}
-              {data.cleaned ? stamp(data.cleaned) : 'No completed run'}
+              Last check for expired text ·{' '}
+              {data.cleaned ? stamp(data.cleaned) : 'No check completed yet'}
             </p>
             {!data.demo && (
               <button className="button" disabled={busy}>
@@ -369,11 +368,11 @@ function RequestBody({ text }: { text: string }) {
     <>
       {question && (
         <>
-          <h4>Question and replies in this request</h4>
+          <h4>Question and replies prepared for AI</h4>
           <p className="ai-quote">{question}</p>
         </>
       )}
-      <h4>Exact request body</h4>
+      <h4>Full message prepared for AI</h4>
       <pre tabIndex={0}>{text}</pre>
     </>
   )
@@ -447,27 +446,25 @@ export function Activity({
       </div>
       <p>
         {officer
-          ? 'Hospital requests and settings.'
-          : 'Your requests and text views.'}{' '}
-        Opening a request is recorded. Text closes after one minute. Refresh to
-        see new entries.
+          ? 'See which AI the hospital used and who changed its settings.'
+          : 'See what Quorum prepared for AI and when you opened it.'}{' '}
+        Quorum records who opens a message. It closes on screen after one minute.
       </p>
       {demo && officer && (
         <p>
-          Demo visitors can inspect their own texts only in their researcher
-          session.
+          In the demo, only the researcher who asked can open the text, and only during that visit.
         </p>
       )}
       {error && (
         <p role="alert">
-          Text expired or unavailable. Refresh to check its status.
+          This text may have expired. Refresh to check.
         </p>
       )}
       {busy && <p role="status">Opening request…</p>}
       {!data ? (
         notice
       ) : !data.length ? (
-        <p className="ai-item">No activity here yet.</p>
+        <p className="ai-item">No AI activity yet.</p>
       ) : (
         data.map((e) => {
           const r = e.target
@@ -500,7 +497,7 @@ export function Activity({
                 <p>
                   {e.available
                     ? 'Text expires ' + stamp(e.expires)
-                    : 'Text expired or restricted'}
+                    : 'Text expired or you don’t have access'}
                 </p>
               )}
               {opened?.id === e.id ? (

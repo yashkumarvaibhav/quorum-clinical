@@ -134,13 +134,13 @@ function Search({
           {busy ? (
             'Searching…'
           ) : error ? (
-            'Search unavailable. Edit the name to try again.'
+            'Search didn’t work. Edit the name to try again.'
           ) : !items.length ? (
             'No match. Try another name or code.'
           ) : (
             <>
               {full && (
-                <p>Eight conditions selected. Remove one to add another.</p>
+                <p>You’ve used all eight filters. Remove one to add another.</p>
               )}
               {items.map((c) => (
                 <button
@@ -296,7 +296,7 @@ function Filter({
                     onChange={(e) => update({ ...r, upper_value: e.target.value })} />
                   {displayUnit(unit)}
                 </label>
-                <small>Both limits apply to one reading.</small>
+                <small>The same reading must meet both limits.</small>
               </>
             )}
           </div>
@@ -326,7 +326,7 @@ function Filter({
               <option value="latest">{r.op ? 'Latest usable day' : 'Latest test'}</option>
             </select>
             {(r.first || r.latest) && r.op && (
-              <small>Every usable reading on the selected day in this window must pass.</small>
+              <small>Every usable reading that day must meet the limit.</small>
             )}
           </div>
         </div>
@@ -462,7 +462,7 @@ function Filter({
                     <option value="any">One of several alternatives</option>
                   </select>
                 </label>
-                <span>Changing this removes age and timing limits.</span>
+                <span>Changing this clears the age and date filters.</span>
               </>
             )}
             {toggleGroup && (
@@ -583,7 +583,7 @@ export function Builder({
       list.unshift({ ...p.anchor, exclude: action === 'never' })
     }
     change({ sex: p.sex, all, any: any.length ? any : undefined })
-    announce('Removed the starting date and any age or timing limits.')
+    announce('Starting date removed. Age and date filters cleared.')
   }
   function age(k: 'min_age' | 'max_age') {
     return (
@@ -622,9 +622,9 @@ export function Builder({
   const scopes = measured.map(r => [r.lab, r.when || 'any', r.within_days, !!r.first, !!r.latest].join('/'))
   const problem =
     p.min_age != null && p.max_age != null && p.min_age > p.max_age
-      ? 'Minimum age must be at or below maximum age.'
+      ? 'The youngest age can’t be higher than the oldest.'
       : new Set(scopes).size < scopes.length
-        ? 'Use one “between” filter for both limits on the same reading, or choose different timing for each filter.'
+        ? 'For one reading, choose “between” and enter both limits. For separate readings, choose different times.'
         : ''
   const invalid = !!problem
   return (
@@ -639,12 +639,12 @@ export function Builder({
           <strong>This draft can’t run.</strong>
           {review.missing.length > 0 ?
             <ul>{review.missing.map(item => <li key={item}>{item}</li>)}</ul>
-            : <p>Planning stopped before every filter could be verified.</p>}
+            : <p>We couldn’t check every filter.</p>}
           <a href="#ask">Revise the question</a>
         </aside>
       )}
       {edited && !review?.partial && (
-        <p role="status">These changes are separate from the original interpretation. Review them as a manual plan to continue.</p>
+        <p role="status">You changed the plan. Review your changes before running the count.</p>
       )}
       <p>
         Each patient counts once.{' '}
@@ -654,7 +654,7 @@ export function Builder({
             ' for ' +
             label(p.anchor) +
             '.'
-          : review ? '' : 'Choose a medicine to set age and timing at first use.'}
+          : review ? '' : 'Choose a starting event to set age and date filters.'}
       </p>
       {!review?.partial && !edited && steps}
       {!blocked && !!review?.hints.length && (
@@ -728,7 +728,7 @@ export function Builder({
                   <>
                     <h2>At least one of these</h2>
                     <p>
-                      A patient must match one or more of the choices below.
+                      Include anyone who matches at least one choice below.
                     </p>
                   </>
                 )}
@@ -817,8 +817,7 @@ export function Builder({
             </p>
           )}
           <small>
-            Review each filter before running. Releasing an answer can block
-            similar questions for everyone at this hospital.
+            Check your filters first. Showing this count may block similar questions for others at this hospital.
           </small>
           <div className="end">
             <a href="#ask" className="text">

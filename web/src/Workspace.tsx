@@ -169,7 +169,7 @@ export function Ask({
           else if (prepare) prepare()
           else if (!p && asksAboutPerson(question))
             setIssue(
-              'Request refused. Quorum cannot answer questions about a named person. Ask about a group without names.',
+              'Request refused. Ask about a group and leave out names.',
             )
           else if (needsLimit(question)) {
             setClarify(true)
@@ -180,7 +180,7 @@ export function Ask({
             )
           } else if (!p)
             setIssue(
-              'This demo couldn’t interpret every detail. Try an example or build the plan yourself.',
+              'The demo couldn’t understand the whole question. Try an example or build a plan.',
             )
           else review(p)
         }}
@@ -458,7 +458,7 @@ export default function Workspace({ route }: { route: string }) {
       return (
         <>
           <h1>Review your plan</h1>
-          <p>{question || 'Choose the criteria for your count.'}</p>
+          <p>{question || 'Choose who to count.'}</p>
           <form
             className="panel"
             onSubmit={(e) => {
@@ -487,10 +487,10 @@ export default function Workspace({ route }: { route: string }) {
             />
             {blank ? (
               <p className="issue" role="alert">
-                Choose a diagnosis, prescription or lab filter.
+                Choose a diagnosis, medicine or test.
               </p>
             ) : (
-              <small>All criteria must match. Each patient counts once.</small>
+              <small>Every filter must match. Each person counts once.</small>
             )}
             <div className="end">
               <a className="text" href="#ask">
@@ -545,8 +545,7 @@ export default function Workspace({ route }: { route: string }) {
                     View the query <Plus size={20} />
                   </summary>
                   <p>
-                    Sample database · Day zero is the first prescription day.
-                    Each patient counts once.
+                    Sample data. Day zero is the first prescription day. Each person counts once.
                   </p>
                   <pre>{answer.query}</pre>
                 </details>

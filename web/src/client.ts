@@ -24,14 +24,14 @@ export async function api<T>(path: string, body?: unknown): Promise<T> {
       throw new RateLimit(note.reason + ' Try again after ' + localTime(note.retry_at) + '.')
     }
     if (note.limit && typeof note.detail === 'string') throw new RateLimit(note.detail)
-    throw new Error('Sign-in failed. Further attempts are slowed. Check your password and try again.')
+    throw new Error('Too many sign-in attempts. Wait a moment, then check your password and try again.')
   }
   if (!res.ok)
     throw new Error(
       res.status === 409
           ? path.startsWith('/admin/')
             ? 'Account unavailable. Refresh the directory and try again.'
-            : 'The report or decision has changed. Reload the evidence before deciding.'
+            : 'Someone updated this report. Refresh it before deciding.'
           : res.status === 422 && path.startsWith('/admin/')
             ? 'Check the address and role.'
             : path === '/login'
@@ -39,7 +39,7 @@ export async function api<T>(path: string, body?: unknown): Promise<T> {
               : path === '/accept'
                 ? 'Check your invitation and password. Codes expire after 24 hours.'
                 : res.status === 422
-                  ? 'Check units and timing. For a range use one filter with a lower value below the upper value.'
+                  ? 'Check the units and dates. For a range, enter the smaller number first.'
                   : 'Service unavailable. Please try again.',
     )
   return res.json()

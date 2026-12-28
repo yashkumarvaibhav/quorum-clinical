@@ -77,7 +77,7 @@ function SignIn({ demo, done }: { demo: boolean; done: () => Promise<void> }) {
           <h1>{activate ? 'Set a password' : 'Sign in'}</h1>
           <p>
             {demo
-              ? 'Choose a demo role to explore Quorum with synthetic data.'
+              ? 'Choose a role to try Quorum with made-up records.'
               : activate
                 ? 'Use the one-time code from your administrator.'
                 : 'Use your hospital account to open your workspace.'}
@@ -196,13 +196,13 @@ function Research({ route }: { route: string }) {
     offer([])
     start(true)
     try {
-      if(!ai.data) {warn('Check the AI destination first or build a plan manually.');return}
+      if(!ai.data) {warn('Wait for the AI settings or build a plan by hand.');return}
       const draft = await begin(value,ai.data.version)
       if (draft.reason === 'visitor_limit' || draft.reason === 'daily_limit') {
         edit({},draft.reason === 'visitor_limit' ? visitorLimit : dailyLimit())
         return
       }
-      if(draft.reason==='changed'){ai.reload();warn('AI settings changed. Check the new destination before continuing.');return}
+      if(draft.reason==='changed'){ai.reload();warn('AI settings changed. Check where your question will go before trying again.');return}
       if (location.hash !== origin) return
       if (draft.reason === 'unsupported') {
         warn(unsupported)
@@ -221,7 +221,7 @@ function Research({ route }: { route: string }) {
       }
       if (draft.reason === 'screen') {
         warn(
-          'This looks personal. Please ask about a group without names or identifying details.',
+          'This looks personal. Ask about a group and leave out names and private details.',
         )
         return
       }
@@ -237,7 +237,7 @@ function Research({ route }: { route: string }) {
         edit(
           {},
           draft.reason === 'offline'
-            ? 'AI is off or unavailable. Choose your filters below.'
+            ? 'AI is off or unavailable. Use the form below to choose who to count.'
             : fallback,
         )
     } catch (error) {
@@ -306,7 +306,7 @@ function Research({ route }: { route: string }) {
             <a
               href="#ask"
               aria-current={page === 'ask' ? 'page' : undefined}
-              onClick={() => { write(''); warn(''); suggest('') }}
+              onClick={() => { write(''); warn(''); suggest(''); offer([]) }}
             >
               <Plus /> Ask
             </a>
@@ -373,7 +373,7 @@ function Research({ route }: { route: string }) {
               steps={id && review ? <Steps steps={review.steps} /> : undefined}
               plan={plan}
               change={revise}
-              manual={() => edit(plan, 'Manual plan. Review your own definition before running.')}
+              manual={() => edit(plan, 'You chose these filters. Check them before you count.')}
               busy={busy}
               error={error}
               run={run}
@@ -394,7 +394,7 @@ function Research({ route }: { route: string }) {
                   </div>
                   <div className="proof">
                     <h2>
-                      <Check size={20} /> The counts agree for these filters
+                      <Check size={20} /> Both counts found the same patients
                     </h2>
                     <div className="checks">
                       <div>
@@ -409,9 +409,7 @@ function Research({ route }: { route: string }) {
                       </div>
                     </div>
                     <p>
-                      The first count used the searchable data. The second
-                      started again from the stored records. They matched on patient
-                      membership. Check the filters below against your question.
+                      We counted twice, using two different methods. Check that the filters below match your question.
                     </p>
                   </div>
                   <section className="limits">
@@ -428,24 +426,21 @@ function Research({ route }: { route: string }) {
                       <p key={lab}>
                         {label({ lab })} ·{' '}
                         {answer.held_tests.includes(lab)
-                          ? 'Some results across the loaded files were held back from value comparisons.'
-                          : 'No results were held back for this test across the loaded files.'}
+                          ? 'Some values in these files were held back. We left them out of comparisons.'
+                          : 'No values were held back for this test.'}
                       </p>
                     ))}
                     {answer.limitations.map((s) => (
                       <p key={s}>{s}</p>
                     ))}
                     <p>
-                      Each patient counts once. We withhold counts below ten and
-                      check for small differences with earlier groups. Combining
-                      answers can still reveal information.
+                      We count each person once. We hide counts below 10 and check for small changes from earlier groups. Combining answers can still reveal private details.
                     </p>
                   </section>
                 </>
               ) : (
                 <div className="refusal">
-                  <LockKeyhole /> This answer could reveal a small group, alone
-                  or alongside other counts. Try a broader question.
+                  <LockKeyhole /> This count could reveal details about a few people, by itself or with earlier answers. Try a broader question.
                 </div>
               )}
               <ul className="definition">

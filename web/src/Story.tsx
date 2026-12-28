@@ -37,8 +37,7 @@ function DoubleCheck() {
           Count once. <em>Then count again.</em>
         </h2>
         <p>
-          One calculation reads the database. Another goes back to the original
-          sample histories. Both have to agree.
+          We count twice, using two methods. Both must find the same people.
         </p>
         <div className="equation" role="status">
           <div>
@@ -97,14 +96,14 @@ const stages = [
     'Removed',
     'Removed',
     'demo-07',
-    'Keep the source ID only long enough to link the files.',
+    'Use the original ID to match records across files.',
   ],
   [
     'Link files',
     'Removed',
     'Removed',
     'Q · 8M2K',
-    'The same made-up ID links this person’s visits at one hospital.',
+    'One made-up ID links this person’s visits at this hospital.',
   ],
   [
     'Clean row',
@@ -122,7 +121,7 @@ function Strip() {
       <div className="intro">
         <h2>Follow one row.</h2>
         <p>
-          Drag from file to clean row. Every detail in this example is invented.
+          Move the slider to see what changes. All the details here are made up.
         </p>
       </div>
       <div className="paper" aria-live="polite">
@@ -183,24 +182,22 @@ function Finding() {
             results set aside.
           </h2>
           <p>
-            Total protein should roughly equal albumin plus globulin. In{' '}
-            {protein.panels.toLocaleString('en-US')} panels the numbers were far
-            apart. The units on two tests looked swapped.
+            Two proteins, albumin and globulin, should add up to about the total protein level. In{' '}
+            {protein.panels.toLocaleString('en-US')} sets of tests, the numbers were far apart. Two unit labels may have been swapped.
           </p>
         </div>
         <figure>
-          <figcaption>Median absolute gap · g/dL</figcaption>
+          <figcaption>Typical gap (median) in grams per decilitre</figcaption>
           <div>
-            As labelled <strong>{protein.originalGap}</strong>
+            Original units <strong>{protein.originalGap}</strong>
           </div>
           <i />
           <div>
-            With a possible swap <strong>{protein.proposedGap}</strong>
+            After swapping units <strong>{protein.proposedGap}</strong>
           </div>
           <i />
           <p>
-            The smaller gap supports a swap. A data manager must approve the
-            change before eligible results enter comparisons.
+            The gap shrank when we swapped the units. A data manager must approve the change before we use these values.
           </p>
         </figure>
       </div>
@@ -237,7 +234,7 @@ function Run() {
         </div>
         <small role="status">
           {status ||
-            'Runs the data pipeline. This page uses a separate sample.'}
+            'Checks and imports the files. This page uses a separate sample.'}
         </small>
       </div>
     </section>

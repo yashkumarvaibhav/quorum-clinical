@@ -13,12 +13,12 @@ import { Badge, SearchBox } from './operations/common'
 
 const reasons: Record<string, string> = {
   released: 'Both counts agree. The group passed the privacy checks.',
-  below_minimum: 'The group falls below the minimum of ten.',
+  below_minimum: 'Fewer than 10 patients matched.',
   small_combination:
-    'Combining this group with two earlier answers or known groups could expose a small group.',
+    'Comparing this count with two other groups could reveal details about a few people.',
   small_difference:
-    'Too close to a known group. Comparing the two could reveal information about a few patients.',
-  membership_mismatch: 'The two checks found different patients.',
+    'Too close to another group. Subtracting the counts could reveal details about a few people.',
+  membership_mismatch: 'The two counts included different people.',
 }
 type Page = { labels?: Concept[]; items: Decision[]; next: number | null }
 
@@ -153,7 +153,7 @@ export function Logbook({ open }: { open?: (plan: Query) => void }) {
                 )}
                 {d.group && (
                   <div className="comparison">
-                    <strong>Known group</strong>
+                    <strong>Group used for comparison</strong>
                     <p>{d.group}</p>
                   </div>
                 )}
@@ -177,7 +177,7 @@ export function Logbook({ open }: { open?: (plan: Query) => void }) {
           {!visible.length && (
             <p>
               {page.items.length
-                ? 'No matching decisions on loaded pages.'
+                ? 'No matches in the entries shown.'
                 : open
                   ? 'No earlier questions yet.'
                   : 'No decisions yet.'}

@@ -143,7 +143,7 @@ def isolated_person(line):
         # Require the complete population phrase on both original and
         # rendered text. "Unique has ..." remains a person-like subject.
         if re.match(
-            r"(?:unique|distinct) (?:patients|people|individuals)\b",
+            r"(?:unique|distinct|different) (?:patients|people|individuals)\b",
             line[match.start(1) :],
             re.IGNORECASE,
         ):
@@ -178,7 +178,7 @@ def isolated_person(line):
             INTRO
             + "|"
             + ENDINGS
-            + "|one|two|three|four|five|six|seven|eight|nine|ten|both|also|then|not|never|ever|just|started|treated|put",
+            + "|one|two|three|four|five|six|seven|eight|nine|ten|both|also|then|not|never|ever|just|started|treated|put|died",
         ):
             return True
     for aside in re.finditer(r"\(\s*([a-z]+)\s*\)", line, re.IGNORECASE):

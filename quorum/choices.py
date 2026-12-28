@@ -2,6 +2,7 @@
 
 import re
 
+from .evidence import MENTION
 from .language import unknown_spans
 from .screening import screen
 
@@ -35,6 +36,20 @@ DEFINITIONS = (
 def definitions(question):
     spans = list(unknown_spans(question))
     if not spans:
+        # "Since" does not say whether to include the starting day.
+        if (
+            re.search(r"\bsince\b", question, re.IGNORECASE)
+            and len(list(MENTION.finditer(question))) >= 2
+        ):
+            choices = [
+                re.sub(r"\bsince\b", word, question, count=1, flags=re.IGNORECASE)
+                for word in ("after", "on or after")
+            ]
+            if all(screen(q) for q in choices):
+                return {
+                    "prompt": "Should the starting day count too?",
+                    "choices": choices,
+                }
         return None
     for pattern, prompt, labels in DEFINITIONS:
         for match in re.finditer(r"\b(?:" + pattern + r")\b", question, re.IGNORECASE):

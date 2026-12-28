@@ -313,3 +313,32 @@ def test_compound_lists_and_demographic_exceptions():
         "stroke or gout, and asthma",
     ):
         wrong_plan(q, {"any": [a, g, s]})
+
+
+@pytest.mark.parametrize("word", ["w/o", "w/out", "w/ out", "w / o", "w / out"])
+def test_phone_exclusion_never_reversed(word):
+    from tests.test_casual import check
+
+    q = f"count different patients with anemia {word} stroke"
+    assert screen(q)
+    assert "without stroke" in render(q).text
+    raw = {"all": [dx("anemia"), dx("stroke")]}
+    wrong_plan(q, raw)
+    raw["all"][1].update(exclude=True, words="without stroke")
+    assert check(q, raw)[0] == "ready"
+
+
+def test_since_cannot_choose_the_starting_day_for_the_visitor():
+    from quorum.choices import definitions
+
+    q = "people with stroke since first aspirin"
+    assert definitions(q)["choices"] == [
+        q.replace("since", word) for word in ("after", "on or after")
+    ]
+    wrong_plan(
+        q,
+        {
+            "all": [dx("stroke", when="after")],
+            "anchor": {"drug": "aspirin", "words": "first aspirin"},
+        },
+    )

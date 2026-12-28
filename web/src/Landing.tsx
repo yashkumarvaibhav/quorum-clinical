@@ -76,8 +76,7 @@ function Showcase() {
             <br /> gets counted.
           </h2>
           <p>
-            Quorum turns your question into a plan. Check the criteria, change a
-            detail, then run the count.
+            Check who will be counted. Change any filter, then run the count.
           </p>
           <div className="steps">
             {steps.map((s, i) => (
@@ -136,19 +135,19 @@ function Showcase() {
 const faq = [
   [
     'What questions can I ask?',
-    'Try a patient count for type 2 diabetes, metformin, insulin or HbA1c. The demo recognizes a limited set of phrases. You can also build a plan by hand.',
+    'Ask how many people have a diagnosis, were prescribed a medicine or had a test result above a limit. You can also use the form.',
   ],
   [
     'What does “after” mean?',
-    'A test must fall on a later calendar day than the first prescription. You can include the first day by changing the plan. Each person counts once, even with repeated tests.',
+    'In the example, the test must be on a later day than the first prescription. Change the plan to include the same day. Each person counts once.',
   ],
   [
     'Can I see individual records?',
-    'No. The researcher view shows group counts only. A count below ten is withheld, including zero. The demo also checks for small changes in membership against earlier answers. More complex combinations can still reveal information.',
+    'No. Researchers see counts for groups. We hide counts below 10, including zero. We also check for small changes between groups. Some combinations of answers can still reveal private details.',
   ],
   [
     'Where does the data come from?',
-    'The examples use 4,000 invented patients. We measured common diagnoses, prescriptions and lab values in the supplied synthetic files, then made new histories so no source rows or IDs are published. Loading a folder locally gives that folder’s own answer. The protein example shows a finding from the supplied files. Use made-up questions only.',
+    'The illustrations use 4,000 invented patients modelled on the supplied files. The protein example comes from those files. When you load your own sample files, Quorum counts the people in them.',
   ],
 ]
 export default function Landing({
@@ -235,8 +234,8 @@ export default function Landing({
               <div className="quick-roles">
                 <strong>{generated ? '4,000 invented patients' : 'Using your loaded folder'}</strong>
                 <small>{generated
-                  ? 'We use patterns from the supplied files to demonstrate Quorum without sharing rows or IDs. Those files give their own answer.'
-                  : 'These illustrations use invented patients. Open a role to see answers from your own synthetic files.'}</small>
+                  ? 'We modelled this demo on the supplied files. The example count is different in those files.'
+                  : 'The illustrations use invented patients. Choose a role to work with the sample files you loaded.'}</small>
                 <div aria-label="Open a demo role">
                   {roleKeys.map(role => (
                     <button key={role} data-role={role} disabled={!!opening}

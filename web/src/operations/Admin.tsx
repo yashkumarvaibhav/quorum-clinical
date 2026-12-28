@@ -19,8 +19,7 @@ function Permissions() {
         <div>
           <h1>Role permissions</h1>
           <p>
-            One role per member. No role can see patient details or refused
-            counts.
+            Each member has one role. All roles hide individual patient records and refused counts.
           </p>
         </div>
         <a className="op-link" href="#members">
@@ -85,7 +84,7 @@ function MemberForm({
           {blocked
             ? 'will regain access as ' + roles[member.role][0]
             : connected
-              ? 'will be signed out and lose access to this hospital'
+              ? 'will be signed out and lose access to this workspace'
               : 'will have no access to this sample workspace'}
           . You can change this again in Members.
         </p>
@@ -130,13 +129,13 @@ function MemberForm({
             !/@(example\.(org|net|com)|[\w.-]+\.test)$/.test(email)
           ) {
             setError(
-              'Use a fictional email at example.org, example.com, example.net or a .test domain.',
+              'Use a made-up address ending in example.org, example.com, example.net or .test.',
             )
             return
           }
           if (roster.some((item) => item.email === email)) {
             setError(
-              'This address is already listed. Manage the existing member instead.',
+              'This address is already in Members. Select Manage there.',
             )
             return
           }
@@ -167,8 +166,8 @@ function MemberForm({
             </label>
             <small>
               {connected
-                ? 'Use a fictional address. You’ll receive a one-time code to share privately. No email is sent.'
-                : 'Use a fictional address at example.org. This sample sends no email.'}
+                ? 'Use a made-up address. Share the code privately. Quorum won’t send an email.'
+                : 'Use a made-up address at example.org. No email will be sent.'}
             </small>
             {error && (
               <p role="alert" className="issue">
@@ -194,13 +193,13 @@ function MemberForm({
               {text}
             </p>
           ))}
-          {blocked && <small>Access stays blocked until restored.</small>}
+          {blocked && <small>Choose Restore access to let this member sign in again.</small>}
         </div>
         {connected && member && (
           <small>
             {invited
-              ? 'A new code will replace the previous invitation.'
-              : 'Changing the role ends all current sessions.'}
+              ? 'The old code will stop working.'
+              : 'Changing the role signs this member out everywhere.'}
           </small>
         )}
         {feedback}
@@ -288,7 +287,7 @@ export function Admin({
       fail(
         e instanceof Error && e.name === 'Error'
           ? e.message
-          : 'Refresh the directory before trying again.',
+          : 'Refresh Members before trying again.',
       )
     } finally {
       wait(false)
@@ -317,8 +316,7 @@ export function Admin({
     return (
       <Dialog title="One-time invitation" close={() => show('')}>
         <p>
-          {message} Share this code privately with the verified recipient. It
-          expires in 24 hours. Closing this window hides the code.
+          {message} Check who you’re sharing with. Send this code privately. It expires in 24 hours. You won’t see it again after closing this window.
         </p>
         <label>
           Invitation code
@@ -342,8 +340,8 @@ export function Admin({
             {!connected
               ? 'Sample access changes last until you leave or reload.'
               : demo
-                ? 'Only demo accounts appear here. Sign in as an administrator outside the demo to manage accounts.'
-                : 'Manage access to this hospital. Another administrator must change your own access.'}
+                ? 'These are demo accounts. Only an admin outside the demo can change access.'
+                : 'Invite people or change their roles. Ask another admin to change your own access.'}
           </p>
         </div>
         {!demo && (

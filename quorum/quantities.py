@@ -82,6 +82,8 @@ def read_unit(suffix):
     match = UNIT.match(suffix)
     if match:
         return match[0]
+    if re.match(r"- (?:how many|count|number of)\b", suffix, re.IGNORECASE):
+        return None
     if suffix and suffix[0] not in ".,;:!?)\n" and not CONTINUATION.match(suffix):
         raise ValueError("unrecognized unit next to the cutoff")
     return None

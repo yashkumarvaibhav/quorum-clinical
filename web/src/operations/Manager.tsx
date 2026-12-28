@@ -47,11 +47,52 @@ type Receipt = {
   proposedGap: number
   checks: typeof badInputs
 }
+// Translate stored report wording here so earlier imports read the same way.
+const reasons: Record<string, string> = {
+  'linked patient': 'We matched the patient to their records.',
+  'missing patient key': 'The patient ID was missing.',
+  'conflicting parent fields withheld': 'Two records for the same patient disagreed. We set them aside.',
+  'birth unavailable, age-dependent queries excluded': 'We couldn’t work out the age. This person won’t count when you set an age limit.',
+  'invalid death date omitted': 'We ignored a death date that wasn’t valid.',
+  'exact repeated row': 'This row appeared before. We kept the first copy.',
+  'wrong field count': 'This row had too many or too few columns.',
+  'unknown patient': 'We couldn’t find this patient in the patient file.',
+  'text or unsupported observation': 'We couldn’t use this result as a number.',
+  'missing or invalid measurement': 'The test result was missing or wasn’t a valid number.',
+  'possible scale mismatch pending review': 'The units may be wrong. Check them before comparing values.',
+  'missing filtration surface index': 'We couldn’t tell if this kidney test was adjusted for body size.',
+  'missing or incompatible unit': 'The unit was missing or didn’t fit the test.',
+  'measurement scale and unit': 'The number fell outside the range we accept for this unit.',
+  'fractional discrete count': 'This count should be a whole number.',
+  'activity alias to U/L': 'We used the standard label for units per litre.',
+  'converted to canonical unit': 'We converted the result to the unit used for this test.',
+  'validated numeric unit': 'We checked the number and its unit.',
+  'conflicting product or non-prescription wording': 'The name didn’t match the product or may not describe a prescription.',
+  'sourced product mapping': 'We matched the brand to its active ingredient.',
+  'metformin ingredient evidence': 'The medicine name showed it contains metformin.',
+  'insulin ingredient evidence': 'The medicine name showed it contains insulin.',
+  'mapped product to ingredients': 'We matched the medicine to its active ingredients.',
+  'ingredient unresolved, review product': 'We couldn’t identify the active ingredient. Check the medicine.',
+  'missing test day': 'The test date was missing or invalid.',
+  'test date outside lifespan': 'The test date fell before birth or after death.',
+  'start outside lifespan': 'The start date fell before birth or after death.',
+  'diagnosis code retained': 'We kept the diagnosis code.',
+  'invalid diagnosis code': 'The diagnosis code was missing or invalid.',
+  'start unknown, undated use only': 'The start date is unknown. We can use this record only when the date doesn’t matter.',
+  'invalid end omitted': 'We ignored the invalid end date.',
+  'The reader rejected the file before publication.': 'A column was missing, so we refused the whole file.',
+  'Privacy rules prevent release.': 'We hide counts below 10, including zero.',
+}
+
+function explain(reason: string) {
+  return reasons[reason] ?? reason
+}
+
 function ruleName(item: Rule) {
   if ('first' in item) return item.name
   const names: Record<string, string> = {
     protein: 'Protein units',
-    protein_chronology: 'Protein outside lifespan',
+    protein_chronology: 'Protein test outside the patient’s lifetime',
     parent: 'Unknown patient',
     unit: 'Unexpected unit',
     numeric: 'Usable measurement',
@@ -59,12 +100,12 @@ function ruleName(item: Rule) {
     date: 'Missing or invalid date',
     start: 'Undated event',
     stop: 'Invalid end date',
-    index: 'Missing surface index',
-    count: 'Fractional count',
-    drug: 'Unresolved ingredient',
+    index: 'Missing body size adjustment',
+    count: 'Count is not a whole number',
+    drug: 'Unknown active ingredient',
     number: 'Invalid measurement',
-    range: 'Outside screening range',
-    vocabulary: 'Unsupported observation',
+    range: 'Value outside the range we can use',
+    vocabulary: 'Test we can’t compare',
   }
   return (
     names[item.rule] ?? item.rule.charAt(0).toUpperCase() + item.rule.slice(1)
@@ -99,10 +140,9 @@ function Rows({
         <strong>{file}</strong>
         <Badge>{rule.outcome}</Badge>
       </div>
-      <p>{rule.reason}</p>
+      <p>{explain(rule.reason)}</p>
       <small>
-        {'first' in rule ? 'Sample row' : 'Row'} positions from the file,
-        starting at 1 after the header. No patient details.
+        {'first' in rule ? 'Sample row' : 'Row'} numbers start at 1 below the column headings. Patient details stay hidden.
       </small>
       <div className="op-positions" aria-live="polite">
         {!values
@@ -185,7 +225,7 @@ function History({
       <div className="op-heading">
         <div>
           <h1>Load history</h1>
-          <p>Choose a file to inspect its rules and row positions.</p>
+          <p>Choose a file to see what we kept, what we left out and why.</p>
         </div>
         <label>
           Load · Your local time
@@ -263,14 +303,14 @@ function History({
         </div>
         <div className="op-box">
           {!current.rules.length && (
-            <p className="op-empty">This file contained no data rows.</p>
+            <p className="op-empty">This file had headings but no records.</p>
           )}
           {current.rules.map((item) => (
             <div className="op-rule" key={'id' in item ? item.id : item.name}>
               <Badge>{item.outcome}</Badge>
               <div>
                 <strong>{ruleName(item)}</strong>
-                <p>{item.reason}</p>
+                <p>{explain(item.reason)}</p>
                 {('id' in item
                   ? item.rule === 'protein'
                   : item.name === protein.version) && (
@@ -337,7 +377,7 @@ function Units({
     : samples.find((load) => load.review)!
   const evidence = receipt ?? protein
   const matched = receipt?.matched ?? evidence.panels
-  const panelCount = (n: number) => number(n) + (n === 1 ? ' panel' : ' panels')
+  const panelCount = (n: number) => number(n) + (n === 1 ? ' set of tests' : ' sets of tests')
   const improved = evidence.proposedGap < evidence.originalGap
   const [busy, wait] = useState(false)
   const [error, fail] = useState('')
@@ -345,7 +385,7 @@ function Units({
     return (
       <div className="op-empty">
         <h1>Protein units</h1>
-        <p>No complete, eligible protein panels in {batch.id}.</p>
+        <p>No matching sets of protein tests to compare in {batch.id}.</p>
         <a className="op-link" href="#loads" onClick={source}>
           See observations.csv
         </a>
@@ -373,23 +413,22 @@ function Units({
       </div>
       <div className="op-split">
         <section className="op-box op-evidence">
-          <h2>Do the units fit the panel?</h2>
+          <h2>Were the units swapped?</h2>
           <p>
-            Total protein should be close to albumin plus globulin. We matched{' '}
-            {panelCount(matched)} by patient, encounter and time.
+            Two proteins, albumin and globulin, should add up to about the total protein level. We matched{' '}
+            {panelCount(matched)} by patient, visit and time.
             {receipt && (
               <>
                 {' '}
-                The comparison includes {panelCount(receipt.panels)} that passed
-                the eligibility checks.
+                We could compare {panelCount(receipt.panels)}.
                 {receipt.outsideLifespan > 0 && (
                   <>
                     {' '}
                     {number(receipt.outsideLifespan)}{' '}
                     {receipt.outsideLifespan === 1
-                      ? 'panel falls'
-                      : 'panels fall'}{' '}
-                    outside the recorded lifespan and{' '}
+                      ? 'set falls'
+                      : 'sets fall'}{' '}
+                    before birth or after death and{' '}
                     {receipt.outsideLifespan === 1 ? 'stays' : 'stay'} on hold.
                   </>
                 )}
@@ -397,10 +436,10 @@ function Units({
             )}
           </p>
           <figure>
-            <figcaption>Median absolute gap · g/dL</figcaption>
+            <figcaption>Typical gap (median) in grams per decilitre</figcaption>
             {[
-              ['As labelled', evidence.originalGap],
-              ['With labels swapped', evidence.proposedGap],
+              ['Original units', evidence.originalGap],
+              ['After swapping units', evidence.proposedGap],
             ].map(([label, gap]) => (
               <div key={label}>
                 <div className="op-line">
@@ -427,12 +466,12 @@ function Units({
           </figure>
           <p>
             {improved
-              ? 'The smaller gap supports a label swap across these panels. It cannot confirm any one result.'
-              : 'The proposed change does not reduce the median gap. Leave these units on hold.'}
+              ? 'Swapping the units brings the numbers closer. It doesn’t prove that every result is correct.'
+              : 'Swapping the units didn’t improve the typical gap. Keep these results out of comparisons.'}
           </p>
           <small>
             {receipt
-              ? 'Measured on this load. Supplied data credit'
+              ? 'Calculated from this import. Credit for the supplied files'
               : 'Measured on the supplied synthetic data'}{' '}
             · MITRE ·{' '}
             <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
@@ -441,33 +480,30 @@ function Units({
         <section className="op-box op-action">
           <h2>{approved ? 'Approved correction' : 'Proposed correction'}</h2>
           <p>
-            Only the {number(evidence.panels * 2)} flagged results in {batch.id}{' '}
-            qualify. Keep the originals and leave albumin unchanged.
+            Only {number(evidence.panels * 2)} results in {batch.id} qualify. We keep the originals. Albumin stays unchanged.
           </p>
           <div>
             <strong>Total protein · 2885-2</strong>
-            <p>Read g/dL as g/L. Divide by 10 to store in g/dL.</p>
+            <p>Treat the label as grams per litre. Divide the number by 10 to get grams per decilitre.</p>
           </div>
           <div>
             <strong>Globulin · 10834-0</strong>
-            <p>Read g/L as g/dL. Keep the numeric value.</p>
+            <p>Read the number as grams per decilitre. The number stays the same.</p>
           </div>
           {receipt ? (
             <>
               <small>
-                Originals and earlier answers stay on record. Future questions
-                use{' '}
+                Earlier answers stay the same. New counts use{' '}
                 {approved
                   ? 'the corrected values'
-                  : 'only results outside this hold'}{' '}
-                and still pass through the privacy checks.
+                  : 'only results that are cleared for use'}{' '}
+                and still go through privacy checks.
               </small>
               {!receipt.current ? (
-                <p>Archived load. Only the current data can change.</p>
+                <p>This is an older import. You can only change the latest one.</p>
               ) : demo ? (
                 <p>
-                  Sign in with a data manager account outside the demo to change
-                  units.
+                  This demo is read only. A data manager can change units outside the demo.
                 </p>
               ) : (
                 (approved || improved) && (
@@ -518,8 +554,7 @@ function Units({
                 Approve correction <ArrowRight />
               </button>
               <small>
-                Both values stay out of comparisons pending review. Approval is
-                simulated.
+                We leave both values out until review. Approval here is only practice.
               </small>
             </>
           )}
@@ -540,7 +575,7 @@ function Units({
             {receipt
               ? 'This records your account and the time. ' +
                 (approved
-                  ? 'The flagged results will be held back again.'
+                  ? 'These results will be left out of comparisons again.'
                   : 'The corrected values will be available to future questions.')
               : 'This records a sample decision until sign-out. No source values or research counts will change.'}
           </p>
@@ -564,7 +599,7 @@ function Units({
                       fail(
                         e.name === 'Error'
                           ? e.message
-                          : 'Check the current decision before retrying.',
+                          : 'Check whether the change was saved before trying again.',
                       ),
                     )
                     .finally(() => wait(false))
@@ -598,10 +633,8 @@ function Inputs({
           <h1>Bad inputs</h1>
           <p>
             {checks
-              ? 'Load ' +
-                batch +
-                ' ran these checks on isolated synthetic fixtures. No test rows entered the hospital data.'
-              : 'Simulated checks show what happens to a bad row and when a whole load stops.'}
+              ? 'For load ' + batch + ', we tested Quorum with deliberately broken records. None entered the hospital data. Here’s what happened.'
+              : 'These practice examples show when we skip a row or stop the whole import.'}
           </p>
         </div>
       </div>
@@ -613,12 +646,14 @@ function Inputs({
           <article className="op-case" key={item.rule}>
             <div>
               <small>{item.file}</small>
-              <h2>{item.input}</h2>
+              <h2>{item.input === 'Who had an HbA1c of exactly 6% in a one-person fixture?'
+                ? 'A blood sugar test question about just one person'
+                : item.input}</h2>
             </div>
             <Badge>{item.outcome}</Badge>
             <div>
-              <strong>{item.rule}</strong>
-              <p>{item.reason}</p>
+              <strong>{({ date: 'Test date', start: 'Start date', unit: 'Test unit', duplicate: 'Duplicate', parent: 'Patient match', Header: 'Column headings' } as Record<string, string>)[item.rule] ?? item.rule}</strong>
+              <p>{explain(item.reason)}</p>
               {!checks && item.outcome !== 'Load stopped' && (
                 <a
                   href="#loads"
@@ -654,7 +689,7 @@ function LiveManager({ page, demo }: { page: string; demo?: boolean }) {
     return (
       <div className="op-empty">
         <h1>No loads yet</h1>
-        <p>Load the four files to see reports.</p>
+        <p>Import the four files to see how each one was checked.</p>
       </div>
     )
   if (!report.data) return report.notice

@@ -40,15 +40,15 @@ type Draft = {
   reason?: 'visitor_limit' | 'daily_limit' | 'word' | 'screen' | 'offline' | 'name' | 'unsupported' | 'changed'
 }
 
-export const unsupported = 'Not possible with these filters. Try one test value or range, the first or latest usable day, or a minimum number of records or days.'
-export const visitorLimit = 'You’ve used your AI questions for the last 24 hours. Try again tomorrow or use the form now.'
+export const unsupported = 'Not possible with these filters. Try a single test limit, a range or a minimum number of matching records.'
+export const visitorLimit = 'You’ve reached the 24-hour AI limit. You can still use the form to run a count.'
 export function dailyLimit() {
   const reset = new Date()
   reset.setUTCHours(24, 0, 0, 0)
   return 'Today’s shared AI allowance is used up. Try again after ' + localTime(reset.toISOString()) + ' or build a plan below.'
 }
 export const fallback =
-  'I couldn’t prepare a plan. Choose your filters below. Review them before running.'
+  'I couldn’t finish the plan. Choose who to count in the form below.'
 
 export function unfamiliar(text:string, spans?: [number,number][]) {
   const chars=Array.from(text.normalize('NFKC').replace(/[≥≤]/g, c=>c==='≥'?'>=':'<=').trim().replace(/\s+/g,' '))
@@ -124,7 +124,7 @@ export function Planning({
             current.reason === 'daily_limit' ? dailyLimit() :
             current.reason === 'visitor_limit' ? visitorLimit :
             current.steps?.includes('Planning service unavailable')
-              ? 'The approved AI service did not respond successfully. No backup was used. Build a plan manually or try later.'
+              ? 'The AI service didn’t answer. No other service was used. Try later or use the form below.'
               : current.reason === 'unsupported'
               ? 'Not possible. ' + (current.missing?.[0] || 'Try a patient count using the available filters.')
               : current.missing?.length
@@ -155,7 +155,7 @@ export function Planning({
           draft.revise || draft.choice_only ? 'Please confirm' : 'One more detail'}
       </h1>
       <p>
-        {draft?.question || 'Checking the reviewed vocabulary and filters.'}
+        {draft?.question || 'Checking your question.'}
       </p>
       <div role="status">
         <Steps steps={draft?.steps || []} />
@@ -167,7 +167,7 @@ export function Planning({
           {draft.summary && <>
             <h2>Use these filters?</h2>
             <ul>{draft.summary.map((line,i)=><li key={i}>{line}</li>)}</ul>
-            <p>Confirming opens the plan for review. It won’t run the count.</p>
+            <p>You can check the plan before you run it.</p>
             <button className="button" type="button" onClick={()=>submit({confirm:true})}>Confirm these filters <ArrowRight size={18}/></button>
           </>}
           <div className="end">
@@ -236,7 +236,7 @@ export function Planning({
         </button>
       )}
       <small className="note">
-        Only use made-up group criteria. Leave out names and personal details.
+        Use a made-up example. Leave out names and personal details.
       </small>
     </>
   )

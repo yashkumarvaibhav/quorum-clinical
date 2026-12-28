@@ -183,7 +183,7 @@ async function check(width) {
     .filter({ hasText: /Copied|manually/ })
     .waitFor()
   await shot('finding')
-  assert.match(await page.locator('.finding').innerText(), /12,773 panels/)
+  assert.match(await page.locator('.finding').innerText(), /12,773 sets of tests/)
   for (const role of [
     'Data manager',
     'Privacy officer',
@@ -223,13 +223,13 @@ async function check(width) {
   const beforeNamed = requests.length
   await page.fill('textarea', 'Does Mira Example have diabetes?')
   await button('Review plan').press('Enter')
-  await page.getByRole('alert').filter({ hasText: 'named person' }).waitFor()
+  await page.getByRole('alert').filter({ hasText: 'leave out names' }).waitFor()
   assert.equal(requests.length, beforeNamed)
   await page.fill('textarea', 'How many people took aspirin?')
   await button('Review plan').click()
   await wait('.issue')
   await shot('ask-unsupported')
-  assert.match(await page.locator('.issue').innerText(), /interpret/)
+  assert.match(await page.locator('.issue').innerText(), /understand the whole question/)
   await page.fill('textarea', ambiguous)
   await page.locator('textarea').press('Enter')
   await wait('.choices')

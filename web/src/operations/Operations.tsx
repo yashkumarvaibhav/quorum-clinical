@@ -34,13 +34,13 @@ const pages = {
     'Unit review',
     FlaskConical,
     'No units to review',
-    'Flagged panels will appear after a load.',
+    'After an import, test results that need review will appear here.',
   ],
   inputs: [
     'Bad inputs',
     TestTubes,
     'No input checks yet',
-    'Run a sample load to review rejected inputs.',
+    'Import the sample files to see which records failed.',
   ],
   decisions: [
     'Decision log',
@@ -58,7 +58,7 @@ const pages = {
     'Permissions',
     ShieldCheck,
     'No roles configured',
-    'Roles must be available before access can be assigned.',
+    'Set up roles before giving anyone access.',
   ],
 } as const
 type Staff = Exclude<Role, 'researcher'>
@@ -173,16 +173,16 @@ export function Operations({
         <div className="op-source">
           <Database size={15} />{' '}
           {invented
-            ? role === 'officer' ? 'Invented patients · Import examples only' : source
+            ? role === 'officer' ? 'Demo with invented patients. This log shows example decisions.' : source
             : connected
             ? role === 'officer'
-              ? 'Synthetic data · Hospital decisions'
+              ? 'Decisions for this hospital’s sample data'
               : role === 'manager'
-                ? 'Synthetic data · Verified imports'
+                ? 'Import checks for this hospital’s sample data'
                 : demo
                   ? 'Demo accounts · Read only'
-                  : 'Hospital accounts · Synthetic workspace'
-            : 'Sample data · Simulated session'}
+                  : 'Hospital accounts for this sample workspace'
+            : 'Practice only. Changes end when you leave.'}
         </div>
         {notice}
         {role === 'manager' && (

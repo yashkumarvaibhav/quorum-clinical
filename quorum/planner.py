@@ -488,6 +488,10 @@ def ambiguity(data):
         and len(list(MENTION.finditer(text))) > 1
     ):
         prompt = "Which conditions or medicines should I exclude? State each exclusion separately."
+    elif re.search(r"\bsince\b", masked):
+        prompt = (
+            "Should the starting day count too? Please say ‘after’ or ‘on or after’."
+        )
     elif re.search(r"\b(?:except|besides|other than|not both)\b", masked):
         prompt = "Which criteria should I keep and which should I exclude? Please use ‘with’ and ‘without’."
     else:

@@ -49,13 +49,13 @@ export function positions(rule: Rule, start: number, limit: number) {
 }
 
 const duplicate =
-  'Every source field matched a previous row. Kept the first copy.'
+  'This row appeared twice. We kept the first copy.'
 const missing =
-  'No matching patient in this load. Left the row out of the published data.'
+  'No patient matched this row, so we left it out.'
 const wrongUnit =
-  'The unit is unsupported for this test. Excluded the value from comparisons.'
+  'We couldn’t use this unit, so we left the value out of comparisons.'
 const impossible =
-  'The start day is not a calendar date. Excluded the event from the timeline.'
+  'The date doesn’t exist. We couldn’t place this event on the timeline.'
 
 function batch(id: string, time: string, size: number, review = false) {
   const files = [
@@ -64,7 +64,7 @@ function batch(id: string, time: string, size: number, review = false) {
         'Kept',
         size,
         'Unique patient',
-        'One valid source key. Removed identifying fields and linked records privately.',
+        'We matched each patient to their records and removed identifying details.',
       ],
     ]),
     report('conditions.csv', [
@@ -72,7 +72,7 @@ function batch(id: string, time: string, size: number, review = false) {
         'Kept',
         size * 8,
         'Valid diagnosis',
-        'Recognized diagnosis code and a matching patient.',
+        'We recognised the diagnosis and found the patient.',
       ],
       ['Set aside', 3, 'Unknown patient', missing],
     ]),
@@ -81,7 +81,7 @@ function batch(id: string, time: string, size: number, review = false) {
         'Kept',
         size * 12,
         'Matched prescription',
-        'Matched the product to a generic ingredient and checked the dates.',
+        'We found the medicine’s active ingredient and checked the dates.',
       ],
       ['Set aside', 2, 'Impossible date', impossible],
     ]),
@@ -90,7 +90,7 @@ function batch(id: string, time: string, size: number, review = false) {
         'Kept',
         size * 45,
         'Usable measurement',
-        'Known test and compatible unit. Converted to the standard scale.',
+        'We recognised the test and converted the result to its usual unit.',
       ],
       ['Removed', 18, 'Exact duplicate', duplicate],
       ['Set aside', 7, 'Unexpected unit', wrongUnit],
@@ -100,7 +100,7 @@ function batch(id: string, time: string, size: number, review = false) {
               'Set aside',
               protein.panels * 2,
               protein.version,
-              'Paired total protein and globulin labels appear reversed. Both values need review.',
+              'Two protein tests may have swapped unit labels. Check both results.',
             ] as const,
           ]
         : []),
@@ -148,37 +148,37 @@ export const badInputs = [
     rule: 'Missing header',
     input: 'A required column is missing',
     reason:
-      'Stopped the entire load before publication. The last good snapshot stayed live.',
+      'A column was missing. We refused the whole file and kept the previous data.',
     outcome: 'Load stopped',
   },
 ]
 
 export const roles = {
   researcher: ['Researcher', 'Ask questions and count patients.'],
-  manager: ['Data manager', 'Check imports and data quality.'],
-  officer: ['Privacy officer', 'Review decisions and control AI access.'],
+  manager: ['Data manager', 'Check files and review errors.'],
+  officer: ['Privacy officer', 'See why counts were refused and choose which AI is allowed.'],
   admin: ['Admin', 'Manage roles and access.'],
 }
 export type Role = keyof typeof roles
 export const roleKeys = Object.keys(roles) as Role[]
 export const permissions: Record<Role, string[]> = {
   researcher: [
-    'Build and run count plans',
-    'View answers and personal question history',
+    'Choose who to count and run the count',
+    'Review your questions and answers',
   ],
   manager: [
-    'Inspect file reports and row positions',
-    'Review bad inputs and approve unit corrections',
+    'See which rows passed or failed',
+    'Check bad records and approve changes to test units',
   ],
   officer: [
-    'Read the decision log and exact reasons',
-    'Compare requests with earlier answers',
-    'Approve AI connections, set text retention and inspect activity',
+    'See why each count was allowed or refused',
+    'Compare questions with earlier answers',
+    'Choose an AI service, set how long text is kept and check AI activity',
   ],
   admin: [
     'Invite, block and restore members',
     'Assign roles and review permissions',
-    'Register AI connections for officer approval',
+    'Add AI services for the privacy officer to approve',
   ],
 }
 export type Member = {

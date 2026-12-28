@@ -23,8 +23,8 @@ INTRODUCTION = re.compile(
 # Do not stem arbitrary words or apply approximate matching to user input.
 _TERMS = """
 count|cnt
-how many|hw many|how mny|how mnay|how manyy
-patients have|patients hav|pts hav|patients hv|pts hv
+how many|hw many|how mny|how mnay|how manyy|hw mny
+patients have|patients hav|pts hav|patients hv|pts hv|ppl hav|ppl hv
 patients|pateints|patinets|ptients|patints
 records|occasions
 at least|at or above
@@ -65,7 +65,7 @@ latest|más reciente|mais recente|la dernière mesure de|dernière mesure de|úl
 female patients|patientes
 female patient|patiente
 with|w/
-without|w/o
+without|w/o|w/out|w/ out|w / o|w / out
 
 prescription|Rx
 patients|pts
