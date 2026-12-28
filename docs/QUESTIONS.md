@@ -1,4 +1,3 @@
 # Open questions
 
-| # | Question | Default until answered | Answer |
-|---|---|---|---|
+There are no open questions.

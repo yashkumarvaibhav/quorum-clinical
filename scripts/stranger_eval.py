@@ -107,19 +107,25 @@ async def run(cases, output, ceiling):
         try:
             counts = Counter()
             with output.open("x", encoding="utf-8") as out:
-                for i in range(0, len(cases), 4):
-                    if spent() + 4 * planner.RESERVE > ceiling:
+                i = 0
+                while i < len(cases):
+                    # Shrink the batch near the limit. Additional requests
+                    # still require their own full reservation.
+                    balance = ceiling - spent()
+                    width = min(4, max(1, balance // (2 * planner.RESERVE)))
+                    if balance < planner.RESERVE:
                         raise RuntimeError("budget")
                     for record in await asyncio.gather(
                         *(
-                            score(client, c, ceiling - 3 * planner.RESERVE)
-                            for c in cases[i : i + 4]
+                            score(client, c, ceiling - (width - 1) * planner.RESERVE)
+                            for c in cases[i : i + width]
                         )
                     ):
                         counts[record["outcome"]] += 1
                         print(
                             json.dumps(record, ensure_ascii=False), file=out, flush=True
                         )
+                    i += width
                     print(dict(counts), spent(), flush=True)
         finally:
             await client.post("/logout", json={})

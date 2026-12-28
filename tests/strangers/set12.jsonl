@@ -1,0 +1,100 @@
+{"question": "Count the patients who received an epi injection (vial).", "expected": {"all": [{"product": "1660014"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Number of individuals with Metabolic Syndrome X post‑sacubitril?", "expected": {"all": [{"diagnosis": "237602007", "when": "after"}], "anchor": {"drug": "sacubitril"}}, "writer": "openai/gpt-oss-120b"}
+{"question": "How many female patients with a stroke received a rocuronium injection?", "expected": {"all": [{"product": "1234995"}, {"diagnosis": "230690007"}], "sex": "F"}, "writer": "openai/gpt-oss-120b"}
+{"question": "Count the folks who’ve had an appendectomy.", "expected": {"all": [{"diagnosis": "428251008"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Number of people taking ethinyl estradiol?", "expected": {"all": [{"drug": "ethinyl estradiol"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "How many patients have been prescribed nitrofurantoin?", "expected": {"all": [{"drug": "nitrofurantoin"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Count the records with a platelet count test plus a simvastatin prescription.", "expected": {"all": [{"lab": "26515-7"}, {"drug": "simvastatin"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Number of guys with cholelithiasis?", "expected": {"all": [{"diagnosis": "235919008"}], "sex": "M"}, "writer": "openai/gpt-oss-120b"}
+{"question": "How many patients are receiving paclitaxel?", "expected": {"all": [{"drug": "paclitaxel"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Count the patients with an automated MCV (mean corpuscular volume) test.", "expected": {"all": [{"lab": "787-2"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Number of people on heparin who suffered a concussion causing them to lose consciousness.", "expected": {"all": [{"drug": "heparin"}, {"diagnosis": "62564004"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "How many women are on nicotine?", "expected": {"all": [{"drug": "nicotine"}], "sex": "F"}, "writer": "openai/gpt-oss-120b"}
+{"question": "Count the people diagnosed with gout who also take fluoxetine.", "expected": {"all": [{"diagnosis": "90560007"}, {"drug": "fluoxetine"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Number of individuals prescribed the meperidine 50 mg tablet.", "expected": {"all": [{"product": "861467"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "How many patients received an acetaminophen 325 mg tablet?", "expected": {"all": [{"product": "313782"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Count the individuals who got a 500 mg amoxicillin tablet.", "expected": {"all": [{"product": "308192"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Number of male subjects with the abdomen palpation lab result.", "expected": {"all": [{"lab": "80271-0"}], "sex": "M"}, "writer": "openai/gpt-oss-120b"}
+{"question": "How many patients have a Body temperature lab record?", "expected": {"all": [{"lab": "8310-5"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Count the folks who received the Camila norethindrone pack A.", "expected": {"all": [{"product": "748962"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Number of female individuals on estradiol valerate plus fluoxetine.", "expected": {"all": [{"drug": "estradiol valerate"}, {"drug": "fluoxetine"}], "sex": "F"}, "writer": "openai/gpt-oss-120b"}
+{"question": "How many patients are on both norgestimate and colchicine?", "expected": {"all": [{"drug": "norgestimate"}, {"drug": "colchicine"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Count the folks who have a digoxin prescription.", "expected": {"all": [{"drug": "digoxin"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Number of female folks on duloxetine medication.", "expected": {"all": [{"drug": "duloxetine"}], "sex": "F"}, "writer": "openai/gpt-oss-120b"}
+{"question": "How many women are on aspirin?", "expected": {"all": [{"drug": "aspirin"}], "sex": "F"}, "writer": "openai/gpt-oss-120b"}
+{"question": "Count female patients with a Soybean IgE antibody lab result in serum.", "expected": {"all": [{"lab": "6248-9"}], "sex": "F"}, "writer": "openai/gpt-oss-120b"}
+{"question": "Number of male folks with a drug overdose.", "expected": {"all": [{"diagnosis": "55680006"}], "sex": "M"}, "writer": "openai/gpt-oss-120b"}
+{"question": "How many patients have a urea nitrogen lab after their first diagnosis of localized primary osteoarthritis of the hand?", "expected": {"all": [{"lab": "3094-0", "when": "after"}], "anchor": {"diagnosis": "201834006"}}, "writer": "openai/gpt-oss-120b"}
+{"question": "Count the number of people with an RDW lab performed by automated count.", "expected": {"all": [{"lab": "21000-5"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Number of individuals with a thigh laceration after the first meperidine.", "expected": {"all": [{"diagnosis": "283385000", "when": "after"}], "anchor": {"drug": "meperidine"}}, "writer": "openai/gpt-oss-120b"}
+{"question": "How many men were given epinephrine?", "expected": {"all": [{"drug": "epinephrine"}], "sex": "M"}, "writer": "openai/gpt-oss-120b"}
+{"question": "Count male patients with alkaline phosphatase ≥ 5 U/L in serum/plasma.", "expected": {"all": [{"lab": "6768-6", "op": ">=", "value": "5", "unit": "U/L"}], "sex": "M"}, "writer": "openai/gpt-oss-120b"}
+{"question": "Number of individuals with proliferative diabetic retinopathy from type II diabetes.", "expected": {"all": [{"diagnosis": "1501000119109"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "How many patients have any history of hospitalizations plus outpatient visits?", "expected": {"all": [{"lab": "46240-8"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Count the individuals using the 10 mg tacrine capsule product.", "expected": {"all": [{"product": "313185"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Number of folks with a concussion (no blackout) plus a traumatic brain injury?", "expected": {"all": [{"diagnosis": "275272006"}, {"diagnosis": "62106007"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Give me the count of men taking carvedilol 25 mg tablets who have colon cancer.", "expected": {"all": [{"product": "200033"}, {"diagnosis": "93761005"}], "sex": "M"}, "writer": "openai/gpt-oss-120b"}
+{"question": "Count the patients with an erythrocytes per volume lab done by automated count.", "expected": {"all": [{"lab": "789-8"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Number of people with a bullet wound plus stage‑1 non‑small cell carcinoma of the lung?", "expected": {"all": [{"diagnosis": "262574004"}, {"diagnosis": "424132000"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "How many patients have a history of a heart attack?", "expected": {"all": [{"diagnosis": "399211009"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Count the individuals diagnosed with overlapping colon cancer.", "expected": {"all": [{"diagnosis": "109838007"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Number of people on a pregabalin drug?", "expected": {"all": [{"drug": "pregabalin"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "How many patients have been given meperidine?", "expected": {"all": [{"drug": "meperidine"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Count the folks with CHD.", "expected": {"all": [{"diagnosis": "53741008"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Number of people who suffered a first‑degree burn?", "expected": {"all": [{"diagnosis": "403190006"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "How many patients are diagnosed with major depressive disorder?", "expected": {"all": [{"diagnosis": "370143000"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Count the individuals with a 'Response to cancer treatment' lab entry.", "expected": {"all": [{"lab": "88040-1"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Number of patients reported as having Alzheimer’s disease", "expected": {"all": [{"diagnosis": "26929004"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "How many patients have a lab record of Polyp size greatest dimension by CAP cancer protocols after their first tacrine prescription?", "expected": {"all": [{"lab": "33756-8", "when": "after"}], "anchor": {"drug": "tacrine"}}, "writer": "openai/gpt-oss-120b"}
+{"question": "Count the people with a lab of protein measured in blood (serum/plasma)?", "expected": {"all": [{"lab": "2885-2"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Number of people with an acetaminophen drug record", "expected": {"all": [{"drug": "acetaminophen"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "How many individuals were given vitamin K?", "expected": {"all": [{"drug": "vitamin k"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Count patients who received the Liletta 52 mg levonorgestrel device?", "expected": {"all": [{"product": "1605257"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Number of patients with a foot laceration after first being diagnosed with chronic sinusitis", "expected": {"all": [{"diagnosis": "284551006", "when": "after"}], "anchor": {"diagnosis": "40055000"}}, "writer": "openai/gpt-oss-120b"}
+{"question": "How many have the lisinopril 10 mg tablet product?", "expected": {"all": [{"product": "314076"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Count the individuals with a cisplatin injection?", "expected": {"all": [{"product": "1736854"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Number of individuals with concussion and alcoholism together", "expected": {"all": [{"diagnosis": "110030002"}, {"diagnosis": "7200002"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "How many have a lab for systolic blood pressure?", "expected": {"all": [{"lab": "8480-6"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Count men diagnosed with chronic sinusitis?", "expected": {"all": [{"diagnosis": "40055000"}], "sex": "M"}, "writer": "openai/gpt-oss-120b"}
+{"question": "Number of people on a clopidogrel 75 mg tablet?", "expected": {"all": [{"product": "309362"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "How many men got a vitamin B12 injection?", "expected": {"all": [{"product": "2001499"}], "sex": "M"}, "writer": "openai/gpt-oss-120b"}
+{"question": "Count the people prescribed tamoxifen.", "expected": {"all": [{"drug": "tamoxifen"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Number of individuals on nitroglycerin?", "expected": {"all": [{"drug": "nitroglycerin"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "How many women have a predicted GFR (ml/min/1.73 m²) result?", "expected": {"all": [{"lab": "33914-3"}], "sex": "F"}, "writer": "openai/gpt-oss-120b"}
+{"question": "Count male patients with protein presence in urine by test strip.", "expected": {"all": [{"lab": "20454-5"}], "sex": "M"}, "writer": "openai/gpt-oss-120b"}
+{"question": "Number of male folks with glucose on urine dipstick?", "expected": {"all": [{"lab": "25428-4"}], "sex": "M"}, "writer": "openai/gpt-oss-120b"}
+{"question": "How many patients taking the acetaminophen/dextromethorphan/doxylamine liquid also have chronic obstructive bronchitis?", "expected": {"all": [{"product": "1043400"}, {"diagnosis": "185086009"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Count female patients on nitrofurantoin 50 mg caps.", "expected": {"all": [{"product": "311995"}], "sex": "F"}, "writer": "openai/gpt-oss-120b"}
+{"question": "Number of individuals taking prednisone 5 mg?", "expected": {"all": [{"product": "312617"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "How many patients have a protein measurement (mass/volume) in urine by test strip?", "expected": {"all": [{"lab": "5804-0"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Count the individuals diagnosed with diabetic retinopathy due to type 2 diabetes.", "expected": {"all": [{"diagnosis": "422034002"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Number of people on donepezil therapy?", "expected": {"all": [{"drug": "donepezil"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "How many women are on alendronic acid?", "expected": {"all": [{"drug": "alendronic acid"}], "sex": "F"}, "writer": "openai/gpt-oss-120b"}
+{"question": "Count people whose records show cardiac arrest history.", "expected": {"all": [{"diagnosis": "429007001"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Number of people taking atorvastatin 80 mg tablets?", "expected": {"all": [{"product": "259255"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "How many patients have been prescribed fexofenadine?", "expected": {"all": [{"drug": "fexofenadine"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Count the records showing Aspartate aminotransferase ≥ 10 U/L.", "expected": {"all": [{"lab": "1920-8", "op": ">=", "value": "10", "unit": "U/L"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Number of people with a serum Latex IgE lab?", "expected": {"all": [{"lab": "6158-0"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "How many patients have been treated with oxaliplatin?", "expected": {"all": [{"drug": "oxaliplatin"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Count male patients prescribed leucovorin.", "expected": {"all": [{"drug": "leucovorin"}], "sex": "M"}, "writer": "openai/gpt-oss-120b"}
+{"question": "Number of people with acute bronchitis?", "expected": {"all": [{"diagnosis": "10509002"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "How many patients are on captopril 25 mg tablets and also have chronic sinusitis?", "expected": {"all": [{"product": "833036"}, {"diagnosis": "40055000"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Count the individuals prescribed fluticasone propionate inhaler.", "expected": {"all": [{"product": "895994"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Number of female folks on the 5 mg amlodipine tablet?", "expected": {"all": [{"product": "197361"}], "sex": "F"}, "writer": "openai/gpt-oss-120b"}
+{"question": "How many people have been diagnosed with type‑2 diabetes?", "expected": {"all": [{"diagnosis": "44054006"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Count patients with a subluxated wrist fracture.", "expected": {"all": [{"diagnosis": "263102004"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Number of youngsters with asthma diagnosed in childhood?", "expected": {"all": [{"diagnosis": "233678006"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "How many men have a recorded RDW lab and a colon polyp diagnosis?", "expected": {"all": [{"lab": "30385-9"}, {"diagnosis": "68496003"}], "sex": "M"}, "writer": "openai/gpt-oss-120b"}
+{"question": "Count male patients taking the nitrofurantoin liquid formulation.", "expected": {"all": [{"product": "311989"}], "sex": "M"}, "writer": "openai/gpt-oss-120b"}
+{"question": "Number of individuals taking penicillin V 500 mg tablets?", "expected": {"all": [{"product": "834102"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "How many women use hydrocortisone cream and have perennial allergic rhinitis?", "expected": {"all": [{"product": "106258"}, {"diagnosis": "446096008"}], "sex": "F"}, "writer": "openai/gpt-oss-120b"}
+{"question": "Count people prescribed memantine.", "expected": {"all": [{"drug": "memantine"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Number of folks with recurrent urinary tract infection?", "expected": {"all": [{"diagnosis": "197927001"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "How many records show serum globulin ≤ 10 g/dL?", "expected": {"all": [{"lab": "10834-0", "op": "<=", "value": "10", "unit": "g/dL"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Count individuals diagnosed with colon secondary cancer.", "expected": {"all": [{"diagnosis": "94260004"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Number of male folks on a norethynodrel drug?", "expected": {"all": [{"drug": "norethynodrel"}], "sex": "M"}, "writer": "openai/gpt-oss-120b"}
+{"question": "After the first tubal pregnancy diagnosis, how many men had a Microalbumin Creatinine Ratio lab?", "expected": {"all": [{"lab": "14959-1", "when": "after"}], "sex": "M", "anchor": {"diagnosis": "79586000"}}, "writer": "openai/gpt-oss-120b"}
+{"question": "Count the folks prescribed cefuroxime at any time.", "expected": {"all": [{"drug": "cefuroxime"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Number of female users of the hydrocodone‑acetaminophen (7.5 mg) product?", "expected": {"all": [{"product": "857005"}], "sex": "F"}, "writer": "openai/gpt-oss-120b"}
+{"question": "How many patients diagnosed with primary fibromyalgia syndrome are also taking captopril?", "expected": {"all": [{"diagnosis": "95417003"}, {"drug": "captopril"}]}, "writer": "openai/gpt-oss-120b"}
+{"question": "Count the folks labeled with stage 2 chronic kidney disease.", "expected": {"all": [{"diagnosis": "431856006"}]}, "writer": "openai/gpt-oss-120b"}

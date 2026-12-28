@@ -1,0 +1,100 @@
+{"question": "How many people were prescribed both prednisone and valsartan?", "expected": {"all": [{"drug": "prednisone"}, {"drug": "valsartan"}]}, "writer": "muse-ember-1.1"}
+{"question": "Who had impaired cognition?", "expected": {"all": [{"diagnosis": "386806002"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many took digoxin 0.125 mg tablets?", "expected": {"all": [{"product": "197604"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many people answered about having health insurance or another health care plan?", "expected": {"all": [{"lab": "63513-6"}]}, "writer": "muse-ember-1.1"}
+{"question": "chlorpheniramine users — how many?", "expected": {"all": [{"drug": "chlorpheniramine"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many used acetaminophen-dextromethorphan-doxylamine in liquid form?", "expected": {"all": [{"product": "1043400"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many men were on calcium carbonate?", "expected": {"all": [{"drug": "calcium carbonate"}], "sex": "M"}, "writer": "muse-ember-1.1"}
+{"question": "Got hydrocodone prescribed — how many people is that?", "expected": {"all": [{"drug": "hydrocodone"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many women have ever had a cardiac arrest before?", "expected": {"all": [{"diagnosis": "429007001"}], "sex": "F"}, "writer": "muse-ember-1.1"}
+{"question": "Left ventricular ejection fraction results on file for how many people?", "expected": {"all": [{"lab": "10230-1"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many were given nitrofurantoin suspension?", "expected": {"all": [{"product": "311989"}]}, "writer": "muse-ember-1.1"}
+{"question": "People diagnosed with a seizure disorder: how many?", "expected": {"all": [{"diagnosis": "128613002"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many men had a cardiac arrest and were prescribed leucovorin?", "expected": {"all": [{"diagnosis": "410429000"}, {"drug": "leucovorin"}], "sex": "M"}, "writer": "muse-ember-1.1"}
+{"question": "How many people live with chronic, intractable migraines without aura?", "expected": {"all": [{"diagnosis": "124171000119105"}]}, "writer": "muse-ember-1.1"}
+{"question": "pen V prescriptions — how many people got it?", "expected": {"all": [{"drug": "penicillin v"}]}, "writer": "muse-ember-1.1"}
+{"question": "Women on loratadine, how many are there?", "expected": {"all": [{"drug": "loratadine"}], "sex": "F"}, "writer": "muse-ember-1.1"}
+{"question": "How many folks have had a total cholesterol test on record?", "expected": {"all": [{"lab": "2093-3"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many people are using Yaz, the drospirenone + ethinyl estradiol combination pack?", "expected": {"all": [{"product": "748856"}]}, "writer": "muse-ember-1.1"}
+{"question": "Men taking hydrocodone acetaminophen 7.5 mg combination — how many?", "expected": {"all": [{"product": "857005"}], "sex": "M"}, "writer": "muse-ember-1.1"}
+{"question": "How many people have had their abuse status recorded?", "expected": {"all": [{"lab": "28245-9"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many people with pneumonia take ferrous sulfate 325 mg tablets?", "expected": {"all": [{"product": "310325"}, {"diagnosis": "233604007"}]}, "writer": "muse-ember-1.1"}
+{"question": "count of people bleeding from their anus?", "expected": {"all": [{"diagnosis": "6072007"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many men have a pain severity score recorded on that 0-10 verbal numeric rating scale?", "expected": {"all": [{"lab": "72514-3"}], "sex": "M"}, "writer": "muse-ember-1.1"}
+{"question": "Guys with second-degree burns — how many?", "expected": {"all": [{"diagnosis": "403191005"}], "sex": "M"}, "writer": "muse-ember-1.1"}
+{"question": "how many people have an HIV status recorded?", "expected": {"all": [{"lab": "55277-8"}]}, "writer": "muse-ember-1.1"}
+{"question": "count of folks taking furosemide 40 mg tablets?", "expected": {"all": [{"product": "313988"}]}, "writer": "muse-ember-1.1"}
+{"question": "how many people had bilirubin present in urine on a test strip and also had a middle ear infection?", "expected": {"all": [{"lab": "5770-3"}, {"diagnosis": "65363002"}]}, "writer": "muse-ember-1.1"}
+{"question": "how many women have macular edema and retinopathy due to type 2 diabetes?", "expected": {"all": [{"diagnosis": "97331000119101"}], "sex": "F"}, "writer": "muse-ember-1.1"}
+{"question": "how many people were prescribed atorvastatin?", "expected": {"all": [{"drug": "atorvastatin"}]}, "writer": "muse-ember-1.1"}
+{"question": "how many guys with long-term sinusitis got etoposide injections?", "expected": {"all": [{"product": "1734340"}, {"diagnosis": "40055000"}], "sex": "M"}, "writer": "muse-ember-1.1"}
+{"question": "anyone on levothyroxine 75 mcg tablets — how many people is that?", "expected": {"all": [{"product": "966222"}]}, "writer": "muse-ember-1.1"}
+{"question": "how many folks took astemizole 10 mg tablet pills?", "expected": {"all": [{"product": "197378"}]}, "writer": "muse-ember-1.1"}
+{"question": "how many people had calcium in serum or plasma under 45 mg/dL?", "expected": {"all": [{"lab": "17861-6", "op": "<", "value": "45", "unit": "mg/dL"}]}, "writer": "muse-ember-1.1"}
+{"question": "urine odor test result on file — how many people?", "expected": {"all": [{"lab": "5767-9"}]}, "writer": "muse-ember-1.1"}
+{"question": "how many people were taking both simvastatin and donepezil?", "expected": {"all": [{"drug": "simvastatin"}, {"drug": "donepezil"}]}, "writer": "muse-ember-1.1"}
+{"question": "how many folks have a BMI percentile by age and gender recorded?", "expected": {"all": [{"lab": "59576-9"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many women have gotten the etonogestrel implant in their arm?", "expected": {"all": [{"product": "389221"}], "sex": "F"}, "writer": "muse-ember-1.1"}
+{"question": "count of females prescribed clonazepam?", "expected": {"all": [{"drug": "clonazepam"}], "sex": "F"}, "writer": "muse-ember-1.1"}
+{"question": "how many people had an NT-proBNP test done?", "expected": {"all": [{"lab": "33762-6"}]}, "writer": "muse-ember-1.1"}
+{"question": "how many folks have year-round allergic rhinitis that shifts with the seasons and also take amiodarone?", "expected": {"all": [{"diagnosis": "232353008"}, {"drug": "amiodarone"}]}, "writer": "muse-ember-1.1"}
+{"question": "people living with chronic pain — how many?", "expected": {"all": [{"diagnosis": "82423001"}]}, "writer": "muse-ember-1.1"}
+{"question": "how many people have a soybean IgE antibody test in serum on record?", "expected": {"all": [{"lab": "6248-9"}]}, "writer": "muse-ember-1.1"}
+{"question": "how many people used Epogen (epoetin alfa)?", "expected": {"all": [{"product": "205923"}]}, "writer": "muse-ember-1.1"}
+{"question": "Jolivette norethindrone pill pack C users — how many are there?", "expected": {"all": [{"product": "757594"}]}, "writer": "muse-ember-1.1"}
+{"question": "how many people have blood hematocrit by automated count <= 100%?", "expected": {"all": [{"lab": "4544-3", "op": "<=", "value": "100", "unit": "%"}]}, "writer": "muse-ember-1.1"}
+{"question": "how many people got a concussion brain injury after first starting carvedilol?", "expected": {"all": [{"diagnosis": "110030002", "when": "after"}], "anchor": {"drug": "carvedilol"}}, "writer": "muse-ember-1.1"}
+{"question": "count people with LDL cholesterol > 10 mg/dL?", "expected": {"all": [{"lab": "18262-6", "op": ">", "value": "10", "unit": "mg/dL"}]}, "writer": "muse-ember-1.1"}
+{"question": "how many men had glucose in urine by test strip checked and have had a myocardial infarction (heart attack)?", "expected": {"all": [{"lab": "25428-4"}, {"diagnosis": "22298006"}], "sex": "M"}, "writer": "muse-ember-1.1"}
+{"question": "How many people have taken astemizole?", "expected": {"all": [{"drug": "astemizole"}]}, "writer": "muse-ember-1.1"}
+{"question": "After a first child attention deficit disorder diagnosis, how many folks went on the donepezil + memantine capsules?", "expected": {"all": [{"product": "1599803", "when": "after"}], "anchor": {"diagnosis": "192127007"}}, "writer": "muse-ember-1.1"}
+{"question": "How many had total bilirubin in urine by test strip of >= 45 mg/dL?", "expected": {"all": [{"lab": "20505-4", "op": ">=", "value": "45", "unit": "mg/dL"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many women have chronic sinusitis?", "expected": {"all": [{"diagnosis": "40055000"}], "sex": "F"}, "writer": "muse-ember-1.1"}
+{"question": "People with a blighted ovum who also got paclitaxel injections — how many?", "expected": {"all": [{"product": "583214"}, {"diagnosis": "35999006"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many people took the 2.5 mg amlodipine tablets?", "expected": {"all": [{"product": "308136"}]}, "writer": "muse-ember-1.1"}
+{"question": "Number of people who had a latex IgE antibody test in serum?", "expected": {"all": [{"lab": "6158-0"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many males with childhood asthma had a Mirena levonorgestrel 52 mg device?", "expected": {"all": [{"product": "807283"}, {"diagnosis": "233678006"}], "sex": "M"}, "writer": "muse-ember-1.1"}
+{"question": "How many took fluticasone propionate and had weight-for-length measured for age and sex?", "expected": {"all": [{"lab": "77606-2"}, {"drug": "fluticasone propionate"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many people have a history of heart attack and osteoarthritis of the knee?", "expected": {"all": [{"diagnosis": "399211009"}, {"diagnosis": "239873007"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many folks have been on Verzenio (abemaciclib)?", "expected": {"all": [{"product": "1946840"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many people had systolic blood pressure checked?", "expected": {"all": [{"lab": "8480-6"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many people had less than 5 mg/dL of glucose on a urine test strip?", "expected": {"all": [{"lab": "5792-7", "op": "<", "value": "5", "unit": "mg/dL"}]}, "writer": "muse-ember-1.1"}
+{"question": "After a first gallstones diagnosis, how many people later developed proliferative diabetic retinopathy caused by type II diabetes?", "expected": {"all": [{"diagnosis": "1501000119109", "when": "after"}], "anchor": {"diagnosis": "235919008"}}, "writer": "muse-ember-1.1"}
+{"question": "How many people were given 5 mg diazepam tablets?", "expected": {"all": [{"product": "197591"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many had both a leuprolide syringe and microalbuminuria from type 2 diabetes?", "expected": {"all": [{"product": "752899"}, {"diagnosis": "90781000119102"}]}, "writer": "muse-ember-1.1"}
+{"question": "For how many men is a cause of death listed?", "expected": {"all": [{"lab": "69453-9"}], "sex": "M"}, "writer": "muse-ember-1.1"}
+{"question": "How many folks have been prescribed tazobactam?", "expected": {"all": [{"drug": "tazobactam"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many people are taking losartan?", "expected": {"all": [{"drug": "losartan"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many people suffer from atopic dermatitis (eczema)?", "expected": {"all": [{"diagnosis": "24079001"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many people got vitamin B12 shots?", "expected": {"all": [{"product": "2001499"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many women used lisinopril 10 mg tablets?", "expected": {"all": [{"product": "314076"}], "sex": "F"}, "writer": "muse-ember-1.1"}
+{"question": "How many people took fexofenadine 30 mg tablets?", "expected": {"all": [{"product": "997488"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many people had a primary tumor clinically classed as cancer?", "expected": {"all": [{"lab": "21905-5"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many people have had a serum or plasma ferritin level checked?", "expected": {"all": [{"lab": "2276-4"}]}, "writer": "muse-ember-1.1"}
+{"question": "Calculated serum globulin — how many folks have that lab result?", "expected": {"all": [{"lab": "10834-0"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many patients were prescribed sacubitril?", "expected": {"all": [{"drug": "sacubitril"}]}, "writer": "muse-ember-1.1"}
+{"question": "memantine prescriptions — how many people got one?", "expected": {"all": [{"drug": "memantine"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many people had a laceration, a deep cut, in their forearm?", "expected": {"all": [{"diagnosis": "283371005"}]}, "writer": "muse-ember-1.1"}
+{"question": "For males, how many had an automated MCH entitic mass count test done?", "expected": {"all": [{"lab": "785-6"}], "sex": "M"}, "writer": "muse-ember-1.1"}
+{"question": "heparin — how many folks were on it?", "expected": {"all": [{"drug": "heparin"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many men had a glucose lab test?", "expected": {"all": [{"lab": "2339-0"}], "sex": "M"}, "writer": "muse-ember-1.1"}
+{"question": "How many people were prescribed hydrocodone acetaminophen 5 mg combination?", "expected": {"all": [{"product": "856987"}]}, "writer": "muse-ember-1.1"}
+{"question": "Male history of hospitalizations plus outpatient visits — how many people is that?", "expected": {"all": [{"lab": "46240-8"}], "sex": "M"}, "writer": "muse-ember-1.1"}
+{"question": "clopidogrel scripts: how many people had a prescription for it?", "expected": {"all": [{"drug": "clopidogrel"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many women were given allopurinol?", "expected": {"all": [{"drug": "allopurinol"}], "sex": "F"}, "writer": "muse-ember-1.1"}
+{"question": "How many people had a DALY lab test taken?", "expected": {"all": [{"lab": "DALY"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many people have ever had a heart attack?", "expected": {"all": [{"diagnosis": "22298006"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many people have had their blood checked for cat dander IgE antibodies?", "expected": {"all": [{"lab": "6833-8"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many men have pulmonary emphysema?", "expected": {"all": [{"diagnosis": "87433001"}], "sex": "M"}, "writer": "muse-ember-1.1"}
+{"question": "How many women with breast cancer were given atropine injections?", "expected": {"all": [{"product": "1190795"}, {"diagnosis": "254837009"}], "sex": "F"}, "writer": "muse-ember-1.1"}
+{"question": "How many people with a tubal pregnancy used an epinephrine auto-injector?", "expected": {"all": [{"product": "1870230"}, {"diagnosis": "79586000"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many women were given tacrine 10 mg capsules?", "expected": {"all": [{"product": "313185"}], "sex": "F"}, "writer": "muse-ember-1.1"}
+{"question": "How many men have localized primary osteoarthritis of the hand?", "expected": {"all": [{"diagnosis": "201834006"}], "sex": "M"}, "writer": "muse-ember-1.1"}
+{"question": "How many women have nonproliferative diabetic retinopathy due to type 2 diabetes?", "expected": {"all": [{"diagnosis": "1551000119108"}], "sex": "F"}, "writer": "muse-ember-1.1"}
+{"question": "How many people got acute viral pharyngitis after first being diagnosed with acute bacterial sinusitis?", "expected": {"all": [{"diagnosis": "195662009", "when": "after"}], "anchor": {"diagnosis": "75498004"}}, "writer": "muse-ember-1.1"}
+{"question": "How many people were diagnosed with both a secondary malignant neoplasm of the colon and a second-degree burn?", "expected": {"all": [{"diagnosis": "94260004"}, {"diagnosis": "403191005"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many people have viral sinusitis?", "expected": {"all": [{"diagnosis": "444814009"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many men are on aspirin 81 mg tablets?", "expected": {"all": [{"product": "243670"}], "sex": "M"}, "writer": "muse-ember-1.1"}
+{"question": "What's the count of people taking ferrous sulfate who also have high triglycerides?", "expected": {"all": [{"drug": "ferrous sulfate"}, {"diagnosis": "302870006"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many people take captopril 25 mg tablets?", "expected": {"all": [{"product": "833036"}]}, "writer": "muse-ember-1.1"}
+{"question": "How many people have a serum iron binding capacity result of 10 ug/dL or less?", "expected": {"all": [{"lab": "2500-7", "op": "<=", "value": "10", "unit": "ug/dL"}]}, "writer": "muse-ember-1.1"}

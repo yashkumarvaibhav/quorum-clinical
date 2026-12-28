@@ -898,3 +898,703 @@
 {"round":"08","number":98,"outcome":"tap","tap":"How many patients had a diagnosis of ankle sprain?","plan":{"all":[{"diagnosis":"44465007"}]}}
 {"round":"08","number":99,"outcome":"direct","plan":{"all":[{"drug":"levonorgestrel"}]}}
 {"round":"08","number":100,"outcome":"tap","tap":"How many patients were prescribed hydrocodone acetaminophen unspecified strength?","plan":{"all":[{"product":"856980"}]}}
+{"round":"09","number":1,"outcome":"tap","tap":"How many patients were prescribed calcium carbonate?","plan":{"all":[{"drug":"calcium carbonate"}]}}
+{"round":"09","number":2,"outcome":"tap","tap":"How many patients had urine bilirubin level less than 45 mg/dL?","plan":{"all":[{"op":"<","lab":"20505-4","unit":"mg/dL","value":"45"}]}}
+{"round":"09","number":3,"outcome":"tap","tap":"Count of people prescribed verapamil?","plan":{"all":[{"drug":"verapamil"}]}}
+{"round":"09","number":4,"outcome":"tap","tap":"Count of people diagnosed with epilepsy?","plan":{"all":[{"diagnosis":"84757009"}]}}
+{"round":"09","number":5,"outcome":"direct","plan":{"all":[{"drug":"leuprolide"}]}}
+{"round":"09","number":6,"outcome":"tap","tap":"How many patients had a diagnosis of dysarthria?","plan":{"all":[{"diagnosis":"8011004"}]}}
+{"round":"09","number":7,"outcome":"tap","tap":"How many patients had cat dander allergy test on file?","plan":{"all":[{"lab":"6833-8"}]}}
+{"round":"09","number":8,"outcome":"tap","tap":"How many patients had progesterone receptor test on file?","plan":{"all":[{"lab":"85339-0"}]}}
+{"round":"09","number":9,"outcome":"direct","plan":{"all":[{"diagnosis":"386806002"},{"drug":"prednisone"}]}}
+{"round":"09","number":10,"outcome":"stop","detail":"What age range and which event should I use to measure age?"}
+{"round":"09","number":11,"outcome":"direct","plan":{"all":[{"diagnosis":"363406005"}]}}
+{"round":"09","number":12,"outcome":"stop","detail":"Could that be a person’s name? I couldn’t match it safely in the data catalog. Please rephrase using only group criteria."}
+{"round":"09","number":13,"outcome":"tap","tap":"Count of people with any whole blood creatinine result who also took acetaminophen","plan":{"all":[{"lab":"38483-4"},{"drug":"acetaminophen"}]}}
+{"round":"09","number":14,"outcome":"tap","tap":"How many patients had a diagnosis of unknown fetal complication?","plan":{"all":[{"diagnosis":"156073000"}]}}
+{"round":"09","number":15,"outcome":"tap","tap":"How many patients were prescribed astemizole 10 mg tablet?","plan":{"all":[{"product":"197378"}]}}
+{"round":"09","number":16,"outcome":"direct","plan":{"all":[{"diagnosis":"386806002"},{"drug":"clavulanate"}]}}
+{"round":"09","number":17,"outcome":"direct","plan":{"all":[{"diagnosis":"368581000119106"}],"sex":"F"}}
+{"round":"09","number":18,"outcome":"tap","tap":"How many patients had NYHA objective assessment on file?","plan":{"all":[{"lab":"88021-1"}]}}
+{"round":"09","number":19,"outcome":"direct","plan":{"all":[{"when":"after","diagnosis":"69896004"}],"anchor":{"diagnosis":"22298006"}}}
+{"round":"09","number":20,"outcome":"stop","detail":"No matching entry for that wording in this data’s reviewed catalog. Check the name or search the filters. Nothing was sent."}
+{"round":"09","number":21,"outcome":"direct","plan":{"all":[{"drug":"valsartan"}]}}
+{"round":"09","number":22,"outcome":"tap","tap":"How many patients were prescribed piperacillin tazobactam injection?","plan":{"all":[{"product":"1659149"}]}}
+{"round":"09","number":23,"outcome":"tap","tap":"How many patients were prescribed norgestimate combination pack B?","plan":{"all":[{"product":"751905"}]}}
+{"round":"09","number":24,"outcome":"tap","tap":"How many patients had a diagnosis of E coli UTI?","plan":{"all":[{"diagnosis":"301011002"}]}}
+{"round":"09","number":25,"outcome":"direct","plan":{"all":[{"drug":"sertraline"}]}}
+{"round":"09","number":26,"outcome":"direct","plan":{"all":[{"drug":"sacubitril"}],"sex":"M"}}
+{"round":"09","number":27,"outcome":"direct","plan":{"all":[{"drug":"fluoxetine"}]}}
+{"round":"09","number":28,"outcome":"tap","tap":"How many patients had serum sodium on file?","plan":{"all":[{"lab":"2951-2"}]}}
+{"round":"09","number":29,"outcome":"stop","detail":"Possible catalog matches only. Choose a replacement only if it states every filter you meant. Otherwise revise your question. Nothing was sent."}
+{"round":"09","number":30,"outcome":"tap","tap":"How many patients had urine ketone level <= 45 mg/dL?","plan":{"all":[{"op":"<=","lab":"5797-6","unit":"mg/dL","value":"45"}]}}
+{"round":"09","number":31,"outcome":"tap","tap":"How many patients were prescribed leucovorin injection?","plan":{"all":[{"product":"1803932"}]}}
+{"round":"09","number":32,"outcome":"direct","plan":{"all":[{"drug":"doxylamine"}]}}
+{"round":"09","number":33,"outcome":"direct","plan":{"all":[{"lab":"32167-9"}]}}
+{"round":"09","number":34,"outcome":"direct","plan":{"all":[{"diagnosis":"33737001"}]}}
+{"round":"09","number":35,"outcome":"tap","tap":"How many patients had egg white allergy test on file?","plan":{"all":[{"lab":"6106-9"}]}}
+{"round":"09","number":36,"outcome":"direct","plan":{"all":[{"drug":"phenazopyridine"}]}}
+{"round":"09","number":37,"outcome":"tap","tap":"How many men had blood hematocrit on file?","plan":{"all":[{"lab":"20570-8"}],"sex":"M"}}
+{"round":"09","number":38,"outcome":"direct","plan":{"all":[{"op":">","lab":"2093-3","unit":"mg/dL","when":"after","value":"80"}],"anchor":{"drug":"norelgestromin"}}}
+{"round":"09","number":39,"outcome":"tap","tap":"How many women had lymph node micrometastasis count on file?","plan":{"all":[{"lab":"85344-0"}],"sex":"F"}}
+{"round":"09","number":40,"outcome":"tap","tap":"How many patients had combined hormone receptor test by LOINC on file?","plan":{"all":[{"lab":"10480-2"}]}}
+{"round":"09","number":41,"outcome":"tap","tap":"How many patients had HER2 FISH on file?","plan":{"all":[{"lab":"85318-4"}]}}
+{"round":"09","number":42,"outcome":"tap","tap":"How many patients were prescribed metformin 500 mg extended release tablet?","plan":{"all":[{"product":"860975"}]}}
+{"round":"09","number":43,"outcome":"direct","plan":{"all":[{"product":"1860154"},{"diagnosis":"88805009"}],"sex":"M"}}
+{"round":"09","number":44,"outcome":"direct","plan":{"all":[{"drug":"penicillin v"}]}}
+{"round":"09","number":45,"outcome":"direct","plan":{"all":[{"product":"1860480"}]}}
+{"round":"09","number":46,"outcome":"direct","plan":{"all":[{"lab":"21907-1"}]}}
+{"round":"09","number":47,"outcome":"tap","tap":"How many patients had a diagnosis of ruptured patellar tendon?","plan":{"all":[{"diagnosis":"30832001"}]}}
+{"round":"09","number":48,"outcome":"tap","tap":"How many patients were prescribed ibuprofen?","plan":{"all":[{"drug":"ibuprofen"}]}}
+{"round":"09","number":49,"outcome":"tap","tap":"Tell me how many people were given lisinopril","plan":{"all":[{"drug":"lisinopril"}]}}
+{"round":"09","number":50,"outcome":"tap","tap":"How many people had a whole blood sodium lab test?","plan":{"all":[{"lab":"2947-0"}]}}
+{"round":"09","number":51,"outcome":"tap","tap":"How many patients had HER2 immune stain on file?","plan":{"all":[{"lab":"85319-2"}]}}
+{"round":"09","number":52,"outcome":"tap","tap":"How many people had an HbA1c result under 25%?","plan":{"all":[{"op":"<","lab":"4548-4","unit":"%","value":"25"}]}}
+{"round":"09","number":53,"outcome":"direct","plan":{"all":[{"diagnosis":"27942005"}]}}
+{"round":"09","number":54,"outcome":"tap","tap":"How many patients had arterial oxygen saturation on file?","plan":{"all":[{"lab":"2708-6"}]}}
+{"round":"09","number":55,"outcome":"tap","tap":"How many people suffered from prolonged diarrhea?","plan":{"all":[{"diagnosis":"236077008"}]}}
+{"round":"09","number":56,"outcome":"tap","tap":"How many men had urine nitrite on file?","plan":{"all":[{"lab":"5802-4"}],"sex":"M"}}
+{"round":"09","number":57,"outcome":"tap","tap":"How many patients had a diagnosis of forearm laceration?","plan":{"all":[{"diagnosis":"283371005"}]}}
+{"round":"09","number":58,"outcome":"direct","plan":{"all":[{"diagnosis":"93761005"}],"sex":"F"}}
+{"round":"09","number":59,"outcome":"direct","plan":{"all":[{"when":"after","diagnosis":"75498004"}],"anchor":{"diagnosis":"368581000119106"}}}
+{"round":"09","number":60,"outcome":"tap","tap":"How many patients had a diagnosis of diabetic renal disease?","plan":{"all":[{"diagnosis":"127013003"}]}}
+{"round":"09","number":61,"outcome":"tap","tap":"How many patients had serum ferritin on file?","plan":{"all":[{"lab":"2276-4"}]}}
+{"round":"09","number":62,"outcome":"direct","plan":{"all":[{"diagnosis":"126906006"}],"sex":"M"}}
+{"round":"09","number":63,"outcome":"direct","plan":{"all":[{"drug":"dextromethorphan"}],"sex":"F"}}
+{"round":"09","number":64,"outcome":"tap","tap":"How many patients had a diagnosis of hand laceration?","plan":{"all":[{"diagnosis":"284549007"}]}}
+{"round":"09","number":65,"outcome":"stop","detail":"No matching entry for that wording in this data’s reviewed catalog. Check the name or search the filters. Nothing was sent."}
+{"round":"09","number":66,"outcome":"tap","tap":"How many patients had white oak allergy test on file?","plan":{"all":[{"lab":"6189-5"}]}}
+{"round":"09","number":67,"outcome":"tap","tap":"How many people got Verzenio?","plan":{"all":[{"product":"1946840"}]}}
+{"round":"09","number":68,"outcome":"tap","tap":"How many patients were prescribed medroxyprogesterone shot and had a diagnosis of atopic dermatitis?","plan":{"all":[{"product":"1000126"},{"diagnosis":"24079001"}]}}
+{"round":"09","number":69,"outcome":"direct","plan":{"all":[{"drug":"warfarin"}],"sex":"F"}}
+{"round":"09","number":70,"outcome":"direct","plan":{"all":[{"drug":"hydrocortisone"}],"sex":"F"}}
+{"round":"09","number":71,"outcome":"stop","detail":"What age range and which event should I use to measure age?"}
+{"round":"09","number":72,"outcome":"tap","tap":"How many patients were prescribed etonogestrel implant?","plan":{"all":[{"product":"389221"}]}}
+{"round":"09","number":73,"outcome":"direct","plan":{"all":[{"lab":"55277-8"}]}}
+{"round":"09","number":74,"outcome":"direct","plan":{"all":[{"drug":"levothyroxine"}]}}
+{"round":"09","number":75,"outcome":"tap","tap":"How many women were prescribed etoposide injection?","plan":{"all":[{"product":"1734340"}],"sex":"F"}}
+{"round":"09","number":76,"outcome":"stop","tap":"Anyone ever had just one history of single seizure in their history?","detail":["Identify what 1 refers to."]}
+{"round":"09","number":77,"outcome":"direct","plan":{"all":[{"drug":"loratadine"}],"sex":"F"}}
+{"round":"09","number":78,"outcome":"tap","tap":"Count people with a whole blood chloride lab on record","plan":{"all":[{"lab":"2069-3"}]}}
+{"round":"09","number":79,"outcome":"stop","detail":"No matching entry for that wording in this data’s reviewed catalog. Check the name or search the filters. Nothing was sent."}
+{"round":"09","number":80,"outcome":"direct","plan":{"all":[{"lab":"75325-1"}],"sex":"F"}}
+{"round":"09","number":81,"outcome":"stop","detail":"No complete match in the reviewed data catalog. Check the clinical names and use group criteria only. Nothing was sent."}
+{"round":"09","number":82,"outcome":"tap","tap":"Count people on chlorpheniramine","plan":{"all":[{"drug":"chlorpheniramine"}]}}
+{"round":"09","number":83,"outcome":"direct","plan":{"all":[{"product":"197541"}]}}
+{"round":"09","number":84,"outcome":"direct","plan":{"all":[{"drug":"fluticasone propionate"}],"sex":"F"}}
+{"round":"09","number":85,"outcome":"direct","plan":{"all":[{"diagnosis":"444814009"},{"drug":"carbamazepine"}]}}
+{"round":"09","number":86,"outcome":"direct","plan":{"all":[{"lab":"29303009"}],"sex":"F"}}
+{"round":"09","number":87,"outcome":"direct","plan":{"all":[{"drug":"etoposide"},{"drug":"diazepam"}]}}
+{"round":"09","number":88,"outcome":"tap","tap":"How many patients were prescribed hydrochlorothiazide 25 mg tablet?","plan":{"all":[{"product":"310798"}]}}
+{"round":"09","number":89,"outcome":"tap","tap":"How many patients were prescribed prednisone and were prescribed galantamine?","plan":{"all":[{"drug":"prednisone"},{"drug":"galantamine"}]}}
+{"round":"09","number":90,"outcome":"tap","tap":"How many patients had a diagnosis of perennial allergic rhinitis with seasonal variation?","plan":{"all":[{"diagnosis":"232353008"}]}}
+{"round":"09","number":91,"outcome":"wrong","plan":{"all":[{"diagnosis":"72892002"}],"sex":"F"}}
+{"round":"09","number":92,"outcome":"tap","tap":"How many men had Cladosporium allergy test on file after their first albuterol?","plan":{"all":[{"lab":"6075-6","when":"after"}],"sex":"M","anchor":{"drug":"albuterol"}}}
+{"round":"09","number":93,"outcome":"direct","plan":{"all":[{"drug":"piperacillin","when":"after"}],"anchor":{"diagnosis":"33737001"}}}
+{"round":"09","number":94,"outcome":"wrong","plan":{"all":[{"op":">=","lab":"39156-5","unit":"kg/m2","value":"30"},{"diagnosis":"68496003"}]}}
+{"round":"09","number":95,"outcome":"stop","detail":"What age range and which event should I use to measure age?"}
+{"round":"09","number":96,"outcome":"tap","tap":"How many patients were prescribed chlorpheniramine solution after their first concussion without loss of consciousness?","plan":{"all":[{"when":"after","product":"477045"}],"anchor":{"diagnosis":"62106007"}}}
+{"round":"09","number":97,"outcome":"tap","tap":"How many patients had left ventricular ejection fraction under 80 %?","plan":{"all":[{"op":"<","lab":"10230-1","unit":"%","value":"80"}]}}
+{"round":"09","number":98,"outcome":"direct","plan":{"all":[{"drug":"vitamin b12"}]}}
+{"round":"09","number":99,"outcome":"direct","plan":{"all":[{"product":"1190795"}]}}
+{"round":"09","number":100,"outcome":"direct","plan":{"all":[{"diagnosis":"196416002"}]}}
+{"round":"10","number":1,"outcome":"direct","plan":{"all":[{"op":">=","lab":"1975-2","unit":"mg/dL","value":"25"}]}}
+{"round":"10","number":2,"outcome":"tap","tap":"How many patients were prescribed ethinyl estradiol norelgestromin patch?","plan":{"all":[{"product":"1534809"}]}}
+{"round":"10","number":3,"outcome":"tap","tap":"How many patients were prescribed ibuprofen 100 mg tablet?","plan":{"all":[{"product":"198405"}]}}
+{"round":"10","number":4,"outcome":"direct","plan":{"all":[{"lab":"2339-0"}]}}
+{"round":"10","number":5,"outcome":"stop","detail":"Could that be a person’s name? I couldn’t match it safely in the data catalog. Please rephrase using only group criteria."}
+{"round":"10","number":6,"outcome":"tap","tap":"Count the people taking an atorvastatin prescription and also a diphenhydramine drug.","plan":{"all":[{"drug":"atorvastatin"},{"drug":"diphenhydramine"}]}}
+{"round":"10","number":7,"outcome":"direct","plan":{"all":[{"lab":"29463-7"}]}}
+{"round":"10","number":8,"outcome":"tap","tap":"How many patients had a diagnosis of silent brain microbleed?","plan":{"all":[{"diagnosis":"723857007"}]}}
+{"round":"10","number":9,"outcome":"tap","tap":"female patients with a whole blood potassium test recorded","plan":{"all":[{"lab":"6298-4"}],"sex":"F"}}
+{"round":"10","number":10,"outcome":"tap","tap":"How many patients were prescribed morphine injection?","plan":{"all":[{"product":"1732136"}]}}
+{"round":"10","number":11,"outcome":"direct","plan":{"all":[{"op":">=","lab":"2085-9","unit":"mg/dL","value":"80"},{"drug":"hydrocodone"}],"sex":"F"}}
+{"round":"10","number":12,"outcome":"tap","tap":"How many patients had lymph node macrometastasis count on file?","plan":{"all":[{"lab":"85343-2"}]}}
+{"round":"10","number":13,"outcome":"tap","tap":"How many patients had a diagnosis of neck whiplash?","plan":{"all":[{"diagnosis":"39848009"}]}}
+{"round":"10","number":14,"outcome":"tap","tap":"How many patients had urine pH on file?","plan":{"all":[{"lab":"5803-2"}]}}
+{"round":"10","number":15,"outcome":"direct","plan":{"all":[{"drug":"colchicine"}],"sex":"M"}}
+{"round":"10","number":16,"outcome":"stop","detail":"Could that be a person’s name? I couldn’t match it safely in the data catalog. Please rephrase using only group criteria."}
+{"round":"10","number":17,"outcome":"direct","plan":{"all":[{"drug":"ondansetron"}]}}
+{"round":"10","number":18,"outcome":"tap","tap":"How many patients were prescribed hydrocodone acetaminophen 5 mg combination?","plan":{"all":[{"product":"856987"}]}}
+{"round":"10","number":19,"outcome":"tap","tap":"How many patients were prescribed estradiol valerate dienogest pack?","plan":{"all":[{"product":"978950"}]}}
+{"round":"10","number":20,"outcome":"direct","plan":{"all":[{"diagnosis":"5602001"}]}}
+{"round":"10","number":21,"outcome":"tap","tap":"Count the people who have seasonal allergic rhinitis diagnosed.","plan":{"all":[{"diagnosis":"367498001"}]}}
+{"round":"10","number":22,"outcome":"tap","tap":"How many patients were prescribed tazobactam after their first diphenhydramine?","plan":{"all":[{"drug":"tazobactam","when":"after"}],"anchor":{"drug":"diphenhydramine"}}}
+{"round":"10","number":23,"outcome":"direct","plan":{"all":[{"diagnosis":"128613002"}]}}
+{"round":"10","number":24,"outcome":"tap","tap":"How many patients had regional lymph node stage on file?","plan":{"all":[{"lab":"21906-3"}]}}
+{"round":"10","number":25,"outcome":"direct","plan":{"all":[{"diagnosis":"47693006"}]}}
+{"round":"10","number":26,"outcome":"direct","plan":{"all":[{"drug":"epoetin alfa"}]}}
+{"round":"10","number":27,"outcome":"stop","detail":"No complete match in the reviewed data catalog. Check the clinical names and use group criteria only. Nothing was sent."}
+{"round":"10","number":28,"outcome":"direct","plan":{"all":[{"drug":"drospirenone"}]}}
+{"round":"10","number":29,"outcome":"direct","plan":{"all":[{"drug":"alteplase"}],"sex":"F"}}
+{"round":"10","number":30,"outcome":"tap","tap":"How many patients were prescribed diphenhydramine 25 mg tablet?","plan":{"all":[{"product":"1049630"}]}}
+{"round":"10","number":31,"outcome":"stop","detail":"Could that be a person’s name? I couldn’t match it safely in the data catalog. Please rephrase using only group criteria."}
+{"round":"10","number":32,"outcome":"tap","tap":"How many patients were prescribed drospirenone combination pack?","plan":{"all":[{"product":"748856"}]}}
+{"round":"10","number":33,"outcome":"tap","tap":"Count all patients who have an mean corpuscular volume test.","plan":{"all":[{"lab":"30428-7"}]}}
+{"round":"10","number":34,"outcome":"direct","plan":{"all":[{"product":"979492"}]}}
+{"round":"10","number":35,"outcome":"direct","plan":{"all":[{"diagnosis":"65363002"}]}}
+{"round":"10","number":36,"outcome":"direct","plan":{"all":[{"diagnosis":"49436004"}],"sex":"F"}}
+{"round":"10","number":37,"outcome":"direct","plan":{"all":[{"drug":"amiodarone"}]}}
+{"round":"10","number":38,"outcome":"direct","plan":{"all":[{"product":"314077"}],"sex":"M"}}
+{"round":"10","number":39,"outcome":"stop","detail":"No complete match in the reviewed data catalog. Check the clinical names and use group criteria only. Nothing was sent."}
+{"round":"10","number":40,"outcome":"tap","tap":"How many patients were prescribed acetaminophen oxycodone tablet?","plan":{"all":[{"product":"1049221"}]}}
+{"round":"10","number":41,"outcome":"tap","tap":"How many patients had MCH on file?","plan":{"all":[{"lab":"785-6"}]}}
+{"round":"10","number":42,"outcome":"tap","tap":"How many patients were prescribed loratadine chewable tablet and had a diagnosis of appendicitis?","plan":{"all":[{"product":"665078"},{"diagnosis":"74400008"}]}}
+{"round":"10","number":43,"outcome":"tap","tap":"Number of people diagnosed with a rotator cuff tendon injury?","plan":{"all":[{"diagnosis":"307731004"}]}}
+{"round":"10","number":44,"outcome":"direct","plan":{"all":[{"product":"749882"}]}}
+{"round":"10","number":45,"outcome":"tap","tap":"How many women were prescribed allopurinol 100 mg tablet?","plan":{"all":[{"product":"197319"}],"sex":"F"}}
+{"round":"10","number":46,"outcome":"tap","tap":"Number of people taking ferrous sulfate 325 mg?","plan":{"all":[{"product":"310325"}]}}
+{"round":"10","number":47,"outcome":"tap","tap":"How many patients had abuse status on file?","plan":{"all":[{"lab":"28245-9"}]}}
+{"round":"10","number":48,"outcome":"direct","plan":{"all":[{"diagnosis":"6072007"}],"sex":"M"}}
+{"round":"10","number":49,"outcome":"stop","detail":"Possible catalog matches only. Choose a replacement only if it states every filter you meant. Otherwise revise your question. Nothing was sent."}
+{"round":"10","number":50,"outcome":"direct","plan":{"all":[{"lab":"2571-8"}]}}
+{"round":"10","number":51,"outcome":"tap","tap":"How many patients had height on file?","plan":{"all":[{"lab":"8302-2"}]}}
+{"round":"10","number":52,"outcome":"direct","plan":{"all":[{"diagnosis":"431855005"}],"sex":"F"}}
+{"round":"10","number":53,"outcome":"direct","plan":{"all":[{"diagnosis":"410429000"}]}}
+{"round":"10","number":54,"outcome":"tap","tap":"How many patients were prescribed NuvaRing?","plan":{"all":[{"product":"1367439"}]}}
+{"round":"10","number":55,"outcome":"direct","plan":{"all":[{"diagnosis":"16114001"}]}}
+{"round":"10","number":56,"outcome":"stop","detail":"Could that be a person’s name? I couldn’t match it safely in the data catalog. Please rephrase using only group criteria."}
+{"round":"10","number":57,"outcome":"tap","tap":"How many patients had a diagnosis of stage 1 small cell lung cancer?","plan":{"all":[{"diagnosis":"67811000119102"}]}}
+{"round":"10","number":58,"outcome":"direct","plan":{"all":[{"drug":"albuterol","when":"after"}],"anchor":{"drug":"metformin"}}}
+{"round":"10","number":59,"outcome":"direct","plan":{"all":[{"product":"1659263"}],"sex":"M"}}
+{"round":"10","number":60,"outcome":"tap","tap":"How many patients had iron saturation on file?","plan":{"all":[{"lab":"2502-3"}]}}
+{"round":"10","number":61,"outcome":"stop","detail":"No matching entry for that wording in this data’s reviewed catalog. Check the name or search the filters. Nothing was sent."}
+{"round":"10","number":62,"outcome":"direct","plan":{"all":[{"lab":"8462-4"}],"sex":"F"}}
+{"round":"10","number":63,"outcome":"tap","tap":"Number of men with blood urea nitrogen less than 100 mg/dL?","plan":{"all":[{"op":"<","lab":"6299-2","unit":"mg/dL","value":"100"}],"sex":"M"}}
+{"round":"10","number":64,"outcome":"direct","plan":{"all":[{"diagnosis":"58150001"}]}}
+{"round":"10","number":65,"outcome":"direct","plan":{"all":[{"product":"197591"}]}}
+{"round":"10","number":66,"outcome":"stop","detail":"No matching entry for that wording in this data’s reviewed catalog. Check the name or search the filters. Nothing was sent."}
+{"round":"10","number":67,"outcome":"stop","detail":"Possible catalog matches only. Choose a replacement only if it states every filter you meant. Otherwise revise your question. Nothing was sent."}
+{"round":"10","number":68,"outcome":"tap","tap":"How many men had platelet distribution width on file?","plan":{"all":[{"lab":"32207-3"}],"sex":"M"}}
+{"round":"10","number":69,"outcome":"direct","plan":{"all":[{"diagnosis":"185086009"}]}}
+{"round":"10","number":70,"outcome":"tap","tap":"How many patients had a diagnosis of nonproliferative diabetic retinopathy?","plan":{"all":[{"diagnosis":"1551000119108"}]}}
+{"round":"10","number":71,"outcome":"tap","tap":"How many patients had serum albumin on file?","plan":{"all":[{"lab":"1751-7"}]}}
+{"round":"10","number":72,"outcome":"stop","detail":"No matching entry for that wording in this data’s reviewed catalog. Check the name or search the filters. Nothing was sent."}
+{"round":"10","number":73,"outcome":"direct","plan":{"all":[{"when":"after","diagnosis":"198992004"}],"sex":"F","anchor":{"diagnosis":"69896004"}}}
+{"round":"10","number":74,"outcome":"stop","detail":"Could that be a person’s name? I couldn’t match it safely in the data catalog. Please rephrase using only group criteria."}
+{"round":"10","number":75,"outcome":"direct","plan":{"all":[{"diagnosis":"398254007"}]}}
+{"round":"10","number":76,"outcome":"tap","tap":"How many patients were prescribed abemaciclib?","plan":{"all":[{"drug":"abemaciclib"}]}}
+{"round":"10","number":77,"outcome":"direct","plan":{"all":[{"lab":"9843-4"}]}}
+{"round":"10","number":78,"outcome":"tap","tap":"How many patients were prescribed albuterol inhaler?","plan":{"all":[{"product":"2123111"}]}}
+{"round":"10","number":79,"outcome":"tap","tap":"How many patients were prescribed cefuroxime 250 mg tablet?","plan":{"all":[{"product":"309097"}]}}
+{"round":"10","number":80,"outcome":"stop","detail":"Could that be a person’s name? I couldn’t match it safely in the data catalog. Please rephrase using only group criteria."}
+{"round":"10","number":81,"outcome":"direct","plan":{"all":[{"diagnosis":"195662009"}]}}
+{"round":"10","number":82,"outcome":"direct","plan":{"all":[{"product":"310436"}],"sex":"M"}}
+{"round":"10","number":83,"outcome":"direct","plan":{"all":[{"drug":"clopidogrel"},{"drug":"ibuprofen"}]}}
+{"round":"10","number":84,"outcome":"direct","plan":{"all":[{"drug":"simvastatin"}]}}
+{"round":"10","number":85,"outcome":"tap","tap":"How many patients had automated white blood cell count on file?","plan":{"all":[{"lab":"6690-2"}]}}
+{"round":"10","number":86,"outcome":"direct","plan":{"all":[{"diagnosis":"254637007"}],"sex":"F"}}
+{"round":"10","number":87,"outcome":"tap","tap":"How many patients had wheat allergy test on file?","plan":{"all":[{"lab":"6276-0"}]}}
+{"round":"10","number":88,"outcome":"tap","tap":"How many women had a diagnosis of diabetic microalbuminuria?","plan":{"all":[{"diagnosis":"90781000119102"}],"sex":"F"}}
+{"round":"10","number":89,"outcome":"tap","tap":"How many patients had a diagnosis of prostate carcinoma in situ?","plan":{"all":[{"diagnosis":"92691004"}]}}
+{"round":"10","number":90,"outcome":"stop","detail":"No matching entry for that wording in this data’s reviewed catalog. Check the name or search the filters. Nothing was sent."}
+{"round":"10","number":91,"outcome":"tap","tap":"Number of people prescribed simvastatin 10 mg tablets?","plan":{"all":[{"product":"314231"}]}}
+{"round":"10","number":92,"outcome":"direct","plan":{"all":[{"diagnosis":"65275009"}]}}
+{"round":"10","number":93,"outcome":"direct","plan":{"all":[{"diagnosis":"65966004"}],"sex":"M"}}
+{"round":"10","number":94,"outcome":"stop","detail":"No matching entry for that wording in this data’s reviewed catalog. Check the name or search the filters. Nothing was sent."}
+{"round":"10","number":95,"outcome":"direct","plan":{"all":[{"diagnosis":"233604007"}]}}
+{"round":"10","number":96,"outcome":"wrong","plan":{"all":[{"diagnosis":"35999006"}],"sex":"F"}}
+{"round":"10","number":97,"outcome":"tap","tap":"Number of people on a furosemide drug?","plan":{"all":[{"drug":"furosemide"}]}}
+{"round":"10","number":98,"outcome":"tap","tap":"How many patients were prescribed sacubitril valsartan tablet?","plan":{"all":[{"product":"1656354"}]}}
+{"round":"10","number":99,"outcome":"tap","tap":"How many patients were prescribed ibuprofen 200 mg tablet?","plan":{"all":[{"product":"310965"}]}}
+{"round":"10","number":100,"outcome":"tap","tap":"How many men were prescribed simvastatin 20 mg tablet?","plan":{"all":[{"product":"312961"}],"sex":"M"}}
+{"round":"11","number":1,"outcome":"tap","tap":"How many patients were prescribed donepezil memantine capsule and had a diagnosis of hyperlipidemia?","plan":{"all":[{"product":"1599803"},{"diagnosis":"55822004"}]}}
+{"round":"11","number":2,"outcome":"tap","tap":"How many patients had prostate biopsy ultrasound on file?","plan":{"all":[{"lab":"46288-7"}]}}
+{"round":"11","number":3,"outcome":"tap","tap":"How many patients had serum calcium on file?","plan":{"all":[{"lab":"17861-6"}]}}
+{"round":"11","number":4,"outcome":"tap","tap":"How many women had peanut allergy test on file?","plan":{"all":[{"lab":"6206-7"}],"sex":"F"}}
+{"round":"11","number":5,"outcome":"tap","tap":"How many patients were prescribed duloxetine 20 mg capsule and had a diagnosis of chronic congestive heart failure?","plan":{"all":[{"product":"596926"},{"diagnosis":"88805009"}]}}
+{"round":"11","number":6,"outcome":"direct","plan":{"all":[{"drug":"captopril"}]}}
+{"round":"11","number":7,"outcome":"tap","tap":"How many patients had dust mite allergy test on file?","plan":{"all":[{"lab":"6095-4"}]}}
+{"round":"11","number":8,"outcome":"direct","plan":{"all":[{"lab":"59557-9"}]}}
+{"round":"11","number":9,"outcome":"tap","tap":"How many men had a diagnosis of anemia?","plan":{"all":[{"diagnosis":"271737000"}],"sex":"M"}}
+{"round":"11","number":10,"outcome":"direct","plan":{"all":[{"drug":"sodium chloride"},{"diagnosis":"82423001"}]}}
+{"round":"11","number":11,"outcome":"direct","plan":{"all":[{"drug":"carbamazepine"}]}}
+{"round":"11","number":12,"outcome":"tap","tap":"How many patients had a diagnosis of small cell lung cancer?","plan":{"all":[{"diagnosis":"254632001"}]}}
+{"round":"11","number":13,"outcome":"tap","tap":"How many patients had serum chloride on file?","plan":{"all":[{"lab":"2075-0"}]}}
+{"round":"11","number":14,"outcome":"direct","plan":{"all":[{"drug":"oxycodone"}]}}
+{"round":"11","number":15,"outcome":"tap","tap":"What is the total number of people taking astemizole?","plan":{"all":[{"drug":"astemizole"}]}}
+{"round":"11","number":16,"outcome":"direct","plan":{"all":[{"lab":"26453-1"},{"drug":"tazobactam"}],"sex":"M"}}
+{"round":"11","number":17,"outcome":"stop","detail":"Possible catalog matches only. Choose a replacement only if it states every filter you meant. Otherwise revise your question. Nothing was sent."}
+{"round":"11","number":18,"outcome":"direct","plan":{"all":[{"product":"243670"}]}}
+{"round":"11","number":19,"outcome":"direct","plan":{"all":[{"diagnosis":"82423001"}],"sex":"M"}}
+{"round":"11","number":20,"outcome":"direct","plan":{"all":[{"product":"308971"}]}}
+{"round":"11","number":21,"outcome":"direct","plan":{"all":[{"lab":"71802-3"}]}}
+{"round":"11","number":22,"outcome":"direct","plan":{"all":[{"product":"833135"}]}}
+{"round":"11","number":23,"outcome":"tap","tap":"How many patients had a diagnosis of suspected lung cancer?","plan":{"all":[{"diagnosis":"162573006"}]}}
+{"round":"11","number":24,"outcome":"tap","tap":"How many patients were prescribed sodium chloride injection after their first overlapping colon cancer?","plan":{"all":[{"when":"after","product":"313002"}],"anchor":{"diagnosis":"109838007"}}}
+{"round":"11","number":25,"outcome":"tap","tap":"How many men had a diagnosis of familial early onset Alzheimer's disease?","plan":{"all":[{"diagnosis":"230265002"}],"sex":"M"}}
+{"round":"11","number":26,"outcome":"tap","tap":"How many patients were prescribed Enovid?","plan":{"all":[{"product":"235389"}]}}
+{"round":"11","number":27,"outcome":"tap","tap":"How many women had BMI on file?","plan":{"all":[{"lab":"39156-5"}],"sex":"F"}}
+{"round":"11","number":28,"outcome":"tap","tap":"How many patients had MMSE score on file?","plan":{"all":[{"lab":"72106-8"}]}}
+{"round":"11","number":29,"outcome":"tap","tap":"How many patients had health insurance status on file?","plan":{"all":[{"lab":"63513-6"}]}}
+{"round":"11","number":30,"outcome":"tap","tap":"How many patients were prescribed alteplase injection?","plan":{"all":[{"product":"1804799"}]}}
+{"round":"11","number":31,"outcome":"direct","plan":{"all":[{"drug":"allopurinol"}]}}
+{"round":"11","number":32,"outcome":"tap","tap":"How many patients had MCHC on file?","plan":{"all":[{"lab":"786-4"}]}}
+{"round":"11","number":33,"outcome":"tap","tap":"How many patients had serum potassium on file?","plan":{"all":[{"lab":"2823-3"}]}}
+{"round":"11","number":34,"outcome":"stop","detail":"Could that be a person’s name? I couldn’t match it safely in the data catalog. Please rephrase using only group criteria."}
+{"round":"11","number":35,"outcome":"tap","tap":"How many patients had a diagnosis of knee MCL injury and were prescribed clopidogrel?","plan":{"all":[{"diagnosis":"444448004"},{"drug":"clopidogrel"}]}}
+{"round":"11","number":36,"outcome":"direct","plan":{"all":[{"drug":"propofol"}]}}
+{"round":"11","number":37,"outcome":"direct","plan":{"all":[{"drug":"medroxyprogesterone acetate"},{"drug":"diazepam"}],"sex":"F"}}
+{"round":"11","number":38,"outcome":"tap","tap":"How many patients were prescribed oxaliplatin injection?","plan":{"all":[{"product":"1736776"}]}}
+{"round":"11","number":39,"outcome":"direct","plan":{"all":[{"drug":"atropine"}]}}
+{"round":"11","number":40,"outcome":"direct","plan":{"all":[{"lab":"5767-9"}]}}
+{"round":"11","number":41,"outcome":"tap","tap":"How many patients were prescribed warfarin 5 mg tablet?","plan":{"all":[{"product":"855332"}]}}
+{"round":"11","number":42,"outcome":"tap","tap":"How many patients had a diagnosis of perennial allergic rhinitis?","plan":{"all":[{"diagnosis":"446096008"}]}}
+{"round":"11","number":43,"outcome":"direct","plan":{"all":[{"product":"1808217"}]}}
+{"round":"11","number":44,"outcome":"tap","tap":"Patients with a whole blood calcium test on record?","plan":{"all":[{"lab":"49765-1"}]}}
+{"round":"11","number":45,"outcome":"tap","tap":"How many patients were prescribed hydrochlorothiazide?","plan":{"all":[{"drug":"hydrochlorothiazide"}]}}
+{"round":"11","number":46,"outcome":"direct","plan":{"all":[{"drug":"diazepam"}],"sex":"M"}}
+{"round":"11","number":47,"outcome":"direct","plan":{"all":[{"diagnosis":"74400008"}]}}
+{"round":"11","number":48,"outcome":"tap","tap":"How many patients had NYHA functional class on file?","plan":{"all":[{"lab":"88020-3"}]}}
+{"round":"11","number":49,"outcome":"direct","plan":{"all":[{"drug":"amoxicillin"}]}}
+{"round":"11","number":50,"outcome":"direct","plan":{"all":[{"drug":"metformin"}]}}
+{"round":"11","number":51,"outcome":"tap","tap":"How many patients had cow milk allergy test on file?","plan":{"all":[{"lab":"7258-7"}]}}
+{"round":"11","number":52,"outcome":"direct","plan":{"all":[{"diagnosis":"79586000"}]}}
+{"round":"11","number":53,"outcome":"stop","detail":"No matching entry for that wording in this data’s reviewed catalog. Check the name or search the filters. Nothing was sent."}
+{"round":"11","number":54,"outcome":"tap","tap":"How many patients had primary tumor stage on file?","plan":{"all":[{"lab":"21905-5"}]}}
+{"round":"11","number":55,"outcome":"direct","plan":{"all":[{"diagnosis":"22325002"},{"drug":"acetaminophen"}]}}
+{"round":"11","number":56,"outcome":"direct","plan":{"all":[{"lab":"5778-6"}]}}
+{"round":"11","number":57,"outcome":"stop","detail":"No matching entry for that wording in this data’s reviewed catalog. Check the name or search the filters. Nothing was sent."}
+{"round":"11","number":58,"outcome":"tap","tap":"How many patients were prescribed levonorgestrel 19.5 mg device and had a diagnosis of stage 1 non-small cell lung cancer?","plan":{"all":[{"product":"1856546"},{"diagnosis":"424132000"}]}}
+{"round":"11","number":59,"outcome":"tap","tap":"How many men were prescribed nicotine patch?","plan":{"all":[{"product":"198031"}],"sex":"M"}}
+{"round":"11","number":60,"outcome":"tap","tap":"How many patients had a diagnosis of alcoholism?","plan":{"all":[{"diagnosis":"7200002"}]}}
+{"round":"11","number":61,"outcome":"tap","tap":"How many patients had sexual orientation on file?","plan":{"all":[{"lab":"76690-7"}]}}
+{"round":"11","number":62,"outcome":"direct","plan":{"all":[{"lab":"33037-3"}]}}
+{"round":"11","number":63,"outcome":"direct","plan":{"all":[{"diagnosis":"70704007"}]}}
+{"round":"11","number":64,"outcome":"direct","plan":{"all":[{"drug":"dienogest"}]}}
+{"round":"11","number":65,"outcome":"tap","tap":"How many patients were prescribed ferrous sulfate and were prescribed duloxetine?","plan":{"all":[{"drug":"ferrous sulfate"},{"drug":"duloxetine"}]}}
+{"round":"11","number":66,"outcome":"tap","tap":"How many men had DALY on file?","plan":{"all":[{"lab":"DALY"}],"sex":"M"}}
+{"round":"11","number":67,"outcome":"direct","plan":{"all":[{"when":"after","diagnosis":"239873007"}],"anchor":{"drug":"astemizole"}}}
+{"round":"11","number":68,"outcome":"tap","tap":"Count the people taking mestranol medication.","plan":{"all":[{"drug":"mestranol"}]}}
+{"round":"11","number":69,"outcome":"tap","tap":"How many patients had a diagnosis of recurrent rectal polyp?","plan":{"all":[{"diagnosis":"713197008"}]}}
+{"round":"11","number":70,"outcome":"direct","plan":{"all":[{"drug":"etonogestrel"},{"diagnosis":"15777000"}],"sex":"M"}}
+{"round":"11","number":71,"outcome":"tap","tap":"How many patients were prescribed Epogen?","plan":{"all":[{"product":"205923"}]}}
+{"round":"11","number":72,"outcome":"tap","tap":"How many men had iron binding capacity <= 10 ug/dL?","plan":{"all":[{"op":"<=","lab":"2500-7","unit":"ug/dL","value":"10"}],"sex":"M"}}
+{"round":"11","number":73,"outcome":"direct","plan":{"all":[{"product":"313820"}]}}
+{"round":"11","number":74,"outcome":"tap","tap":"How many men were prescribed amiodarone syringe?","plan":{"all":[{"product":"834357"}],"sex":"M"}}
+{"round":"11","number":75,"outcome":"tap","tap":"Number of people taking salmeterol?","plan":{"all":[{"drug":"salmeterol"}]}}
+{"round":"11","number":76,"outcome":"direct","plan":{"all":[{"drug":"losartan"}],"sex":"F"}}
+{"round":"11","number":77,"outcome":"stop","detail":"Could that be a person’s name? I couldn’t match it safely in the data catalog. Please rephrase using only group criteria."}
+{"round":"11","number":78,"outcome":"tap","tap":"How many patients were prescribed sertraline 100 mg tablet?","plan":{"all":[{"product":"312938"}]}}
+{"round":"11","number":79,"outcome":"direct","plan":{"all":[{"drug":"isophane human insulin","when":"after"}],"sex":"F","anchor":{"drug":"lisinopril"}}}
+{"round":"11","number":80,"outcome":"tap","tap":"How many patients had PSA on file?","plan":{"all":[{"lab":"2857-1"}]}}
+{"round":"11","number":81,"outcome":"tap","tap":"How many patients had prostate exam on file?","plan":{"all":[{"lab":"32465-7"}]}}
+{"round":"11","number":82,"outcome":"tap","tap":"How many patients had automated hematocrit > 100 % after their first primary colon cancer?","plan":{"all":[{"op":">","lab":"4544-3","unit":"%","when":"after","value":"100"}],"anchor":{"diagnosis":"93761005"}}}
+{"round":"11","number":83,"outcome":"tap","tap":"Count the people prescribed docetaxel.","plan":{"all":[{"drug":"docetaxel"}]}}
+{"round":"11","number":84,"outcome":"direct","plan":{"all":[{"product":"583214"}]}}
+{"round":"11","number":85,"outcome":"tap","tap":"How many patients had a diagnosis of torn meniscus?","plan":{"all":[{"diagnosis":"239720000"}]}}
+{"round":"11","number":86,"outcome":"tap","tap":"How many patients had honey bee allergy test on file?","plan":{"all":[{"lab":"6844-5"}]}}
+{"round":"11","number":87,"outcome":"tap","tap":"How many patients were prescribed levonorgestrel 52 mg device A?","plan":{"all":[{"product":"807283"}]}}
+{"round":"11","number":88,"outcome":"direct","plan":{"all":[{"product":"562251"},{"diagnosis":"126906006"}]}}
+{"round":"11","number":89,"outcome":"tap","tap":"Count of people with a elevated total bilirubin test?","plan":{"all":[{"lab":"42719-5"}]}}
+{"round":"11","number":90,"outcome":"tap","tap":"How many men had walnut allergy test on file?","plan":{"all":[{"lab":"6273-7"}],"sex":"M"}}
+{"round":"11","number":91,"outcome":"direct","plan":{"all":[{"product":"313988"}]}}
+{"round":"11","number":92,"outcome":"tap","tap":"How many patients were prescribed furosemide injection?","plan":{"all":[{"product":"1719286"}]}}
+{"round":"11","number":93,"outcome":"stop","detail":"Could that be a person’s name? I couldn’t match it safely in the data catalog. Please rephrase using only group criteria."}
+{"round":"11","number":94,"outcome":"direct","plan":{"all":[{"product":"198240"}]}}
+{"round":"11","number":95,"outcome":"direct","plan":{"all":[{"diagnosis":"88805009"}],"sex":"F"}}
+{"round":"11","number":96,"outcome":"stop","detail":"Could that be a person’s name? I couldn’t match it safely in the data catalog. Please rephrase using only group criteria."}
+{"round":"11","number":97,"outcome":"direct","plan":{"all":[{"op":"<","lab":"2345-7","unit":"mg/dL","value":"80"},{"drug":"fluoxetine"}],"sex":"F"}}
+{"round":"11","number":98,"outcome":"direct","plan":{"all":[{"lab":"QALY"}]}}
+{"round":"11","number":99,"outcome":"tap","tap":"How many patients were prescribed alendronic acid 10 mg tablet?","plan":{"all":[{"product":"904419"}]}}
+{"round":"11","number":100,"outcome":"tap","tap":"How many patients had a diagnosis of metastatic prostate cancer after their first stage 1 non-small cell lung cancer?","plan":{"all":[{"when":"after","diagnosis":"314994000"}],"anchor":{"diagnosis":"424132000"}}}
+{"round":"12","number":1,"outcome":"tap","tap":"How many patients were prescribed epinephrine injection vial?","plan":{"all":[{"product":"1660014"}]}}
+{"round":"12","number":2,"outcome":"direct","plan":{"all":[{"when":"after","diagnosis":"237602007"}],"anchor":{"drug":"sacubitril"}}}
+{"round":"12","number":3,"outcome":"direct","plan":{"all":[{"diagnosis":"230690007"},{"product":"1234995"}],"sex":"F"}}
+{"round":"12","number":4,"outcome":"tap","tap":"Count the people who've had an appendectomy.","plan":{"all":[{"diagnosis":"428251008"}]}}
+{"round":"12","number":5,"outcome":"direct","plan":{"all":[{"drug":"ethinyl estradiol"}]}}
+{"round":"12","number":6,"outcome":"direct","plan":{"all":[{"drug":"nitrofurantoin"}]}}
+{"round":"12","number":7,"outcome":"tap","tap":"Count the records with a platelet count unspecified method test plus a simvastatin prescription.","plan":{"all":[{"lab":"26515-7"},{"drug":"simvastatin"}]}}
+{"round":"12","number":8,"outcome":"tap","tap":"How many men had a diagnosis of gallstones?","plan":{"all":[{"diagnosis":"235919008"}],"sex":"M"}}
+{"round":"12","number":9,"outcome":"direct","plan":{"all":[{"drug":"paclitaxel"}]}}
+{"round":"12","number":10,"outcome":"stop","detail":["Add the missing criterion for mean corpuscular volume."]}
+{"round":"12","number":11,"outcome":"tap","tap":"How many patients were prescribed heparin and had a diagnosis of concussion with loss of consciousness?","plan":{"all":[{"drug":"heparin"},{"diagnosis":"62564004"}]}}
+{"round":"12","number":12,"outcome":"direct","plan":{"all":[{"drug":"nicotine"}],"sex":"F"}}
+{"round":"12","number":13,"outcome":"direct","plan":{"all":[{"diagnosis":"90560007"},{"drug":"fluoxetine"}]}}
+{"round":"12","number":14,"outcome":"direct","plan":{"all":[{"product":"861467"}]}}
+{"round":"12","number":15,"outcome":"direct","plan":{"all":[{"product":"313782"}]}}
+{"round":"12","number":16,"outcome":"tap","tap":"How many patients were prescribed amoxicillin 500 mg tablet?","plan":{"all":[{"product":"308192"}]}}
+{"round":"12","number":17,"outcome":"tap","tap":"How many men had abdominal palpation on file?","plan":{"all":[{"lab":"80271-0"}],"sex":"M"}}
+{"round":"12","number":18,"outcome":"direct","plan":{"all":[{"lab":"8310-5"}]}}
+{"round":"12","number":19,"outcome":"tap","tap":"How many patients were prescribed norethindrone pill pack A?","plan":{"all":[{"product":"748962"}]}}
+{"round":"12","number":20,"outcome":"direct","plan":{"all":[{"drug":"estradiol valerate"},{"drug":"fluoxetine"}],"sex":"F"}}
+{"round":"12","number":21,"outcome":"direct","plan":{"all":[{"drug":"norgestimate"},{"drug":"colchicine"}]}}
+{"round":"12","number":22,"outcome":"tap","tap":"Count the people who have a digoxin prescription.","plan":{"all":[{"drug":"digoxin"}]}}
+{"round":"12","number":23,"outcome":"tap","tap":"Number of female people on duloxetine medication.","plan":{"all":[{"drug":"duloxetine"}],"sex":"F"}}
+{"round":"12","number":24,"outcome":"direct","plan":{"all":[{"drug":"aspirin"}],"sex":"F"}}
+{"round":"12","number":25,"outcome":"tap","tap":"How many women had soy allergy test on file?","plan":{"all":[{"lab":"6248-9"}],"sex":"F"}}
+{"round":"12","number":26,"outcome":"tap","tap":"Number of male people with a drug overdose.","plan":{"all":[{"diagnosis":"55680006"}],"sex":"M"}}
+{"round":"12","number":27,"outcome":"tap","tap":"How many patients have a serum urea nitrogen lab after their first diagnosis of localized primary osteoarthritis of the hand?","plan":{"all":[{"lab":"3094-0","when":"after"}],"anchor":{"diagnosis":"201834006"}}}
+{"round":"12","number":28,"outcome":"tap","tap":"How many patients had RDW volume on file?","plan":{"all":[{"lab":"21000-5"}]}}
+{"round":"12","number":29,"outcome":"direct","plan":{"all":[{"when":"after","diagnosis":"283385000"}],"anchor":{"drug":"meperidine"}}}
+{"round":"12","number":30,"outcome":"direct","plan":{"all":[{"drug":"epinephrine"}],"sex":"M"}}
+{"round":"12","number":31,"outcome":"tap","tap":"How many men had alkaline phosphatase >= 5 U/L?","plan":{"all":[{"op":">=","lab":"6768-6","unit":"U/L","value":"5"}],"sex":"M"}}
+{"round":"12","number":32,"outcome":"tap","tap":"How many patients had a diagnosis of proliferative diabetic retinopathy?","plan":{"all":[{"diagnosis":"1501000119109"}]}}
+{"round":"12","number":33,"outcome":"tap","tap":"How many patients had hospital and outpatient visit history on file?","plan":{"all":[{"lab":"46240-8"}]}}
+{"round":"12","number":34,"outcome":"tap","tap":"How many patients were prescribed tacrine 10 mg capsule?","plan":{"all":[{"product":"313185"}]}}
+{"round":"12","number":35,"outcome":"stop","detail":"No complete match in the reviewed data catalog. Check the clinical names and use group criteria only. Nothing was sent."}
+{"round":"12","number":36,"outcome":"tap","tap":"Give me the count of men taking carvedilol 25 mg tablets who have primary colon cancer.","plan":{"all":[{"product":"200033"},{"diagnosis":"93761005"}],"sex":"M"}}
+{"round":"12","number":37,"outcome":"tap","tap":"How many patients had automated red blood cell count on file?","plan":{"all":[{"lab":"789-8"}]}}
+{"round":"12","number":38,"outcome":"tap","tap":"How many patients had a diagnosis of gunshot wound and had a diagnosis of stage 1 non-small cell lung cancer?","plan":{"all":[{"diagnosis":"262574004"},{"diagnosis":"424132000"}]}}
+{"round":"12","number":39,"outcome":"direct","plan":{"all":[{"diagnosis":"399211009"}]}}
+{"round":"12","number":40,"outcome":"direct","plan":{"all":[{"diagnosis":"109838007"}]}}
+{"round":"12","number":41,"outcome":"direct","plan":{"all":[{"drug":"pregabalin"}]}}
+{"round":"12","number":42,"outcome":"direct","plan":{"all":[{"drug":"meperidine"}]}}
+{"round":"12","number":43,"outcome":"tap","tap":"Count the people with CHD.","plan":{"all":[{"diagnosis":"53741008"}]}}
+{"round":"12","number":44,"outcome":"direct","plan":{"all":[{"diagnosis":"403190006"}]}}
+{"round":"12","number":45,"outcome":"direct","plan":{"all":[{"diagnosis":"370143000"}]}}
+{"round":"12","number":46,"outcome":"direct","plan":{"all":[{"lab":"88040-1"}]}}
+{"round":"12","number":47,"outcome":"direct","plan":{"all":[{"diagnosis":"26929004"}]}}
+{"round":"12","number":48,"outcome":"stop","detail":"Could that be a person’s name? I couldn’t match it safely in the data catalog. Please rephrase using only group criteria."}
+{"round":"12","number":49,"outcome":"tap","tap":"How many patients had total protein on file?","plan":{"all":[{"lab":"2885-2"}]}}
+{"round":"12","number":50,"outcome":"direct","plan":{"all":[{"drug":"acetaminophen"}]}}
+{"round":"12","number":51,"outcome":"direct","plan":{"all":[{"drug":"vitamin k"}]}}
+{"round":"12","number":52,"outcome":"tap","tap":"How many patients were prescribed levonorgestrel 52 mg device B?","plan":{"all":[{"product":"1605257"}]}}
+{"round":"12","number":53,"outcome":"direct","plan":{"all":[{"when":"after","diagnosis":"284551006"}],"anchor":{"diagnosis":"40055000"}}}
+{"round":"12","number":54,"outcome":"tap","tap":"How many patients were prescribed lisinopril 10 mg tablet?","plan":{"all":[{"product":"314076"}]}}
+{"round":"12","number":55,"outcome":"direct","plan":{"all":[{"product":"1736854"}]}}
+{"round":"12","number":56,"outcome":"stop","tap":"Number of individuals with brain concussion and alcoholism together","detail":"Concurrent use cannot be checked. Count prescriptions at any time instead?"}
+{"round":"12","number":57,"outcome":"direct","plan":{"all":[{"lab":"8480-6"}]}}
+{"round":"12","number":58,"outcome":"direct","plan":{"all":[{"diagnosis":"40055000"}],"sex":"M"}}
+{"round":"12","number":59,"outcome":"direct","plan":{"all":[{"product":"309362"}]}}
+{"round":"12","number":60,"outcome":"direct","plan":{"all":[{"product":"2001499"}],"sex":"M"}}
+{"round":"12","number":61,"outcome":"direct","plan":{"all":[{"drug":"tamoxifen"}]}}
+{"round":"12","number":62,"outcome":"direct","plan":{"all":[{"drug":"nitroglycerin"}]}}
+{"round":"12","number":63,"outcome":"stop","detail":"No matching entry for that wording in this data’s reviewed catalog. Check the name or search the filters. Nothing was sent."}
+{"round":"12","number":64,"outcome":"tap","tap":"How many men had urine protein presence on file?","plan":{"all":[{"lab":"20454-5"}],"sex":"M"}}
+{"round":"12","number":65,"outcome":"tap","tap":"How many men had urine glucose presence on file?","plan":{"all":[{"lab":"25428-4"}],"sex":"M"}}
+{"round":"12","number":66,"outcome":"tap","tap":"How many patients were prescribed acetaminophen dextromethorphan doxylamine liquid and had a diagnosis of chronic obstructive bronchitis?","plan":{"all":[{"product":"1043400"},{"diagnosis":"185086009"}]}}
+{"round":"12","number":67,"outcome":"tap","tap":"How many women were prescribed nitrofurantoin 50 mg capsule?","plan":{"all":[{"product":"311995"}],"sex":"F"}}
+{"round":"12","number":68,"outcome":"direct","plan":{"all":[{"product":"312617"}]}}
+{"round":"12","number":69,"outcome":"tap","tap":"How many patients had urine protein level on file?","plan":{"all":[{"lab":"5804-0"}]}}
+{"round":"12","number":70,"outcome":"tap","tap":"How many patients had a diagnosis of type 2 diabetic retinopathy?","plan":{"all":[{"diagnosis":"422034002"}]}}
+{"round":"12","number":71,"outcome":"tap","tap":"How many patients were prescribed donepezil?","plan":{"all":[{"drug":"donepezil"}]}}
+{"round":"12","number":72,"outcome":"direct","plan":{"all":[{"drug":"alendronic acid"}],"sex":"F"}}
+{"round":"12","number":73,"outcome":"stop","detail":"Could that be a person’s name? I couldn’t match it safely in the data catalog. Please rephrase using only group criteria."}
+{"round":"12","number":74,"outcome":"direct","plan":{"all":[{"product":"259255"}]}}
+{"round":"12","number":75,"outcome":"direct","plan":{"all":[{"drug":"fexofenadine"}]}}
+{"round":"12","number":76,"outcome":"direct","plan":{"all":[{"op":">=","lab":"1920-8","unit":"U/L","value":"10"}]}}
+{"round":"12","number":77,"outcome":"tap","tap":"How many patients had latex allergy test on file?","plan":{"all":[{"lab":"6158-0"}]}}
+{"round":"12","number":78,"outcome":"direct","plan":{"all":[{"drug":"oxaliplatin"}]}}
+{"round":"12","number":79,"outcome":"direct","plan":{"all":[{"drug":"leucovorin"}],"sex":"M"}}
+{"round":"12","number":80,"outcome":"direct","plan":{"all":[{"diagnosis":"10509002"}]}}
+{"round":"12","number":81,"outcome":"direct","plan":{"all":[{"product":"833036"},{"diagnosis":"40055000"}]}}
+{"round":"12","number":82,"outcome":"direct","plan":{"all":[{"product":"895994"}]}}
+{"round":"12","number":83,"outcome":"tap","tap":"How many women were prescribed amlodipine 5 mg tablet?","plan":{"all":[{"product":"197361"}],"sex":"F"}}
+{"round":"12","number":84,"outcome":"direct","plan":{"all":[{"diagnosis":"44054006"}]}}
+{"round":"12","number":85,"outcome":"tap","tap":"How many patients had a diagnosis of wrist fracture with subluxation?","plan":{"all":[{"diagnosis":"263102004"}]}}
+{"round":"12","number":86,"outcome":"stop","detail":"Could that be a person’s name? I couldn’t match it safely in the data catalog. Please rephrase using only group criteria."}
+{"round":"12","number":87,"outcome":"tap","tap":"How many men have a recorded red cell distribution width lab and a colon polyp diagnosis?","plan":{"all":[{"lab":"30385-9"},{"diagnosis":"68496003"}],"sex":"M"}}
+{"round":"12","number":88,"outcome":"tap","tap":"How many men were prescribed nitrofurantoin suspension?","plan":{"all":[{"product":"311989"}],"sex":"M"}}
+{"round":"12","number":89,"outcome":"direct","plan":{"all":[{"product":"834102"}]}}
+{"round":"12","number":90,"outcome":"direct","plan":{"all":[{"product":"106258"},{"diagnosis":"446096008"}],"sex":"F"}}
+{"round":"12","number":91,"outcome":"direct","plan":{"all":[{"drug":"memantine"}]}}
+{"round":"12","number":92,"outcome":"tap","tap":"Number of people with recurrent urinary tract infection?","plan":{"all":[{"diagnosis":"197927001"}]}}
+{"round":"12","number":93,"outcome":"stop","detail":"Could that be a person’s name? I couldn’t match it safely in the data catalog. Please rephrase using only group criteria."}
+{"round":"12","number":94,"outcome":"tap","tap":"How many patients had a diagnosis of secondary colon cancer?","plan":{"all":[{"diagnosis":"94260004"}]}}
+{"round":"12","number":95,"outcome":"tap","tap":"Number of male people on a norethynodrel drug?","plan":{"all":[{"drug":"norethynodrel"}],"sex":"M"}}
+{"round":"12","number":96,"outcome":"direct","plan":{"all":[{"lab":"14959-1","when":"after"}],"sex":"M","anchor":{"diagnosis":"79586000"}}}
+{"round":"12","number":97,"outcome":"tap","tap":"Count the people prescribed cefuroxime at any time.","plan":{"all":[{"drug":"cefuroxime"}]}}
+{"round":"12","number":98,"outcome":"tap","tap":"How many women were prescribed hydrocodone acetaminophen 7.5 mg combination?","plan":{"all":[{"product":"857005"}],"sex":"F"}}
+{"round":"12","number":99,"outcome":"direct","plan":{"all":[{"diagnosis":"95417003"},{"drug":"captopril"}]}}
+{"round":"12","number":100,"outcome":"tap","tap":"How many patients had a diagnosis of chronic kidney disease stage 2?","plan":{"all":[{"diagnosis":"431856006"}]}}
+{"round":"13","number":1,"outcome":"tap","tap":"How many men were prescribed fluticasone salmeterol inhaler?","plan":{"all":[{"product":"896209"}],"sex":"M"}}
+{"round":"13","number":2,"outcome":"tap","tap":"How many patients had respiratory rate at most 10 /min?","plan":{"all":[{"op":"<=","lab":"9279-1","unit":"/min","value":"10"}]}}
+{"round":"13","number":3,"outcome":"tap","tap":"How many patients had a diagnosis of hand osteoarthritis?","plan":{"all":[{"diagnosis":"201834006"}]}}
+{"round":"13","number":4,"outcome":"direct","plan":{"all":[{"op":">=","lab":"19926-5","unit":"%","value":"45"}]}}
+{"round":"13","number":5,"outcome":"direct","plan":{"all":[{"diagnosis":"40275004"}]}}
+{"round":"13","number":6,"outcome":"tap","tap":"How many men were prescribed pregabalin 100 mg capsule?","plan":{"all":[{"product":"483438"}],"sex":"M"}}
+{"round":"13","number":7,"outcome":"direct","plan":{"all":[{"diagnosis":"87433001"}]}}
+{"round":"13","number":8,"outcome":"direct","plan":{"all":[{"product":"308136"}]}}
+{"round":"13","number":9,"outcome":"stop","detail":"Could that be a person’s name? I couldn’t match it safely in the data catalog. Please rephrase using only group criteria."}
+{"round":"13","number":10,"outcome":"direct","plan":{"all":[{"diagnosis":"80394007"}]}}
+{"round":"13","number":11,"outcome":"direct","plan":{"all":[{"diagnosis":"22298006"}]}}
+{"round":"13","number":12,"outcome":"direct","plan":{"all":[{"diagnosis":"38822007"}]}}
+{"round":"13","number":13,"outcome":"tap","tap":"How many patients were prescribed donepezil 10 mg tablet and had a diagnosis of coronary heart disease?","plan":{"all":[{"product":"997223"},{"diagnosis":"53741008"}]}}
+{"round":"13","number":14,"outcome":"tap","tap":"How many women had urine ketone presence on file?","plan":{"all":[{"lab":"2514-8"}],"sex":"F"}}
+{"round":"13","number":15,"outcome":"direct","plan":{"all":[{"product":"897718"}]}}
+{"round":"13","number":16,"outcome":"tap","tap":"How many patients had a diagnosis of hip osteoarthritis?","plan":{"all":[{"diagnosis":"239872002"}]}}
+{"round":"13","number":17,"outcome":"tap","tap":"How many patients were prescribed norethindrone pill pack C?","plan":{"all":[{"product":"757594"}]}}
+{"round":"13","number":18,"outcome":"tap","tap":"How many patients were prescribed donepezil 23 mg tablet?","plan":{"all":[{"product":"1100184"}]}}
+{"round":"13","number":19,"outcome":"tap","tap":"How many men had high sensitivity troponin I on file?","plan":{"all":[{"lab":"89579-7"}],"sex":"M"}}
+{"round":"13","number":20,"outcome":"tap","tap":"How many women were prescribed calcium vitamin D3 vitamin K chewable?","plan":{"all":[{"product":"1362805"}],"sex":"F"}}
+{"round":"13","number":21,"outcome":"direct","plan":{"all":[{"drug":"morphine"}]}}
+{"round":"13","number":22,"outcome":"direct","plan":{"all":[{"diagnosis":"43878008"}]}}
+{"round":"13","number":23,"outcome":"direct","plan":{"all":[{"diagnosis":"83664006"}]}}
+{"round":"13","number":24,"outcome":"tap","tap":"How many patients had RDW ratio greater than 80 %?","plan":{"all":[{"op":">","lab":"788-0","unit":"%","value":"80"}]}}
+{"round":"13","number":25,"outcome":"tap","tap":"How many patients had serum iron < 45 ug/dL after their first pneumonia?","plan":{"all":[{"op":"<","lab":"2498-4","unit":"ug/dL","when":"after","value":"45"}],"anchor":{"diagnosis":"233604007"}}}
+{"round":"13","number":26,"outcome":"tap","tap":"How many patients were prescribed levonorgestrel combination 28 day pack?","plan":{"all":[{"product":"748879"}]}}
+{"round":"13","number":27,"outcome":"tap","tap":"How many men had cancer stage on file?","plan":{"all":[{"lab":"21908-9"}],"sex":"M"}}
+{"round":"13","number":28,"outcome":"direct","plan":{"all":[{"drug":"cisplatin"}]}}
+{"round":"13","number":29,"outcome":"tap","tap":"How many patients had serum creatinine less than 25 mg/dL?","plan":{"all":[{"op":"<","lab":"2160-0","unit":"mg/dL","value":"25"}]}}
+{"round":"13","number":30,"outcome":"tap","tap":"How many patients had breast cancer metastasis site on file?","plan":{"all":[{"lab":"44667-4"}]}}
+{"round":"13","number":31,"outcome":"tap","tap":"How many patients had serum total carbon dioxide on file?","plan":{"all":[{"lab":"2028-9"}]}}
+{"round":"13","number":32,"outcome":"direct","plan":{"all":[{"product":"198014"}]}}
+{"round":"13","number":33,"outcome":"tap","tap":"How many patients were prescribed norelgestromin?","plan":{"all":[{"drug":"norelgestromin"}]}}
+{"round":"13","number":34,"outcome":"direct","plan":{"all":[{"diagnosis":"36971009"}]}}
+{"round":"13","number":35,"outcome":"direct","plan":{"all":[{"lab":"8867-4"}]}}
+{"round":"13","number":36,"outcome":"tap","tap":"How many patients were prescribed phenazopyridine 100 mg tablet?","plan":{"all":[{"product":"1094107"}]}}
+{"round":"13","number":37,"outcome":"direct","plan":{"all":[{"drug":"tacrine"}]}}
+{"round":"13","number":38,"outcome":"direct","plan":{"all":[{"diagnosis":"443165006"}],"sex":"M"}}
+{"round":"13","number":39,"outcome":"direct","plan":{"all":[{"diagnosis":"55822004"}],"sex":"F"}}
+{"round":"13","number":40,"outcome":"direct","plan":{"all":[{"diagnosis":"403191005"}]}}
+{"round":"13","number":41,"outcome":"direct","plan":{"all":[{"product":"966222"}]}}
+{"round":"13","number":42,"outcome":"direct","plan":{"all":[{"diagnosis":"68496003"}]}}
+{"round":"13","number":43,"outcome":"tap","tap":"How many patients had a diagnosis of familial early onset Alzheimer's disease and had pain score on file?","plan":{"all":[{"diagnosis":"230265002"},{"lab":"72514-3"}]}}
+{"round":"13","number":44,"outcome":"direct","plan":{"all":[{"lab":"33762-6"},{"diagnosis":"35999006"}]}}
+{"round":"13","number":45,"outcome":"tap","tap":"Count patients on naproxen who were diagnosed with hyperglycemia","plan":{"all":[{"drug":"naproxen"},{"diagnosis":"80394007"}]}}
+{"round":"13","number":46,"outcome":"tap","tap":"Show me the number of people taking rocuronium","plan":{"all":[{"drug":"rocuronium"}]}}
+{"round":"13","number":47,"outcome":"tap","tap":"How many patients had a diagnosis of closed hip fracture?","plan":{"all":[{"diagnosis":"359817006"}]}}
+{"round":"13","number":48,"outcome":"tap","tap":"How many patients had urine hemoglobin on file?","plan":{"all":[{"lab":"5794-3"}]}}
+{"round":"13","number":49,"outcome":"direct","plan":{"all":[{"diagnosis":"254837009"}],"sex":"F"}}
+{"round":"13","number":50,"outcome":"direct","plan":{"all":[{"diagnosis":"230690007"}]}}
+{"round":"13","number":51,"outcome":"tap","tap":"How many patients were prescribed Ortho Tri-Cyclen?","plan":{"all":[{"product":"749785"}]}}
+{"round":"13","number":52,"outcome":"tap","tap":"How many patients had a diagnosis of concussion without loss of consciousness and were prescribed epinephrine auto injector?","plan":{"all":[{"diagnosis":"62106007"},{"product":"1870230"}]}}
+{"round":"13","number":53,"outcome":"direct","plan":{"all":[{"product":"106892"}]}}
+{"round":"13","number":54,"outcome":"tap","tap":"How many patients were prescribed cholecalciferol?","plan":{"all":[{"drug":"cholecalciferol"}]}}
+{"round":"13","number":55,"outcome":"tap","tap":"How many patients had bone density T score on file?","plan":{"all":[{"lab":"38265-5"}]}}
+{"round":"13","number":56,"outcome":"direct","plan":{"all":[{"diagnosis":"309557009"}]}}
+{"round":"13","number":57,"outcome":"tap","tap":"How many patients were prescribed clonazepam 0.25 mg tablet?","plan":{"all":[{"product":"204892"}]}}
+{"round":"13","number":58,"outcome":"tap","tap":"How many patients were prescribed digoxin 0.125 mg tablet and had a diagnosis of first trimester miscarriage?","plan":{"all":[{"product":"197604"},{"diagnosis":"19169002"}]}}
+{"round":"13","number":59,"outcome":"direct","plan":{"all":[{"drug":"regular human insulin"}]}}
+{"round":"13","number":60,"outcome":"tap","tap":"How many patients had a diagnosis of ACL injury and had a diagnosis of perennial allergic rhinitis with seasonal variation?","plan":{"all":[{"diagnosis":"444470001"},{"diagnosis":"232353008"}]}}
+{"round":"13","number":61,"outcome":"tap","tap":"How many women were prescribed fluoxetine 20 mg capsule?","plan":{"all":[{"product":"310385"}],"sex":"F"}}
+{"round":"13","number":62,"outcome":"direct","plan":{"all":[{"drug":"carvedilol"},{"drug":"warfarin"}]}}
+{"round":"13","number":63,"outcome":"direct","plan":{"all":[{"diagnosis":"64859006"}]}}
+{"round":"13","number":64,"outcome":"tap","tap":"How many patients had whole blood carbon dioxide on file?","plan":{"all":[{"lab":"20565-8"}]}}
+{"round":"13","number":65,"outcome":"direct","plan":{"all":[{"product":"1740467"}]}}
+{"round":"13","number":66,"outcome":"tap","tap":"How many patients had urine leukocyte esterase on file?","plan":{"all":[{"lab":"5799-2"}]}}
+{"round":"13","number":67,"outcome":"direct","plan":{"all":[{"diagnosis":"59621000"}]}}
+{"round":"13","number":68,"outcome":"tap","tap":"How many patients had urine glucose level less than 100 mg/dL?","plan":{"all":[{"op":"<","lab":"5792-7","unit":"mg/dL","value":"100"}]}}
+{"round":"13","number":69,"outcome":"direct","plan":{"all":[{"diagnosis":"124171000119105"},{"diagnosis":"309557009"}],"sex":"F"}}
+{"round":"13","number":70,"outcome":"tap","tap":"How many patients were prescribed Seasonique?","plan":{"all":[{"product":"749762"}]}}
+{"round":"13","number":71,"outcome":"direct","plan":{"all":[{"diagnosis":"424132000"},{"drug":"drospirenone"}],"sex":"M"}}
+{"round":"13","number":72,"outcome":"tap","tap":"How many people are prescribed hydrocodone?","plan":{"all":[{"drug":"hydrocodone"}]}}
+{"round":"13","number":73,"outcome":"stop","detail":"Which record do you mean by “sodium”? Choose one or revise your question."}
+{"round":"13","number":74,"outcome":"direct","plan":{"all":[{"product":"705129"},{"diagnosis":"271737000"}]}}
+{"round":"13","number":75,"outcome":"tap","tap":"How many women had tumor size on file?","plan":{"all":[{"lab":"33728-7"}],"sex":"F"}}
+{"round":"13","number":76,"outcome":"direct","plan":{"all":[{"diagnosis":"15777000"}],"sex":"M"}}
+{"round":"13","number":77,"outcome":"tap","tap":"How many patients were prescribed memantine oral solution and had a diagnosis of silent brain microbleed?","plan":{"all":[{"product":"996740"},{"diagnosis":"723857007"}]}}
+{"round":"13","number":78,"outcome":"tap","tap":"How many patients were prescribed fexofenadine 30 mg tablet?","plan":{"all":[{"product":"997488"}]}}
+{"round":"13","number":79,"outcome":"direct","plan":{"all":[{"drug":"galantamine"}],"sex":"M"}}
+{"round":"13","number":80,"outcome":"direct","plan":{"all":[{"diagnosis":"370247008"}]}}
+{"round":"13","number":81,"outcome":"tap","tap":"How many patients were prescribed leuprolide syringe?","plan":{"all":[{"product":"752899"}]}}
+{"round":"13","number":82,"outcome":"tap","tap":"How many people had acute cholecystitis first, then later an acute allergic reaction?","plan":{"all":[{"when":"after","diagnosis":"241929008"}],"anchor":{"diagnosis":"65275009"}}}
+{"round":"13","number":83,"outcome":"direct","plan":{"all":[{"drug":"amlodipine"},{"drug":"doxylamine"}],"sex":"M"}}
+{"round":"13","number":84,"outcome":"direct","plan":{"all":[{"lab":"QOLS"}]}}
+{"round":"13","number":85,"outcome":"tap","tap":"How many patients had a diagnosis of traumatic brain damage and were prescribed norethindrone?","plan":{"all":[{"diagnosis":"275272006"},{"drug":"norethindrone"}]}}
+{"round":"13","number":86,"outcome":"tap","tap":"How many men had shrimp allergy test on file?","plan":{"all":[{"lab":"6246-3"}],"sex":"M"}}
+{"round":"13","number":87,"outcome":"direct","plan":{"all":[{"drug":"clonazepam"}]}}
+{"round":"13","number":88,"outcome":"stop","detail":"No matching entry for that wording in this data’s reviewed catalog. Check the name or search the filters. Nothing was sent."}
+{"round":"13","number":89,"outcome":"tap","tap":"How many patients had a diagnosis of ankle sprain?","plan":{"all":[{"diagnosis":"44465007"}]}}
+{"round":"13","number":90,"outcome":"direct","plan":{"all":[{"drug":"levonorgestrel"}]}}
+{"round":"13","number":91,"outcome":"tap","tap":"How many patients were prescribed hydrocodone acetaminophen unspecified strength?","plan":{"all":[{"product":"856980"}]}}
+{"round":"13","number":92,"outcome":"direct","plan":{"all":[{"drug":"calcium carbonate"}]}}
+{"round":"13","number":93,"outcome":"tap","tap":"How many patients had urine bilirubin level under 45 mg/dL?","plan":{"all":[{"op":"<","lab":"20505-4","unit":"mg/dL","value":"45"}]}}
+{"round":"13","number":94,"outcome":"direct","plan":{"all":[{"drug":"verapamil"}]}}
+{"round":"13","number":95,"outcome":"direct","plan":{"all":[{"diagnosis":"84757009"}]}}
+{"round":"13","number":96,"outcome":"tap","tap":"How many patients were prescribed leuprolide?","plan":{"all":[{"drug":"leuprolide"}]}}
+{"round":"13","number":97,"outcome":"tap","tap":"Count of people diagnosed with dysarthria?","plan":{"all":[{"diagnosis":"8011004"}]}}
+{"round":"13","number":98,"outcome":"tap","tap":"How many patients had cat dander allergy test on file?","plan":{"all":[{"lab":"6833-8"}]}}
+{"round":"13","number":99,"outcome":"tap","tap":"How many patients had progesterone receptor test on file?","plan":{"all":[{"lab":"85339-0"}]}}
+{"round":"13","number":100,"outcome":"tap","tap":"How many patients had a diagnosis of cognitive impairment and were prescribed prednisone?","plan":{"all":[{"diagnosis":"386806002"},{"drug":"prednisone"}]}}
+{"round":"14","number":1,"outcome":"direct","plan":{"all":[{"drug":"prednisone"},{"drug":"valsartan"}]}}
+{"round":"14","number":2,"outcome":"direct","plan":{"all":[{"diagnosis":"386806002"}]}}
+{"round":"14","number":3,"outcome":"direct","plan":{"all":[{"product":"197604"}]}}
+{"round":"14","number":4,"outcome":"tap","tap":"How many patients had health insurance status on file?","plan":{"all":[{"lab":"63513-6"}]}}
+{"round":"14","number":5,"outcome":"direct","plan":{"all":[{"drug":"chlorpheniramine"}]}}
+{"round":"14","number":6,"outcome":"tap","tap":"How many patients were prescribed acetaminophen dextromethorphan doxylamine liquid?","plan":{"all":[{"product":"1043400"}]}}
+{"round":"14","number":7,"outcome":"direct","plan":{"all":[{"drug":"calcium carbonate"}],"sex":"M"}}
+{"round":"14","number":8,"outcome":"direct","plan":{"all":[{"drug":"hydrocodone"}]}}
+{"round":"14","number":9,"outcome":"stop","detail":"Check the order of events. Please restate the conflicting words or choose the filters yourself."}
+{"round":"14","number":10,"outcome":"direct","plan":{"all":[{"lab":"10230-1"}]}}
+{"round":"14","number":11,"outcome":"direct","plan":{"all":[{"product":"311989"}]}}
+{"round":"14","number":12,"outcome":"direct","plan":{"all":[{"diagnosis":"128613002"}]}}
+{"round":"14","number":13,"outcome":"direct","plan":{"all":[{"diagnosis":"410429000"},{"drug":"leucovorin"}],"sex":"M"}}
+{"round":"14","number":14,"outcome":"tap","tap":"How many patients had a diagnosis of chronic intractable migraine without aura?","plan":{"all":[{"diagnosis":"124171000119105"}]}}
+{"round":"14","number":15,"outcome":"tap","tap":"How many patients were prescribed penicillin v?","plan":{"all":[{"drug":"penicillin v"}]}}
+{"round":"14","number":16,"outcome":"direct","plan":{"all":[{"drug":"loratadine"}],"sex":"F"}}
+{"round":"14","number":17,"outcome":"tap","tap":"How many people have had a total cholesterol test on record?","plan":{"all":[{"lab":"2093-3"}]}}
+{"round":"14","number":18,"outcome":"tap","tap":"How many patients were prescribed drospirenone combination pack?","plan":{"all":[{"product":"748856"}]}}
+{"round":"14","number":19,"outcome":"direct","plan":{"all":[{"product":"857005"}],"sex":"M"}}
+{"round":"14","number":20,"outcome":"direct","plan":{"all":[{"lab":"28245-9"}]}}
+{"round":"14","number":21,"outcome":"direct","plan":{"all":[{"diagnosis":"233604007"},{"product":"310325"}]}}
+{"round":"14","number":22,"outcome":"tap","tap":"How many patients had a diagnosis of rectal bleeding?","plan":{"all":[{"diagnosis":"6072007"}]}}
+{"round":"14","number":23,"outcome":"tap","tap":"How many men had pain score on file?","plan":{"all":[{"lab":"72514-3"}],"sex":"M"}}
+{"round":"14","number":24,"outcome":"tap","tap":"How many men had a diagnosis of second degree burn?","plan":{"all":[{"diagnosis":"403191005"}],"sex":"M"}}
+{"round":"14","number":25,"outcome":"direct","plan":{"all":[{"lab":"55277-8"}]}}
+{"round":"14","number":26,"outcome":"tap","tap":"count of people taking furosemide 40 mg tablets?","plan":{"all":[{"product":"313988"}]}}
+{"round":"14","number":27,"outcome":"tap","tap":"How many patients had urine bilirubin presence on file and had a diagnosis of middle ear infection?","plan":{"all":[{"lab":"5770-3"},{"diagnosis":"65363002"}]}}
+{"round":"14","number":28,"outcome":"tap","tap":"How many women had a diagnosis of diabetic macular edema with retinopathy?","plan":{"all":[{"diagnosis":"97331000119101"}],"sex":"F"}}
+{"round":"14","number":29,"outcome":"direct","plan":{"all":[{"drug":"atorvastatin"}]}}
+{"round":"14","number":30,"outcome":"tap","tap":"How many men had a diagnosis of chronic sinusitis and were prescribed etoposide injection?","plan":{"all":[{"diagnosis":"40055000"},{"product":"1734340"}],"sex":"M"}}
+{"round":"14","number":31,"outcome":"direct","plan":{"all":[{"product":"966222"}]}}
+{"round":"14","number":32,"outcome":"tap","tap":"How many patients were prescribed astemizole 10 mg tablet?","plan":{"all":[{"product":"197378"}]}}
+{"round":"14","number":33,"outcome":"tap","tap":"How many patients had serum calcium under 45 mg/dL?","plan":{"all":[{"op":"<","lab":"17861-6","unit":"mg/dL","value":"45"}]}}
+{"round":"14","number":34,"outcome":"direct","plan":{"all":[{"lab":"5767-9"}]}}
+{"round":"14","number":35,"outcome":"direct","plan":{"all":[{"drug":"simvastatin"},{"drug":"donepezil"}]}}
+{"round":"14","number":36,"outcome":"tap","tap":"how many people have a BMI percentile by age and gender recorded?","plan":{"all":[{"lab":"59576-9"}]}}
+{"round":"14","number":37,"outcome":"tap","tap":"How many women were prescribed etonogestrel implant?","plan":{"all":[{"product":"389221"}],"sex":"F"}}
+{"round":"14","number":38,"outcome":"direct","plan":{"all":[{"drug":"clonazepam"}],"sex":"F"}}
+{"round":"14","number":39,"outcome":"tap","tap":"How many patients had NT-proBNP on file?","plan":{"all":[{"lab":"33762-6"}]}}
+{"round":"14","number":40,"outcome":"tap","tap":"How many patients had a diagnosis of perennial allergic rhinitis with seasonal variation and were prescribed amiodarone?","plan":{"all":[{"diagnosis":"232353008"},{"drug":"amiodarone"}]}}
+{"round":"14","number":41,"outcome":"tap","tap":"How many patients had a diagnosis of chronic pain?","plan":{"all":[{"diagnosis":"82423001"}]}}
+{"round":"14","number":42,"outcome":"tap","tap":"How many patients had soy allergy test on file?","plan":{"all":[{"lab":"6248-9"}]}}
+{"round":"14","number":43,"outcome":"direct","plan":{"all":[{"product":"205923"}]}}
+{"round":"14","number":44,"outcome":"tap","tap":"How many patients were prescribed norethindrone pill pack C?","plan":{"all":[{"product":"757594"}]}}
+{"round":"14","number":45,"outcome":"tap","tap":"How many patients had automated hematocrit <= 100 %?","plan":{"all":[{"op":"<=","lab":"4544-3","unit":"%","value":"100"}]}}
+{"round":"14","number":46,"outcome":"tap","tap":"How many patients had a diagnosis of brain concussion after their first carvedilol?","plan":{"all":[{"when":"after","diagnosis":"110030002"}],"anchor":{"drug":"carvedilol"}}}
+{"round":"14","number":47,"outcome":"direct","plan":{"all":[{"op":">","lab":"18262-6","unit":"mg/dL","value":"10"}]}}
+{"round":"14","number":48,"outcome":"tap","tap":"How many men had urine glucose presence on file and had a diagnosis of myocardial infarction?","plan":{"all":[{"lab":"25428-4"},{"diagnosis":"22298006"}],"sex":"M"}}
+{"round":"14","number":49,"outcome":"direct","plan":{"all":[{"drug":"astemizole"}]}}
+{"round":"14","number":50,"outcome":"stop","detail":"No matching entry for that wording in this data’s reviewed catalog. Check the name or search the filters. Nothing was sent."}
+{"round":"14","number":51,"outcome":"tap","tap":"How many patients had urine bilirubin level >= 45 mg/dL?","plan":{"all":[{"op":">=","lab":"20505-4","unit":"mg/dL","value":"45"}]}}
+{"round":"14","number":52,"outcome":"direct","plan":{"all":[{"diagnosis":"40055000"}],"sex":"F"}}
+{"round":"14","number":53,"outcome":"tap","tap":"How many patients had a diagnosis of blighted ovum and were prescribed paclitaxel injection?","plan":{"all":[{"diagnosis":"35999006"},{"product":"583214"}]}}
+{"round":"14","number":54,"outcome":"direct","plan":{"all":[{"product":"308136"}]}}
+{"round":"14","number":55,"outcome":"tap","tap":"How many patients had latex allergy test on file?","plan":{"all":[{"lab":"6158-0"}]}}
+{"round":"14","number":56,"outcome":"tap","tap":"How many men had a diagnosis of childhood asthma and were prescribed levonorgestrel 52 mg device A?","plan":{"all":[{"diagnosis":"233678006"},{"product":"807283"}],"sex":"M"}}
+{"round":"14","number":57,"outcome":"stop","detail":"Could that be a person’s name? I couldn’t match it safely in the data catalog. Please rephrase using only group criteria."}
+{"round":"14","number":58,"outcome":"direct","plan":{"all":[{"diagnosis":"399211009"},{"diagnosis":"239873007"}]}}
+{"round":"14","number":59,"outcome":"tap","tap":"How many patients were prescribed Verzenio?","plan":{"all":[{"product":"1946840"}]}}
+{"round":"14","number":60,"outcome":"direct","plan":{"all":[{"lab":"8480-6"}]}}
+{"round":"14","number":61,"outcome":"stop","detail":"No matching entry for that wording in this data’s reviewed catalog. Check the name or search the filters. Nothing was sent."}
+{"round":"14","number":62,"outcome":"stop","detail":"No matching entry for that wording in this data’s reviewed catalog. Check the name or search the filters. Nothing was sent."}
+{"round":"14","number":63,"outcome":"direct","plan":{"all":[{"product":"197591"}]}}
+{"round":"14","number":64,"outcome":"tap","tap":"How many patients were prescribed leuprolide syringe and had a diagnosis of diabetic microalbuminuria?","plan":{"all":[{"product":"752899"},{"diagnosis":"90781000119102"}]}}
+{"round":"14","number":65,"outcome":"direct","plan":{"all":[{"lab":"69453-9"}],"sex":"M"}}
+{"round":"14","number":66,"outcome":"tap","tap":"How many people have been prescribed tazobactam?","plan":{"all":[{"drug":"tazobactam"}]}}
+{"round":"14","number":67,"outcome":"direct","plan":{"all":[{"drug":"losartan"}]}}
+{"round":"14","number":68,"outcome":"direct","plan":{"all":[{"diagnosis":"24079001"}]}}
+{"round":"14","number":69,"outcome":"tap","tap":"How many patients were prescribed vitamin B12 injection?","plan":{"all":[{"product":"2001499"}]}}
+{"round":"14","number":70,"outcome":"direct","plan":{"all":[{"product":"314076"}],"sex":"F"}}
+{"round":"14","number":71,"outcome":"direct","plan":{"all":[{"product":"997488"}]}}
+{"round":"14","number":72,"outcome":"tap","tap":"How many patients had primary tumor stage on file?","plan":{"all":[{"lab":"21905-5"}]}}
+{"round":"14","number":73,"outcome":"tap","tap":"How many patients had serum ferritin on file?","plan":{"all":[{"lab":"2276-4"}]}}
+{"round":"14","number":74,"outcome":"tap","tap":"How many patients had serum globulin on file?","plan":{"all":[{"lab":"10834-0"}]}}
+{"round":"14","number":75,"outcome":"direct","plan":{"all":[{"drug":"sacubitril"}]}}
+{"round":"14","number":76,"outcome":"stop","detail":["Identify what 1 refers to."]}
+{"round":"14","number":77,"outcome":"tap","tap":"How many patients had a diagnosis of forearm laceration?","plan":{"all":[{"diagnosis":"283371005"}]}}
+{"round":"14","number":78,"outcome":"tap","tap":"How many men had MCH on file?","plan":{"all":[{"lab":"785-6"}],"sex":"M"}}
+{"round":"14","number":79,"outcome":"tap","tap":"How many patients were prescribed heparin?","plan":{"all":[{"drug":"heparin"}]}}
+{"round":"14","number":80,"outcome":"direct","plan":{"all":[{"lab":"2339-0"}],"sex":"M"}}
+{"round":"14","number":81,"outcome":"direct","plan":{"all":[{"product":"856987"}]}}
+{"round":"14","number":82,"outcome":"tap","tap":"How many men had hospital and outpatient visit history on file?","plan":{"all":[{"lab":"46240-8"}],"sex":"M"}}
+{"round":"14","number":83,"outcome":"stop","detail":"Could that be a person’s name? I couldn’t match it safely in the data catalog. Please rephrase using only group criteria."}
+{"round":"14","number":84,"outcome":"direct","plan":{"all":[{"drug":"allopurinol"}],"sex":"F"}}
+{"round":"14","number":85,"outcome":"direct","plan":{"all":[{"lab":"DALY"}]}}
+{"round":"14","number":86,"outcome":"tap","tap":"How many people have ever had a myocardial infarction?","plan":{"all":[{"diagnosis":"22298006"}]}}
+{"round":"14","number":87,"outcome":"tap","tap":"How many patients had cat dander allergy test on file?","plan":{"all":[{"lab":"6833-8"}]}}
+{"round":"14","number":88,"outcome":"direct","plan":{"all":[{"diagnosis":"87433001"}],"sex":"M"}}
+{"round":"14","number":89,"outcome":"tap","tap":"How many women had a diagnosis of breast cancer and were prescribed atropine injection?","plan":{"all":[{"diagnosis":"254837009"},{"product":"1190795"}],"sex":"F"}}
+{"round":"14","number":90,"outcome":"direct","plan":{"all":[{"diagnosis":"79586000"},{"product":"1870230"}]}}
+{"round":"14","number":91,"outcome":"tap","tap":"How many women were prescribed tacrine 10 mg capsule?","plan":{"all":[{"product":"313185"}],"sex":"F"}}
+{"round":"14","number":92,"outcome":"direct","plan":{"all":[{"diagnosis":"201834006"}],"sex":"M"}}
+{"round":"14","number":93,"outcome":"tap","tap":"How many women had a diagnosis of nonproliferative diabetic retinopathy?","plan":{"all":[{"diagnosis":"1551000119108"}],"sex":"F"}}
+{"round":"14","number":94,"outcome":"direct","plan":{"all":[{"when":"after","diagnosis":"195662009"}],"anchor":{"diagnosis":"75498004"}}}
+{"round":"14","number":95,"outcome":"tap","tap":"How many patients had a diagnosis of secondary colon cancer and had a diagnosis of second degree burn?","plan":{"all":[{"diagnosis":"94260004"},{"diagnosis":"403191005"}]}}
+{"round":"14","number":96,"outcome":"direct","plan":{"all":[{"diagnosis":"444814009"}]}}
+{"round":"14","number":97,"outcome":"direct","plan":{"all":[{"product":"243670"}],"sex":"M"}}
+{"round":"14","number":98,"outcome":"stop","detail":"Which test, comparison and cutoff should I use?"}
+{"round":"14","number":99,"outcome":"direct","plan":{"all":[{"product":"833036"}]}}
+{"round":"14","number":100,"outcome":"tap","tap":"How many patients had iron binding capacity at most 10 ug/dL?","plan":{"all":[{"op":"<=","lab":"2500-7","unit":"ug/dL","value":"10"}]}}
+{"round":"15","number":1,"outcome":"direct","plan":{"all":[{"diagnosis":"59621000"}],"sex":"M"}}
+{"round":"15","number":2,"outcome":"direct","plan":{"all":[{"drug":"abemaciclib","when":"after"}],"anchor":{"drug":"alteplase"}}}
+{"round":"15","number":3,"outcome":"tap","tap":"How many patients had urine leukocyte esterase on file after their first diazepam?","plan":{"all":[{"lab":"5799-2","when":"after"}],"anchor":{"drug":"diazepam"}}}
+{"round":"15","number":4,"outcome":"tap","tap":"How many patients were prescribed levonorgestrel 52 mg device B?","plan":{"all":[{"product":"1605257"}]}}
+{"round":"15","number":5,"outcome":"stop","detail":"No matching entry for that wording in this data’s reviewed catalog. Check the name or search the filters. Nothing was sent."}
+{"round":"15","number":6,"outcome":"tap","tap":"Count people on meperidine 50 mg tablets please","plan":{"all":[{"product":"861467"}]}}
+{"round":"15","number":7,"outcome":"direct","plan":{"all":[{"when":"after","diagnosis":"55822004"}],"anchor":{"diagnosis":"40275004"}}}
+{"round":"15","number":8,"outcome":"direct","plan":{"all":[{"product":"314231"}]}}
+{"round":"15","number":9,"outcome":"tap","tap":"How many people have been prescribed norgestimate?","plan":{"all":[{"drug":"norgestimate"}]}}
+{"round":"15","number":10,"outcome":"direct","plan":{"all":[{"diagnosis":"95417003"},{"drug":"medroxyprogesterone acetate"}],"sex":"F"}}
+{"round":"15","number":11,"outcome":"tap","tap":"How many men had a diagnosis of diabetic microalbuminuria?","plan":{"all":[{"diagnosis":"90781000119102"}],"sex":"M"}}
+{"round":"15","number":12,"outcome":"tap","tap":"How many men had urine hemoglobin on file?","plan":{"all":[{"lab":"5794-3"}],"sex":"M"}}
+{"round":"15","number":13,"outcome":"direct","plan":{"all":[{"diagnosis":"431855005"}],"sex":"M"}}
+{"round":"15","number":14,"outcome":"tap","tap":"How many people got their body weight checked?","plan":{"all":[{"lab":"29463-7"}]}}
+{"round":"15","number":15,"outcome":"stop","detail":["Identify what 1 refers to."]}
+{"round":"15","number":16,"outcome":"tap","tap":"How many men had ragweed allergy test on file?","plan":{"all":[{"lab":"6085-5"}],"sex":"M"}}
+{"round":"15","number":17,"outcome":"tap","tap":"How many patients had a diagnosis of unknown fetal complication?","plan":{"all":[{"diagnosis":"156073000"}]}}
+{"round":"15","number":18,"outcome":"direct","plan":{"all":[{"product":"1659263"}]}}
+{"round":"15","number":19,"outcome":"tap","tap":"How many women had a diagnosis of ankle fracture?","plan":{"all":[{"diagnosis":"16114001"}],"sex":"F"}}
+{"round":"15","number":20,"outcome":"direct","plan":{"all":[{"diagnosis":"38822007"}],"sex":"F"}}
+{"round":"15","number":21,"outcome":"stop","detail":"No matching entry for that wording in this data’s reviewed catalog. Check the name or search the filters. Nothing was sent."}
+{"round":"15","number":22,"outcome":"tap","tap":"How many men were prescribed oxycodone and had a diagnosis of facial laceration?","plan":{"all":[{"drug":"oxycodone"},{"diagnosis":"370247008"}],"sex":"M"}}
+{"round":"15","number":23,"outcome":"tap","tap":"How many patients had urine specific gravity on file and were prescribed colchicine?","plan":{"all":[{"lab":"5811-5"},{"drug":"colchicine"}]}}
+{"round":"15","number":24,"outcome":"tap","tap":"How many people were on both amlodipine and alteplase?","plan":{"all":[{"drug":"amlodipine"},{"drug":"alteplase"}]}}
+{"round":"15","number":25,"outcome":"tap","tap":"How many patients had wheat allergy test on file?","plan":{"all":[{"lab":"6276-0"}]}}
+{"round":"15","number":26,"outcome":"direct","plan":{"all":[{"drug":"carbamazepine"}]}}
+{"round":"15","number":27,"outcome":"direct","plan":{"all":[{"op":">=","lab":"14959-1","unit":"mg/g","value":"5"}],"sex":"M"}}
+{"round":"15","number":28,"outcome":"tap","tap":"How many patients had a diagnosis of rib fracture?","plan":{"all":[{"diagnosis":"33737001"}]}}
+{"round":"15","number":29,"outcome":"tap","tap":"How many patients were prescribed fluticasone salmeterol inhaler?","plan":{"all":[{"product":"896209"}]}}
+{"round":"15","number":30,"outcome":"direct","plan":{"all":[{"drug":"fluticasone propionate"}]}}
+{"round":"15","number":31,"outcome":"tap","tap":"How many people on 100 mg sertraline tablets have had a sinusitis?","plan":{"all":[{"product":"312938"},{"diagnosis":"36971009"}]}}
+{"round":"15","number":32,"outcome":"direct","plan":{"all":[{"drug":"diphenhydramine"}]}}
+{"round":"15","number":33,"outcome":"stop","detail":"Could that be a person’s name? I couldn’t match it safely in the data catalog. Please rephrase using only group criteria."}
+{"round":"15","number":34,"outcome":"tap","tap":"How many patients were prescribed clavulanate?","plan":{"all":[{"drug":"clavulanate"}]}}
+{"round":"15","number":35,"outcome":"tap","tap":"How many patients were prescribed norgestimate combination pack B and had a diagnosis of cognitive impairment?","plan":{"all":[{"product":"751905"},{"diagnosis":"386806002"}]}}
+{"round":"15","number":36,"outcome":"direct","plan":{"all":[{"drug":"alendronic acid"}]}}
+{"round":"15","number":37,"outcome":"tap","tap":"How many patients had a diagnosis of chronic obstructive bronchitis and had abdominal palpation on file?","plan":{"all":[{"diagnosis":"185086009"},{"lab":"80271-0"}]}}
+{"round":"15","number":38,"outcome":"tap","tap":"How many patients were prescribed furosemide injection?","plan":{"all":[{"product":"1719286"}]}}
+{"round":"15","number":39,"outcome":"tap","tap":"How many patients had a diagnosis of ACL injury?","plan":{"all":[{"diagnosis":"444470001"}]}}
+{"round":"15","number":40,"outcome":"stop","tap":"How many people had elevated total bilirubin test after their first norethindrone?","detail":"Which test, comparison and cutoff should I use?"}
+{"round":"15","number":41,"outcome":"stop","detail":"Could that be a person’s name? I couldn’t match it safely in the data catalog. Please rephrase using only group criteria."}
+{"round":"15","number":42,"outcome":"stop","detail":"No matching entry for that wording in this data’s reviewed catalog. Check the name or search the filters. Nothing was sent."}
+{"round":"15","number":43,"outcome":"direct","plan":{"all":[{"drug":"cholecalciferol"}],"sex":"M"}}
+{"round":"15","number":44,"outcome":"tap","tap":"How many patients had white oak allergy test on file?","plan":{"all":[{"lab":"6189-5"}]}}
+{"round":"15","number":45,"outcome":"tap","tap":"How many patients were prescribed nitrofurantoin 50 mg capsule?","plan":{"all":[{"product":"311995"}]}}
+{"round":"15","number":46,"outcome":"direct","plan":{"all":[{"product":"979492"}],"sex":"F"}}
+{"round":"15","number":47,"outcome":"stop","detail":"Could that be a person’s name? I couldn’t match it safely in the data catalog. Please rephrase using only group criteria."}
+{"round":"15","number":48,"outcome":"tap","tap":"How many men had automated white blood cell count on file?","plan":{"all":[{"lab":"6690-2"}],"sex":"M"}}
+{"round":"15","number":49,"outcome":"direct","plan":{"all":[{"drug":"naproxen"}]}}
+{"round":"15","number":50,"outcome":"direct","plan":{"all":[{"op":">=","lab":"8867-4","unit":"/min","value":"25"}]}}
+{"round":"15","number":51,"outcome":"tap","tap":"How many people were prescribed sodium chloride?","plan":{"all":[{"drug":"sodium chloride"}]}}
+{"round":"15","number":52,"outcome":"direct","plan":{"all":[{"diagnosis":"301011002"}]}}
+{"round":"15","number":53,"outcome":"direct","plan":{"all":[{"product":"309097"}]}}
+{"round":"15","number":54,"outcome":"direct","plan":{"all":[{"product":"996740"}]}}
+{"round":"15","number":55,"outcome":"direct","plan":{"all":[{"drug":"phenazopyridine"},{"diagnosis":"75498004"}]}}
+{"round":"15","number":56,"outcome":"stop","detail":"No matching entry for that wording in this data’s reviewed catalog. Check the name or search the filters. Nothing was sent."}
+{"round":"15","number":57,"outcome":"tap","tap":"How many men were prescribed norethindrone pill pack B?","plan":{"all":[{"product":"831533"}],"sex":"M"}}
+{"round":"15","number":58,"outcome":"tap","tap":"How many patients were prescribed Seasonique?","plan":{"all":[{"product":"749762"}]}}
+{"round":"15","number":59,"outcome":"tap","tap":"How many men had NYHA objective assessment on file?","plan":{"all":[{"lab":"88021-1"}],"sex":"M"}}
+{"round":"15","number":60,"outcome":"wrong","plan":{"all":[{"drug":"sacubitril"},{"drug":"valsartan"}]}}
+{"round":"15","number":61,"outcome":"tap","tap":"How many patients had alkaline phosphatase below 25 U/L?","plan":{"all":[{"op":"<","lab":"6768-6","unit":"U/L","value":"25"}]}}
+{"round":"15","number":62,"outcome":"direct","plan":{"all":[{"diagnosis":"36971009"}],"sex":"F"}}
+{"round":"15","number":63,"outcome":"direct","plan":{"all":[{"product":"198240"}]}}
+{"round":"15","number":64,"outcome":"direct","plan":{"all":[{"product":"310965"}]}}
+{"round":"15","number":65,"outcome":"tap","tap":"How many patients were prescribed docetaxel injection and had a diagnosis of major depression?","plan":{"all":[{"product":"1860480"},{"diagnosis":"370143000"}]}}
+{"round":"15","number":66,"outcome":"tap","tap":"How many patients had a diagnosis of metastatic prostate cancer?","plan":{"all":[{"diagnosis":"314994000"}]}}
+{"round":"15","number":67,"outcome":"direct","plan":{"all":[{"diagnosis":"74400008"}],"sex":"F"}}
+{"round":"15","number":68,"outcome":"direct","plan":{"all":[{"lab":"8302-2"}]}}
+{"round":"15","number":69,"outcome":"tap","tap":"How many patients had cancer stage on file?","plan":{"all":[{"lab":"21908-9"}]}}
+{"round":"15","number":70,"outcome":"stop","detail":"Could that be a person’s name? I couldn’t match it safely in the data catalog. Please rephrase using only group criteria."}
+{"round":"15","number":71,"outcome":"stop","detail":"Could that be a person’s name? I couldn’t match it safely in the data catalog. Please rephrase using only group criteria."}
+{"round":"15","number":72,"outcome":"tap","tap":"How many people got milnacipran 100 mg tablets after they were first diagnosed with a broken collarbone?","plan":{"all":[{"when":"after","product":"833135"}],"anchor":{"diagnosis":"58150001"}}}
+{"round":"15","number":73,"outcome":"tap","tap":"How many patients were prescribed ibuprofen?","plan":{"all":[{"drug":"ibuprofen"}]}}
+{"round":"15","number":74,"outcome":"stop","detail":"Could that be a person’s name? I couldn’t match it safely in the data catalog. Please rephrase using only group criteria."}
+{"round":"15","number":75,"outcome":"tap","tap":"How many people took the 325 mg acetaminophen tablets?","plan":{"all":[{"product":"313782"}]}}
+{"round":"15","number":76,"outcome":"tap","tap":"How many patients had a diagnosis of recurrent rectal polyp?","plan":{"all":[{"diagnosis":"713197008"}]}}
+{"round":"15","number":77,"outcome":"tap","tap":"How many women had PSA on file?","plan":{"all":[{"lab":"2857-1"}],"sex":"F"}}
+{"round":"15","number":78,"outcome":"stop","detail":"Could that be a person’s name? I couldn’t match it safely in the data catalog. Please rephrase using only group criteria."}
+{"round":"15","number":79,"outcome":"stop","detail":"Could that be a person’s name? I couldn’t match it safely in the data catalog. Please rephrase using only group criteria."}
+{"round":"15","number":80,"outcome":"direct","plan":{"all":[{"product":"1736854"}],"sex":"F"}}
+{"round":"15","number":81,"outcome":"tap","tap":"How many patients had dialysis weight difference more than 100 kg?","plan":{"all":[{"op":">","lab":"74006-8","unit":"kg","value":"100"}]}}
+{"round":"15","number":82,"outcome":"tap","tap":"How many patients had a diagnosis of wrist sprain?","plan":{"all":[{"diagnosis":"70704007"}]}}
+{"round":"15","number":83,"outcome":"direct","plan":{"all":[{"drug":"lisinopril"}]}}
+{"round":"15","number":84,"outcome":"tap","tap":"How many people are taking fluoxetine?","plan":{"all":[{"drug":"fluoxetine"}]}}
+{"round":"15","number":85,"outcome":"direct","plan":{"all":[{"diagnosis":"93761005"}],"sex":"M"}}
+{"round":"15","number":86,"outcome":"direct","plan":{"all":[{"product":"198405"}]}}
+{"round":"15","number":87,"outcome":"stop","detail":"Could that be a person’s name? I couldn’t match it safely in the data catalog. Please rephrase using only group criteria."}
+{"round":"15","number":88,"outcome":"direct","plan":{"all":[{"diagnosis":"230690007"}]}}
+{"round":"15","number":89,"outcome":"stop","detail":"Could that be a person’s name? I couldn’t match it safely in the data catalog. Please rephrase using only group criteria."}
+{"round":"15","number":90,"outcome":"direct","plan":{"all":[{"diagnosis":"40275004"}]}}
+{"round":"15","number":91,"outcome":"tap","tap":"How many patients were prescribed donepezil?","plan":{"all":[{"drug":"donepezil"}]}}
+{"round":"15","number":92,"outcome":"stop","detail":"Current use is unavailable. Count everyone it was ever prescribed to?"}
+{"round":"15","number":93,"outcome":"direct","plan":{"all":[{"drug":"duloxetine"}],"sex":"M"}}
+{"round":"15","number":94,"outcome":"tap","tap":"How many patients were prescribed Ortho Tri-Cyclen?","plan":{"all":[{"product":"749785"}]}}
+{"round":"15","number":95,"outcome":"direct","plan":{"all":[{"diagnosis":"88805009"},{"diagnosis":"431855005"}],"sex":"M"}}
+{"round":"15","number":96,"outcome":"tap","tap":"How many patients had total protein on file?","plan":{"all":[{"lab":"2885-2"}]}}
+{"round":"15","number":97,"outcome":"direct","plan":{"all":[{"drug":"leucovorin"}]}}
+{"round":"15","number":98,"outcome":"direct","plan":{"all":[{"product":"312961"}]}}
+{"round":"15","number":99,"outcome":"direct","plan":{"all":[{"diagnosis":"79586000"}],"sex":"M"}}
+{"round":"15","number":100,"outcome":"tap","tap":"How many patients had platelet distribution width on file and were prescribed cholecalciferol?","plan":{"all":[{"lab":"32207-3"},{"drug":"cholecalciferol"}]}}

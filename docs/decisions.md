@@ -1,6 +1,6 @@
 # Quorum data decisions · 27 December 2026
 
-Decision record at the start of the data step. **Measured and agreed, not built at this checkpoint.** Later implementation and verification belong in [the data report](reports/data.md).
+These decisions guided the data pipeline. The [data report](reports/data.md) describes the implementation, verification and remaining limits.
 
 - Load four files from a configurable folder into PostgreSQL staging. Validate and reconcile every input record before atomically replacing one hospital's current data. Keep the previous snapshot on any failure. Start a local server by default and support an operator-supplied DATABASE_URL.
 - Use random patient surrogates. Persist only a hospital-scoped keyed HMAC fingerprint of each source ID alongside the surrogate in the private identity map. Keep the key outside PostgreSQL. Preserve that key and map together across reloads. Losing either breaks linkage. Never retain the source crosswalk.
