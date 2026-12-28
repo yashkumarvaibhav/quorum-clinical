@@ -110,9 +110,9 @@ function batch(id: string, time: string, size: number, review = false) {
 }
 
 export const loads = [
-  batch('L-103', '27 Dec 2026 · 14:20', 3200, true),
-  batch('L-102', '26 Dec 2026 · 09:10', 2800),
-  batch('L-101', '25 Dec 2026 · 16:45', 2400),
+  batch('L-103', '2026-12-27T14:20:00Z', 3200, true),
+  batch('L-102', '2026-12-26T09:10:00Z', 2800),
+  batch('L-101', '2026-12-25T16:45:00Z', 2400),
 ]
 export const badInputs = [
   {

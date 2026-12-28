@@ -322,11 +322,12 @@ function Research({ route }: { route: string }) {
       <main className={page}>
         {page !== 'plan' && page !== 'draft' && page!=='activity' && <Ribbon />}
         {page==='activity'&&<Activity/>}
-        {(page==='ask'||page==='draft')&& (ai.data?<Destination policy={ai.data}/>:ai.notice)}
+        {page==='draft'&& (ai.data?<Destination policy={ai.data}/>:ai.notice)}
         {page === 'ask' && starting && <h1 role="status">Thinking…</h1>}
         {page === 'ask' && !starting && (
           <Ask
             question={text}
+            destination={ai.data ? <Destination policy={ai.data}/> : ai.notice}
             prepare={prepare}
             privacy={privacy}
             correction={correction}

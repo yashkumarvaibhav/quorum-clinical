@@ -1,3 +1,4 @@
+import { localTime } from '../localTime'
 import { useState } from 'react'
 import { CornerDownRight, ShieldCheck } from 'lucide-react'
 import { decisions, explanation } from './sample'
@@ -6,14 +7,7 @@ import { Badge, NoMatches, SearchBox } from './common'
 function stamp(value: string) {
   return (
     <time dateTime={value + 'Z'}>
-      {new Date(value + 'Z').toLocaleString('en-GB', {
-        timeZone: 'UTC',
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      })}
+      {localTime(value + 'Z')}
     </time>
   )
 }
@@ -40,7 +34,7 @@ export function Officer() {
       <div className="op-heading">
         <div>
           <h1>Decision log</h1>
-          <p>Newest first · Times in UTC</p>
+          <p>Newest first · Your local time</p>
         </div>
         <small className="op-safe">
           <ShieldCheck size={18} /> Refused counts stay hidden

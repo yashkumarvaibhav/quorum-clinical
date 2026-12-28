@@ -34,6 +34,7 @@ type Draft = {
   unrecognized?: [number,number][]
   conflicts?: string[]
   revise?: boolean
+  choice_only?: boolean
   correction?: string
   reason?: 'word' | 'screen' | 'offline' | 'name' | 'unsupported' | 'changed'
 }
@@ -141,7 +142,8 @@ export function Planning({
   return (
     <>
       <h1 aria-live="polite">
-        {waiting ? (draft.revise || draft.choices?.includes('Any recorded prescription') ? 'Please confirm' : 'One more detail') : 'Thinking…'}
+        {!waiting ? 'Thinking…' : draft.revise && !draft.summary ? 'Check the wording' :
+          draft.revise || draft.choice_only ? 'Please confirm' : 'One more detail'}
       </h1>
       <p>
         {draft?.question || 'Checking the reviewed vocabulary and filters.'}
@@ -175,7 +177,7 @@ export function Planning({
             }
           }}
         >
-          {draft.choices?.includes("Any recorded prescription") ? <p>{draft.prompt}</p> : <label htmlFor="reply">{draft.prompt}</label>}
+          {draft.choice_only ? <p>{draft.prompt}</p> : <label htmlFor="reply">{draft.prompt}</label>}
           {unrecognized && <p role="alert">Unrecognized wording · <mark>{unrecognized}</mark></p>}
           {!!draft.choices?.length && (
             <div className="reply-choices" role="group" aria-label="Suggested replies">
@@ -193,7 +195,7 @@ export function Planning({
               ))}
             </div>
           )}
-          {draft.choices?.includes("Any recorded prescription") ? <a href="#ask">Revise the question</a> : <>
+          {draft.choice_only ? <a href="#ask">Revise the question</a> : <>
           <textarea
             id="reply"
             placeholder="Type your answer…"

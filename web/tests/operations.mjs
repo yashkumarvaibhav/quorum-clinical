@@ -42,11 +42,13 @@ async function run(width) {
         .map((e) => e.className || e.tagName),
     )
     assert.deepEqual(over, [], width + ' ' + name + ' overflow: ' + over)
+    if (process.env.REVIEW_SHOTS && [360,1280].includes(width) && ['loads','decisions'].includes(name))
+      await page.screenshot({path:process.env.REVIEW_SHOTS+'/'+name+width+'.png',fullPage:true})
   }
   await page.goto(origin + '#signin')
   await enter('Data manager')
   await layout('loads')
-  const load = page.getByLabel('Load · UTC')
+  const load = page.getByLabel('Load · Your local time')
   await load.selectOption('1')
   assert.doesNotMatch(await at('main').innerText(), /Protein units v1/)
   for (const file of [

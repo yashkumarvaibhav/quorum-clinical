@@ -455,6 +455,8 @@ section[tabindex='-1']:focus {
   margin: 0 0 16px;
 }
 .reply-choices button {
+  overflow-wrap: anywhere;
+  max-width: 100%;
   background: #eef4ff;
   border-radius: 12px;
   padding: 8px 14px;

@@ -1,3 +1,4 @@
+import { localTime } from '../localTime'
 import { useRef, useState } from 'react'
 import {
   ArrowRight,
@@ -45,9 +46,6 @@ type Receipt = {
   originalGap: number
   proposedGap: number
   checks: typeof badInputs
-}
-function utc(time: string) {
-  return new Date(time).toISOString().slice(0, 19).replace('T', ' · ')
 }
 function ruleName(item: Rule) {
   if ('first' in item) return item.name
@@ -160,7 +158,7 @@ function Rows({
 }
 
 function History({
-  loads = samples,
+  loads = samples.map(x => ({...x, time: localTime(x.time)})),
   files,
   index,
   select,
@@ -190,7 +188,7 @@ function History({
           <p>Choose a file to inspect its rules and row positions.</p>
         </div>
         <label>
-          Load · UTC
+          Load · Your local time
           <select value={index} onChange={(e) => select(+e.target.value)}>
             {loads.map((item, i) => (
               <option key={item.id} value={i}>
@@ -492,7 +490,7 @@ function Units({
                     {r.approved ? 'Approved' : 'Reversed'} by {r.who}
                   </strong>
                   <p>
-                    {utc(r.time)} UTC · {r.policy}
+                    {localTime(r.time)} · {r.policy}
                   </p>
                 </div>
               ))}
@@ -680,7 +678,7 @@ function LiveManager({ page, demo }: { page: string; demo?: boolean }) {
       file={file}
       open={open}
       approved={approved}
-      loads={loads.data.map((x) => ({ id: x.id, time: utc(x.time) }))}
+      loads={loads.data.map((x) => ({ id: x.id, time: localTime(x.time) }))}
       files={data.files}
     />
   )

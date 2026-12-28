@@ -126,6 +126,7 @@ export function Ask({
   manual,
   prepare,
   privacy,
+  destination,
   correction,
   correct,
 }: {
@@ -134,6 +135,7 @@ export function Ask({
   review: (p: Plan) => void
   manual: () => void
   prepare?: () => void
+  destination?: React.ReactNode
   privacy?: string
   correction?: string
   correct?: () => void
@@ -151,6 +153,7 @@ export function Ask({
         What would you
         <br /> like to <em>know?</em>
       </h1>
+      {destination}
       <form
         className="composer"
         onSubmit={(e) => {

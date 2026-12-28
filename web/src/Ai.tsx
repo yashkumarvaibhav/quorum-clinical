@@ -1,3 +1,4 @@
+import { localTime as stamp } from './localTime'
 import { useEffect, useState } from 'react'
 import {
   ArrowUpRight,
@@ -33,47 +34,43 @@ const names: Record<string, string> = {
   groq: 'Groq',
   inside: 'Hospital AI',
 }
-const stamp = (t: string) =>
-  new Date(t).toLocaleString('en-GB', { timeZone: 'UTC' }) + ' UTC'
-const hours = (n: number) =>
-  n === 168 ? '7 days' : n === 1 ? '1 hour' : n + ' hours'
+function duration(n: number) {
+  const days = Math.floor(n / 24)
+  const hours = n % 24
+  return [
+    days ? days + (days === 1 ? ' day' : ' days') : '',
+    hours ? hours + (hours === 1 ? ' hour' : ' hours') : '',
+  ].filter(Boolean).join(' ')
+}
 
-export function Destination({ policy }: { policy?: Policy }) {
-  const r = policy?.active
+export function Destination({ policy }: { policy: Policy }) {
+  const r = policy.active
   return (
     <div className="ai-route">
-      <ShieldCheck size={18} />
-      <div>
-        <strong>
-          {!policy
-            ? 'Checking AI settings…'
-            : !r
-              ? 'AI is off'
-              : (r.service === 'inside'
-                  ? 'Inside the hospital'
-                  : 'Outside the hospital · ' + names[r.service]) +
-                ' · ' +
-                r.model}
-        </strong>
-        {r && policy && (
-          <>
-            {' '}
-            <span>{r.endpoint}</span>
+      {r ? (
+        <details>
+          <summary>
+            <ShieldCheck size={16} />
+            {r.service === 'inside' ? 'Hospital AI' : 'Outside · ' + names[r.service]}
+            {!r.available && ' · Offline'}
+          </summary>
+          <div>
+            <strong>{r.model}</strong> · {r.endpoint}
             <p>
-              {r.available
-                ? r.service === 'inside'
-                  ? 'Questions and replies go to this hospital connection.'
-                  : 'Screened questions and earlier replies may be sent together.'
-                : 'Connection unavailable. No backup will be used.'}{' '}
-              Draft text up to {hours(policy.draft_hours)}. Request text up to{' '}
-              {hours(policy.sent_hours)} here.
+              {!r.available
+                ? 'Unavailable. No backup will be used.'
+                : r.service === 'inside'
+                  ? 'Your question and replies go to this hospital connection.'
+                  : 'Screened questions and earlier replies may be sent together.'}
             </p>
-          </>
-        )}
-        <a href="#activity">
-          View AI activity <ArrowUpRight size={14} />
-        </a>
-      </div>
+            Draft text up to {duration(policy.draft_hours)}. Request text up to{' '}
+            {duration(policy.sent_hours)} here.
+          </div>
+        </details>
+      ) : <strong>AI is off</strong>}
+      <a href="#activity" aria-label="View AI activity">
+        AI activity <ArrowUpRight size={14} />
+      </a>
     </div>
   )
 }
@@ -331,15 +328,12 @@ function Settings({
                 />
               </label>
               <label>
-                Sent text hours · 1 to 168
-                <input
-                  type="number"
-                  required
-                  min={1}
-                  max={168}
-                  value={sent}
-                  onChange={(e) => sentTime(e.target.value)}
-                />
+                Sent text · up to 7 days
+                <select value={sent} onChange={(e) => sentTime(e.target.value)}>
+                  {Array.from({ length: 168 }, (_, i) => (
+                    <option key={i} value={i + 1}>{duration(i + 1)}</option>
+                  ))}
+                </select>
               </label>
             </fieldset>
             <p>
@@ -499,7 +493,7 @@ export function Activity({
               {r.endpoint && <p>{r.endpoint}/chat/completions</p>}
               {e.event === 'policy' && (
                 <p>
-                  Drafts {r.draft_hours}h · Sent text {r.sent_hours}h
+                  Drafts {duration(r.draft_hours!)} · Sent text {duration(r.sent_hours!)}
                 </p>
               )}
               {e.expires && (

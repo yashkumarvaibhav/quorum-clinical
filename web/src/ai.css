@@ -124,33 +124,40 @@
   border-radius: 8px;
   font: 13px/1.5 monospace;
 }
-.ai-route {
-  margin: 16px 0;
-  padding: 14px 16px;
-  background: #f1f6ff;
-  color: #384d68;
+.workspace .ai-route {
+  margin: 14px 0 0;
+  align-items: baseline;
+  gap: 14px;
+  color: var(--muted);
   font-size: 14px;
-  align-items: flex-start;
-  border-radius: 14px;
-  gap: 9px;
+  flex-wrap: nowrap;
 }
-.ai-route a {
+.ai-route summary, .ai-route a {
   display: inline-flex;
   align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  padding: 5px 0;
   font-weight: 600;
-  gap: 3px;
 }
-.ai-route svg {
-  flex-shrink: 0;
+.ai-route summary::after { content: '⌄'; margin-left: 2px }
+.ai-route details[open] summary::after { transform: rotate(180deg) }
+.ai-route details { min-width: 0 }
+.ai-route a { white-space: nowrap }
+.ai-route details > div { padding: 6px 0; max-width: 520px; line-height: 1.5 }
+.ai-time select {
+  display: block;
+  margin-top: 5px;
+  width: 100%;
+  padding: 10px;
+  font: inherit;
+  color: inherit;
+  border: 1px solid #afbdd0;
+  border-radius: 9px;
+  background: white;
 }
-.ai-route strong {
-  color: #152f52;
-}
-.ai-route span {
-  font-size: 13px;
-}
-.ai-route p {
-  margin: 3px 0;
+@media (max-width: 440px) {
+  .workspace .ai-route { font-size: 13px; gap: 10px }
 }
 .word-choice strong {
   display: block;

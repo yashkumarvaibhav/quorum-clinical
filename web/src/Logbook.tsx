@@ -1,3 +1,4 @@
+import { localTime } from './localTime'
 import { useEffect, useState } from 'react'
 import { ShieldCheck } from 'lucide-react'
 import {
@@ -76,7 +77,7 @@ export function Logbook({ open }: { open?: (plan: Query) => void }) {
           <div className="op-heading">
             <div>
               <h1>Decision log</h1>
-              <p>Newest first · Times in UTC</p>
+              <p>Newest first · Your local time</p>
             </div>
             <small className="op-safe">
               <ShieldCheck size={18} /> Refused counts stay hidden
@@ -117,8 +118,7 @@ export function Logbook({ open }: { open?: (plan: Query) => void }) {
           const text = summary(d.plan)
           const time = (
             <time dateTime={d.time}>
-              {new Date(d.time).toLocaleString('en-GB', { timeZone: 'UTC' })}{' '}
-              UTC
+              {localTime(d.time)}
             </time>
           )
           return open ? (
@@ -146,10 +146,7 @@ export function Logbook({ open }: { open?: (plan: Query) => void }) {
                   <div className="comparison">
                     <strong>Earlier question</strong>
                     <time dateTime={d.previous.time}>
-                      {new Date(d.previous.time).toLocaleString('en-GB', {
-                        timeZone: 'UTC',
-                      })}{' '}
-                      UTC
+                      {localTime(d.previous.time)}
                     </time>
                     <p>{summary(d.previous.plan)}</p>
                   </div>
